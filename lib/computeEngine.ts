@@ -63,6 +63,21 @@ function registerCustomFunctions(ce: ComputeEngine): void {
   });
 }
 
+// Compute Engine serializes some constants with its own commands, which KaTeX
+// rejects. The space keeps a preceding command intact (`\pi e`, not `\pie`).
+const CE_LATEX_COMMANDS: [RegExp, string][] = [
+  [/\\exponentialE(?![a-zA-Z])/g, 'e'],
+  [/\\imaginaryI(?![a-zA-Z])/g, 'i'],
+];
+
+function toKatexLatex(latex: string): string {
+  return CE_LATEX_COMMANDS.reduce(
+    (out, [pattern, symbol]) =>
+      out.replace(pattern, (_, offset: number) => (/[a-zA-Z]$/.test(out.slice(0, offset)) ? ' ' : '') + symbol),
+    latex
+  );
+}
+
 export function tryComputeEngine(
   latex: string,
   angleMode: 'RAD' | 'DEG'
@@ -76,7 +91,10 @@ export function tryComputeEngine(
     const expr = ce.parse(latex);
     if (!expr.isValid) return null;
 
-    const result = expr.N();
+    // `.N()` is unreliable on symbolic expressions (CE 0.55.6 drops the root
+    // in √(c·x), so `\sqrt{x}` came out as `x`). Keep symbolic results exact
+    // and only approximate closed expressions.
+    const result = expr.unknowns.length ? expr.evaluate() : expr.N();
     const val = result.valueOf();
 
     if (typeof val === 'number') {
@@ -87,7 +105,7 @@ export function tryComputeEngine(
     }
 
     // For non-numeric results (symbolic), return the LaTeX representation
-    const latex_out = result.latex;
+    const latex_out = toKatexLatex(result.latex);
     if (latex_out && latex_out !== 'Undefined' && latex_out !== 'NaN' && !latex_out.includes('infty')) {
       return latex_out;
     }
