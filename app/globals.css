@@ -120,18 +120,18 @@ body {
 }
 
 /* Inside a call the user opened, the field's opening bracket starts the call
-   and the hint carries on from the cursor: "floor(" + "value)". So at the
-   join hide the field's closing bracket (a faint placeholder while typing,
-   made solid by MathQuill on blur; the call is unfinished either way) and the
-   hint's opening bracket, and drop the space MathQuill keeps around them: the
-   11px margins brackets sit in, the root blocks' 2px padding, and the
-   invisible "c" that gives an empty block its width. MathQuill sets the
+   and the hint carries on from the cursor: "floor(" + "value)". HistoryRow
+   sets data-hint-continues-call only while that call's closing bracket is
+   still MathQuill's faint placeholder. At the join, hide that placeholder and
+   the hint's own opening bracket, and drop the space MathQuill keeps around
+   them: the 11px margins brackets sit in, the root blocks' 2px padding, and
+   the invisible "c" that gives an empty block its width. MathQuill sets the
    bracket margins inline, hence !important. */
 [data-hint-continues-call] .mq-field-with-hint .mq-root-block {
   padding-right: 0;
 }
 
-[data-hint-continues-call] .mq-field-with-hint .mq-root-block > .mq-bracket-container:last-child > .mq-bracket-r {
+[data-hint-continues-call] .mq-field-with-hint .mq-root-block > .mq-bracket-container:last-child > .mq-bracket-r.mq-ghost {
   display: none;
 }
 
@@ -143,15 +143,15 @@ body {
   content: none;
 }
 
-.mq-parameter-hint[data-continues-call] .mq-root-block {
+[data-hint-continues-call] .mq-parameter-hint .mq-root-block {
   padding-left: 0;
 }
 
-.mq-parameter-hint[data-continues-call] .mq-root-block > .mq-bracket-container > .mq-bracket-l {
+[data-hint-continues-call] .mq-parameter-hint .mq-root-block > .mq-bracket-container > .mq-bracket-l {
   display: none;
 }
 
-.mq-parameter-hint[data-continues-call] .mq-root-block > .mq-bracket-container > .mq-bracket-middle {
+[data-hint-continues-call] .mq-parameter-hint .mq-root-block > .mq-bracket-container > .mq-bracket-middle {
   margin-left: 0 !important;
 }
 

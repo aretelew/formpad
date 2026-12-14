@@ -1,6 +1,7 @@
 #!/bin/sh
 # Type-checks and runs the unit tests before every commit; a failure stops it.
 # Takes about a second. Skip once with: git commit --no-verify
+# It checks the working tree, not just what's staged, so unstaged edits count.
 # Installed by `npm install` (the prepare script sets core.hooksPath).
 
 npm run --silent typecheck && npm test --silent

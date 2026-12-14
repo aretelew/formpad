@@ -1,23 +1,29 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { loadMathQuill } from '@/lib/loadMathQuill';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { loadMathQuill, type MathQuillConfig, type MathQuillStaticField } from '@/lib/loadMathQuill';
 
 // Read-only MathQuill rendering of `latex`, laid out exactly like an editable
-// MathField. MathQuill adds its own classes to the span, so `className` should
-// not change after mount; use data attributes for state.
+// MathField. Give it the same `config` as the field it sits beside so letters
+// turn into operator names the same way.
+//
+// The MathQuill instance is created once per mount, so `config` is read only
+// then, and MathQuill adds its own classes to the span, so `className` must not
+// change either. To show and hide it, keep it mounted and use `hidden`: that
+// avoids recreating it, and a fresh mount would be empty until MathQuill loads.
 
 interface Props {
   latex: string;
+  config?: Omit<MathQuillConfig, 'handlers'>;
   className?: string;
+  hidden?: boolean;
   'aria-hidden'?: boolean;
-  [dataAttribute: `data-${string}`]: string | boolean | undefined;
 }
 
-export default function StaticMath({ latex, className, ...rest }: Props) {
+export default function StaticMath({ latex, config, className, hidden, 'aria-hidden': ariaHidden }: Props) {
   const elRef = useRef<HTMLSpanElement>(null);
-  const fieldRef = useRef<MathQuill.v3.BaseMathQuill | null>(null);
-  const latestLatex = useRef(latex);
+  const fieldRef = useRef<MathQuillStaticField | null>(null);
+  const latest = useRef({ latex, config });
 
   useEffect(() => {
     const el = elRef.current;
@@ -25,8 +31,8 @@ export default function StaticMath({ latex, className, ...rest }: Props) {
     let cancelled = false;
     loadMathQuill().then((MQ) => {
       if (cancelled) return;
-      const field = MQ.StaticMath(el);
-      field.latex(latestLatex.current);
+      const field = MQ.StaticMath(el, latest.current.config);
+      field.latex(latest.current.latex);
       fieldRef.current = field;
     });
     return () => {
@@ -36,11 +42,11 @@ export default function StaticMath({ latex, className, ...rest }: Props) {
     };
   }, []);
 
-  // Before MathQuill loads, the mount effect picks up latestLatex instead
-  useEffect(() => {
-    latestLatex.current = latex;
+  // A layout effect, so new latex is drawn in the same frame as the field's edit
+  useLayoutEffect(() => {
+    latest.current.latex = latex;
     fieldRef.current?.latex(latex);
   }, [latex]);
 
-  return <span ref={elRef} className={className} {...rest} />;
+  return <span ref={elRef} className={className} hidden={hidden} aria-hidden={ariaHidden} />;
 }
