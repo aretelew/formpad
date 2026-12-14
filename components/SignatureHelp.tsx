@@ -39,15 +39,18 @@ export function useSignatureHelp(
 
   const update = useCallback(() => {
     const s = state.current;
+    const field = fieldRef.current;
+    const el = field?.el();
+    // Read now, not on the next frame: a key pressed before then (Tab, Enter)
+    // must act on what the field holds, not on the previous edit's list.
+    s.current =
+      field && el && !s.dismissed && el.contains(document.activeElement)
+        ? readSignatureHelp(field.cursorContext(), { suggestNames: s.typing })
+        : null;
+    // Only placing the popup waits for the frame, when layout has settled.
     cancelAnimationFrame(s.frame);
     s.frame = requestAnimationFrame(() => {
-      const field = fieldRef.current;
-      const el = field?.el();
-      const help =
-        field && el && !s.dismissed && el.contains(document.activeElement)
-          ? readSignatureHelp(field.cursorContext(), { suggestNames: s.typing })
-          : null;
-      s.current = help;
+      const help = s.current;
       if (!el || !help) return setShown(null);
       const anchor = help.anchor.getBoundingClientRect();
       const top = el.getBoundingClientRect().top;
@@ -80,28 +83,31 @@ export function useSignatureHelp(
     if (!container) return;
     const s = state.current;
 
-    // Capture phase, so these run before MathQuill's own key handling.
+    // Capture phase, so these run before MathQuill's own key handling; a key
+    // the popup handles is kept from MathQuill (and the browser) altogether.
     const onKeyDown = (e: KeyboardEvent) => {
       const help = s.current;
       if (!help) return;
-      if (e.key === 'Escape') {
-        // Only close the popup: MathQuill's Escape would move the cursor out of the call.
+      const consume = () => {
         e.preventDefault();
         e.stopPropagation();
+      };
+      if (e.key === 'Escape') {
+        // Only close the popup: MathQuill's Escape would move the cursor out of the call.
+        consume();
         s.dismissed = true;
         update();
       } else if (help.kind !== 'name') {
         return;
-      } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && help.matches.length > 1) {
-        // Instead of MathQuill's, which would move to the next or previous row.
-        e.preventDefault();
-        e.stopPropagation();
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        // Instead of MathQuill's, which would move to the next or previous row;
+        // with one match it stays selected.
+        consume();
         const step = e.key === 'ArrowDown' ? 1 : -1;
         select((s.selected + step + help.matches.length) % help.matches.length);
       } else if (((e.key === 'Tab' && !e.shiftKey) || e.key === 'Enter') && fieldRef.current) {
         // Enter completes instead of evaluating the row.
-        e.preventDefault();
-        e.stopPropagation();
+        consume();
         complete(fieldRef.current, help, help.matches[s.selected] ?? help.matches[0]);
       }
     };

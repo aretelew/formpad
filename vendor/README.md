@@ -68,7 +68,8 @@ upstream updates can be merged deliberately.
 - Integral limits placed for the math font (`.mq-int` in `src/css/math.less`): the
   ∫'s box is trimmed to its scaled ink, and each limit sits the same distance from it.
 - What surrounds the cursor, for formpad's signature help (`src/services/cursorContext.ts`,
-  new, added to the Makefile's source lists; declared in `src/mathquill.d.ts`):
+  new, added to the Makefile's source lists; exposed by `src/publicapi.ts` and
+  declared in `src/mathquill.d.ts`):
   `cursorContext()` on an editable field reads the ( … ) groups around the cursor (the
   recognised name before each and the argument the cursor is in) and the letters next
   to it from MathQuill's tree, and a `cursorMove` handler fires after anything that may
