@@ -7,21 +7,23 @@ export type FunctionSignature = {
   variadic?: true;
   /** Arguments needed before a call can be evaluated; defaults to all params. */
   required?: number;
+  /** One line on what it does, shown under the signature in signature help. */
+  description: string;
 };
 
 const FUNCTION_SIGNATURES: FunctionSignature[] = [
-  { name: 'nCr', params: ['n', 'r'] },
-  { name: 'nPr', params: ['n', 'r'] },
-  { name: 'mean', params: ['value1', 'value2'], variadic: true, required: 1 },
-  { name: 'stdev', params: ['value1', 'value2'], variadic: true },
-  { name: 'stdevp', params: ['value1', 'value2'], variadic: true, required: 1 },
-  { name: 'round', params: ['value', 'places'], required: 1 },
-  { name: 'floor', params: ['value'] },
-  { name: 'ceil', params: ['value'] },
-  { name: 'solve', params: ['equation', 'variable'] },
-  { name: 'simplify', params: ['expression'] },
-  { name: 'factor', params: ['expression'] },
-  { name: 'expand', params: ['expression'] },
+  { name: 'nCr', params: ['n', 'r'], description: 'Ways to choose r of n items, order ignored.' },
+  { name: 'nPr', params: ['n', 'r'], description: 'Ways to arrange r of n items, order counts.' },
+  { name: 'mean', params: ['value1', 'value2'], variadic: true, required: 1, description: 'Arithmetic mean of the values.' },
+  { name: 'stdev', params: ['value1', 'value2'], variadic: true, description: 'Sample standard deviation of the values.' },
+  { name: 'stdevp', params: ['value1', 'value2'], variadic: true, required: 1, description: 'Population standard deviation of the values.' },
+  { name: 'round', params: ['value', 'places'], required: 1, description: 'Round to a number of decimal places (default 0).' },
+  { name: 'floor', params: ['value'], description: 'Round down to the nearest integer.' },
+  { name: 'ceil', params: ['value'], description: 'Round up to the nearest integer.' },
+  { name: 'solve', params: ['equation', 'variable'], description: 'Solve the equation for the variable.' },
+  { name: 'simplify', params: ['expression'], description: 'Simplify the expression.' },
+  { name: 'factor', params: ['expression'], description: 'Factor a polynomial into irreducible factors.' },
+  { name: 'expand', params: ['expression'], description: 'Multiply out products and powers.' },
 ];
 
 export const functionOperatorNames = FUNCTION_SIGNATURES.map((s) => s.name).join(' ');

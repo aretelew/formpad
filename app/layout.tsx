@@ -12,6 +12,8 @@ const jetbrainsMono = localFont({
   src: [
     { path: './fonts/JetBrainsMono-Regular.woff2', weight: '400', style: 'normal' },
     { path: './fonts/JetBrainsMono-Italic.woff2', weight: '400', style: 'italic' },
+    // The active parameter in signature help (components/SignatureHelp.tsx).
+    { path: './fonts/JetBrainsMono-SemiBold.woff2', weight: '600', style: 'normal' },
   ],
   variable: '--font-jetbrains-mono',
   display: 'swap',
