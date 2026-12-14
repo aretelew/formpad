@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import type { Entry } from './Calculator';
 import type { FieldHandle } from '@/types/mathfield';
 
-// Skip SSR — react-mathquill touches document at import time
+// Skip SSR — MathQuill touches document when it loads
 const HistoryRow = dynamic(() => import('./HistoryRow'), { ssr: false });
 
 interface Props {
@@ -21,11 +21,6 @@ interface Props {
 export default function HistoryArea({ entries, onCommit, onLiveChange, onDelete, onFocus, onNavigate, registerField }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-
-  // Inject MathQuill stylesheet once on the client
-  useEffect(() => {
-    import('react-mathquill').then(({ addStyles }) => addStyles());
-  }, []);
 
   useEffect(() => {
     const content = contentRef.current;

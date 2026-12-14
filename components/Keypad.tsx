@@ -67,7 +67,7 @@ function Key({
     <button
       onPointerDown={(e) => { e.preventDefault(); onPress(); }}
       className={cn(
-        'flex items-center justify-center rounded text-sm select-none cursor-pointer',
+        'flex items-center justify-center rounded font-math text-base select-none cursor-pointer',
         'transition-colors h-11 active:brightness-75',
         styles[variant],
         className,
@@ -229,7 +229,7 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
           onPress={() => { write(mf(), '\\sqrt[n]{}'); keystroke(mf(), 'Left'); }} />
         <Key className="flex-1" variant="fn" label="│a│"
           onPress={() => { write(mf(), '\\left|\\right|'); keystroke(mf(), 'Left'); }} />
-        <Key className="flex-1" variant="fn" label={<span className="italic font-serif text-base">a/b</span>}
+        <Key className="flex-1" variant="fn" label={<span className="italic">a/b</span>}
           onPress={() => cmd(mf(), '\\frac')} />
         <Key className="flex-1" variant="op" label="×"
           onPress={() => write(mf(), '\\times')} />

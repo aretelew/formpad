@@ -1,12 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useMemo, useState } from 'react';
-import { EditableMathField } from 'react-mathquill';
+import { useEffect, useRef, useState } from 'react';
+import MathField from './MathField';
+import type { MathQuillHandlers } from '@/lib/loadMathQuill';
 import katex from 'katex';
 import { Badge } from '@/components/ui/badge';
 import { functionOperatorNames, getFunctionParameterHint } from '@/lib/functionHints';
 import type { Entry } from './Calculator';
 import type { FieldHandle } from '@/types/mathfield';
+
+const FIELD_OPTIONS = {
+  autoOperatorNames: `sin cos tan ln log ${functionOperatorNames}`,
+  autoCommands: 'pi theta',
+};
 
 interface Props {
   entry: Entry;
@@ -30,80 +36,41 @@ export default function HistoryRow({
   registerField,
 }: Props) {
   const mfHandleRef = useRef<FieldHandle | null>(null);
-  // Prevents edit handler from firing when latex is set programmatically
-  const isProgrammaticRef = useRef(false);
   const resultRef = useRef<HTMLSpanElement>(null);
   const [liveLatex, setLiveLatex] = useState(entry.latex);
 
   // True only for brand-new empty entries that should grab focus on mount
   const shouldFocusOnMountRef = useRef(!entry.result && !entry.latex);
 
-  // Stable callback refs so the one-time config closure never goes stale
-  const onCommitRef = useRef(onCommit);
-  const onLiveChangeRef = useRef(onLiveChange);
-  const onDeleteRef = useRef(onDelete);
-  const onNavigateRef = useRef(onNavigate);
-  const deletableRef = useRef(deletable);
-  useEffect(() => { onCommitRef.current = onCommit; });
-  useEffect(() => { onLiveChangeRef.current = onLiveChange; });
-  useEffect(() => { onDeleteRef.current = onDelete; });
-  useEffect(() => { onNavigateRef.current = onNavigate; });
-  useEffect(() => { deletableRef.current = deletable; });
-
-  // Config must be stable — MathQuill re-initialises when it changes.
-  // All handlers read from refs so they always call the latest version.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const config = useMemo(() => ({
-    autoOperatorNames: `sin cos tan ln log ${functionOperatorNames}`,
-    autoCommands: 'pi theta',
-    handlers: {
-      edit: (_mf: any) => {
-        // mf is undefined during MathQuill's own init call; mfHandleRef guards that
-        if (isProgrammaticRef.current || !mfHandleRef.current) return;
-        const latex = mfHandleRef.current.getLatex();
-        setLiveLatex(latex);
-        onLiveChangeRef.current(entry.id, latex);
-      },
-      enter: (_mf: any) => {
-        if (!mfHandleRef.current) return;
-        onCommitRef.current(entry.id, mfHandleRef.current.getLatex());
-      },
-      // dir is MathQuill's L (-1) or R (1); check < 0 for left (backspace boundary)
-      deleteOutOf: (dir: number, _mf: any) => {
-        if (dir < 0 && deletableRef.current) {
-          onDeleteRef.current(entry.id);
-        }
-      },
-      upOutOf: () => {
-        onNavigateRef.current(entry.id, 'up');
-      },
-      downOutOf: () => {
-        onNavigateRef.current(entry.id, 'down');
-      },
+  const handlers: MathQuillHandlers = {
+    edit: (mf) => {
+      const latex = mf.latex();
+      setLiveLatex(latex);
+      onLiveChange(entry.id, latex);
     },
-  }), []); // eslint-disable-line react-hooks/exhaustive-deps
+    enter: (mf) => onCommit(entry.id, mf.latex()),
+    // dir is MathQuill's L (-1) or R (1); check < 0 for left (backspace boundary)
+    deleteOutOf: (dir) => {
+      if (dir < 0 && deletable) onDelete(entry.id);
+    },
+    upOutOf: () => onNavigate(entry.id, 'up'),
+    downOutOf: () => onNavigate(entry.id, 'down'),
+  };
 
-  const handleMathquillDidMount = (mf: any) => {
+  const handleMount = (field: FieldHandle) => {
+    // setLatex doesn't fire `edit`, so keep the parameter hint in step here
     const handle: FieldHandle = {
-      focus: () => mf.focus(),
-      blur: () => mf.blur(),
-      getLatex: () => mf.latex() as string,
-      setLatex: (v: string) => {
-        isProgrammaticRef.current = true;
-        mf.latex(v);
+      ...field,
+      setLatex: (v) => {
+        field.setLatex(v);
         setLiveLatex(v);
-        isProgrammaticRef.current = false;
       },
-      keystroke: (key: string) => mf.keystroke(key),
-      write: (latex: string) => mf.write(latex),
-      cmd: (c: string) => mf.cmd(c),
-      typedText: (text: string) => mf.typedText(text),
     };
     mfHandleRef.current = handle;
     registerField(entry.id, handle);
 
     if (shouldFocusOnMountRef.current) {
-      mf.focus();
+      handle.focus();
     }
   };
 
@@ -149,18 +116,18 @@ export default function HistoryRow({
       onClick={() => mfHandleRef.current?.focus()}
     >
       <div className="flex flex-1 min-w-0 items-center overflow-hidden">
-        <EditableMathField
-          latex=""
-          config={config}
-          mathquillDidMount={handleMathquillDidMount}
+        <MathField
+          options={FIELD_OPTIONS}
+          handlers={handlers}
+          onMount={handleMount}
           onFocus={() => onFocus(entry.id)}
           className="mq-field mq-field-with-hint"
-          style={{ fontSize: '20px', minHeight: '1.5em', cursor: 'text' } as React.CSSProperties}
+          style={{ fontSize: '20px', minHeight: '1.5em', cursor: 'text' }}
         />
         {parameterHint && (
           <span
             data-parameter-hint
-            className="pointer-events-none select-none shrink-0 pl-0.5 text-muted-foreground opacity-80"
+            className="math-font pointer-events-none select-none shrink-0 pl-0.5 text-muted-foreground opacity-80"
             aria-hidden="true"
             style={{ fontSize: '20px' }}
             dangerouslySetInnerHTML={{
@@ -184,7 +151,7 @@ export default function HistoryRow({
           )}
           <span
             ref={resultRef}
-            className={`text-lg tabular-nums ${
+            className={`math-font text-lg tabular-nums ${
               entry.source === 'error' ? 'text-destructive' : 'text-foreground'
             }`}
           />
