@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useLayoutEffect } from 'react';
+import { useState } from 'react';
 import { Undo2, Redo2, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { FieldHandle } from '@/types/mathfield';
@@ -100,44 +100,21 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
   const [tab, setTab] = useState<Tab>('main');
   const [shifted, setShifted] = useState(false);
 
-  const tabButtonRefs = useRef<Map<Tab, HTMLButtonElement>>(new Map());
-  const [pillDims, setPillDims] = useState<{ x: number; width: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const el = tabButtonRefs.current.get(tab);
-    if (el) setPillDims({ x: el.offsetLeft, width: el.offsetWidth });
-  }, [tab]);
-
-  const angleButtonRefs = useRef<Map<'RAD' | 'DEG', HTMLButtonElement>>(new Map());
-  const [anglePillDims, setAnglePillDims] = useState<{ x: number; width: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const el = angleButtonRefs.current.get(angleMode);
-    if (el) setAnglePillDims({ x: el.offsetLeft, width: el.offsetWidth });
-  }, [angleMode]);
-
   const mf = () => mathfieldRef.current;
 
   // ── Toolbar ────────────────────────────────────────────────────────────────
 
   const toolbar = (
     <div className="flex items-center px-2 py-2 border-b border-border bg-card gap-2.5 text-xs">
-      <div className="relative flex rounded overflow-hidden border border-border font-medium text-[10px]">
-        {pillDims && (
-          <div
-            className="absolute top-0 bottom-0 bg-primary"
-            style={{ left: pillDims.x, width: pillDims.width }}
-          />
-        )}
+      <div className="flex rounded overflow-hidden border border-border font-medium text-[10px]">
         {(['main', 'abc', 'advanced'] as Tab[]).map((t, i) => (
           <button
             key={t}
-            ref={(el) => { if (el) tabButtonRefs.current.set(t, el); else tabButtonRefs.current.delete(t); }}
             onPointerDown={(e) => { e.preventDefault(); setTab(t); }}
             className={cn(
-              'relative px-2.5 py-1.5 cursor-pointer z-10',
+              'px-2.5 py-1.5 cursor-pointer',
               i > 0 && 'border-l border-border',
-              tab === t ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+              tab === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {t}
@@ -148,22 +125,15 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
       <div className="flex-1" />
 
       {/* RAD / DEG toggle */}
-      <div className="relative flex rounded overflow-hidden border border-border font-bold text-[10px]">
-        {anglePillDims && (
-          <div
-            className="absolute top-0 bottom-0 bg-primary"
-            style={{ left: anglePillDims.x, width: anglePillDims.width }}
-          />
-        )}
+      <div className="flex rounded overflow-hidden border border-border font-bold text-[10px]">
         {(['RAD', 'DEG'] as const).map((mode, i) => (
           <button
             key={mode}
-            ref={(el) => { if (el) angleButtonRefs.current.set(mode, el); else angleButtonRefs.current.delete(mode); }}
             onPointerDown={(e) => { e.preventDefault(); onAngleModeChange(mode); }}
             className={cn(
-              'relative px-2.5 py-1.5 cursor-pointer z-10',
+              'px-2.5 py-1.5 cursor-pointer',
               i > 0 && 'border-l border-border',
-              angleMode === mode ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+              angleMode === mode ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {mode}
