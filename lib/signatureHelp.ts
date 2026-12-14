@@ -5,7 +5,8 @@ import { findSignature, signaturesStartingWith, type FunctionSignature } from '.
 // - `call`: the cursor is inside `name( … )` of a known function. `activeParam`
 //   is the argument it is in (commas before it at that level); it can exceed
 //   the last parameter when too many arguments were typed.
-// - `name`: the cursor is right after letters that start known function names.
+// - `name`: the cursor is right after letters that start known function names
+//   (only asked for while typing, like an IDE's suggestions).
 // `anchor` is the first letter of the name, which the popup lines up with.
 export type SignatureContext =
   | { kind: 'call'; signature: FunctionSignature; activeParam: number; anchor: Element }
@@ -15,10 +16,10 @@ export type SignatureContext =
 // variables like `x` or `r` don't keep opening the popup.
 const MIN_TYPED_NAME = 2;
 
-export function readSignatureHelp(field: Element): SignatureContext | null {
+export function readSignatureHelp(field: Element, suggestNames: boolean): SignatureContext | null {
   const cursor = field.querySelector('.mq-cursor');
   if (!cursor) return null;
-  return enclosingCall(cursor) ?? partialName(cursor);
+  return enclosingCall(cursor) ?? (suggestNames ? partialName(cursor) : null);
 }
 
 // Innermost `name(` bracket around the cursor, like an IDE inside nested calls.
@@ -46,6 +47,8 @@ function enclosingCall(cursor: Element): SignatureContext | null {
 // Earlier letters may be variables (`2xro` is 2·x·ro…), so try the longest run
 // first, then shorter ones.
 function partialName(cursor: Element): SignatureContext | null {
+  // Not in the middle of a word: completing there would leave its end behind.
+  if (cursor.nextElementSibling?.matches('var')) return null;
   const letters = lettersBefore(cursor, false);
   for (let i = 0; i <= letters.length - MIN_TYPED_NAME; i++) {
     const typed = letters.slice(i).map((v) => v.textContent).join('');

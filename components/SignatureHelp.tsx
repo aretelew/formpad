@@ -8,9 +8,11 @@ import type { FieldHandle } from '@/types/mathfield';
 
 // IDE-style signature help for the MathQuill field inside `containerRef`: a
 // popup above the field that shows the signature of the call the cursor is in,
-// with the current argument in bold, or the functions matching a partly typed
-// name. Tab (or a click) completes the first (or clicked) suggestion; Escape
-// hides the popup until the next edit or cursor move.
+// with the current argument in bold, or the functions matching a name being
+// typed. As in an IDE, the signature follows the cursor, but suggestions show
+// only while typing: moving the cursor closes them. Tab (or a click) completes
+// the first (or clicked) suggestion; Escape hides the popup until the next
+// edit or cursor move.
 
 const GAP = 6;
 
@@ -29,13 +31,16 @@ export default function SignatureHelp({ containerRef, fieldRef }: Props) {
     if (!container) return;
     let frame = 0;
     let dismissed = false;
+    let typing = false;
+    let latex = fieldRef.current?.getLatex();
     let current: SignatureContext | null = null;
 
     const update = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const field = container.querySelector('.mq-editable-field');
-        const help = field && !dismissed && field.contains(document.activeElement) ? readSignatureHelp(field) : null;
+        const help =
+          field && !dismissed && field.contains(document.activeElement) ? readSignatureHelp(field, typing) : null;
         current = help;
         if (!field || !help) return setShown(null);
         const anchor = help.anchor.getBoundingClientRect();
@@ -44,8 +49,12 @@ export default function SignatureHelp({ containerRef, fieldRef }: Props) {
       });
     };
 
-    // Typing, deleting and moving the cursor all move MathQuill's cursor element.
+    // Typing, deleting and moving the cursor all move MathQuill's cursor element;
+    // only an edit changes the LaTeX.
     const observer = new MutationObserver(() => {
+      const next = fieldRef.current?.getLatex();
+      typing = next !== latex;
+      latex = next;
       dismissed = false;
       update();
     });
@@ -68,7 +77,12 @@ export default function SignatureHelp({ containerRef, fieldRef }: Props) {
       }
     };
     container.addEventListener('keydown', onKeyDown, true);
-    container.addEventListener('focusin', update);
+    // Focusing a field (clicking into it) is not typing.
+    const onFocusIn = () => {
+      typing = false;
+      update();
+    };
+    container.addEventListener('focusin', onFocusIn);
     container.addEventListener('focusout', update);
     window.addEventListener('scroll', update, true);
     window.addEventListener('resize', update);
@@ -77,7 +91,7 @@ export default function SignatureHelp({ containerRef, fieldRef }: Props) {
       cancelAnimationFrame(frame);
       observer.disconnect();
       container.removeEventListener('keydown', onKeyDown, true);
-      container.removeEventListener('focusin', update);
+      container.removeEventListener('focusin', onFocusIn);
       container.removeEventListener('focusout', update);
       window.removeEventListener('scroll', update, true);
       window.removeEventListener('resize', update);
@@ -135,8 +149,8 @@ function Signature({
   activeParam?: number;
   typed?: string;
 }) {
-  // Past the last parameter of a variadic function, that parameter repeats.
-  const active = variadic && activeParam !== undefined ? Math.min(activeParam, params.length - 1) : activeParam;
+  // Past the listed parameters of a variadic function, the "…" is the active one.
+  const restActive = variadic && activeParam !== undefined && activeParam >= params.length;
   return (
     <span className="whitespace-nowrap">
       {typed ? (
@@ -151,10 +165,15 @@ function Signature({
       {params.map((param, i) => (
         <Fragment key={param}>
           {i > 0 && <span className="text-muted-foreground">, </span>}
-          <span className={i === active ? 'font-bold text-foreground' : 'text-muted-foreground'}>{param}</span>
+          <span className={i === activeParam ? 'font-bold text-foreground' : 'text-muted-foreground'}>{param}</span>
         </Fragment>
       ))}
-      {variadic && <span className="text-muted-foreground">, …</span>}
+      {variadic && (
+        <>
+          <span className="text-muted-foreground">, </span>
+          <span className={restActive ? 'font-bold text-foreground' : 'text-muted-foreground'}>…</span>
+        </>
+      )}
       <span className="text-muted-foreground">)</span>
     </span>
   );
