@@ -144,6 +144,17 @@ class Controller_mouse extends Controller_latex {
       if (wasEdited) return;
     }
 
+    // Double-click selects the word under the pointer, triple-click selects
+    // everything. mousedown's preventDefault above stops the browser from
+    // doing it, so it's done here instead of starting a drag selection.
+    if (e.detail >= 2 && ctrlr.editable) {
+      cancelSelectionOnEdit = undefined;
+      ctrlr.seek(e.target as HTMLElement | null, e.clientX, e.clientY);
+      if (e.detail === 2) ctrlr.selectWordAtCursor();
+      else ctrlr.selectAll();
+      return;
+    }
+
     cursor.blink = noop;
     ctrlr.isMouseSelecting = true;
     ctrlr

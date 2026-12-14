@@ -9,6 +9,34 @@
  */
 var INCREMENTAL_SELECTION_OPEN = false;
 
+/**
+ * Whether `node` belongs to a "word" for word-wise moving, selecting and
+ * deleting (Option/Ctrl-arrows, Option-Backspace, double-click): a digit,
+ * decimal point, letter (including the letters of an operator name such as
+ * sin), or a sub/superscript attached to one.
+ */
+function isWordNode(node: NodeRef): boolean {
+  if (!node) return false;
+  return (
+    node instanceof Variable ||
+    node instanceof Digit ||
+    node instanceof SupSub ||
+    node.ctrlSeq === '.'
+  );
+}
+
+/**
+ * The far end of the word that starts next to the cursor in direction `dir`,
+ * or 0 if the cursor is at that end of its block. A node that isn't part of a
+ * word (an operator, fraction, bracket…) is a word on its own.
+ */
+function wordEndInDir(cursor: Cursor, dir: Direction): NodeRef {
+  let node = cursor[dir];
+  if (!node || !isWordNode(node)) return node;
+  while (isWordNode(node[dir])) node = node[dir] as MQNode;
+  return node;
+}
+
 class MQNode extends NodeBase {
   keystroke(key: string, e: KeyboardEvent | undefined, ctrlr: Controller) {
     var cursor = ctrlr.cursor;
@@ -16,7 +44,15 @@ class MQNode extends NodeBase {
     switch (key) {
       case 'Ctrl-Shift-Backspace':
       case 'Ctrl-Backspace':
+      case 'Meta-Shift-Backspace':
+      case 'Meta-Backspace':
         ctrlr.ctrlDeleteDir(L);
+        break;
+
+      // Option-Backspace (Mac) -> delete the word to the left.
+      case 'Alt-Shift-Backspace':
+      case 'Alt-Backspace':
+        ctrlr.deleteWordDir(L);
         break;
 
       case 'Shift-Backspace':
@@ -38,12 +74,14 @@ class MQNode extends NodeBase {
 
       // End -> move to the end of the current block.
       case 'End':
+      case 'Meta-Right':
         ctrlr.notify('move').cursor.insAtRightEnd(cursor.parent);
         ctrlr.aria.queue('end of').queue(cursor.parent, true);
         break;
 
       // Ctrl-End -> move all the way to the end of the root block.
       case 'Ctrl-End':
+      case 'Meta-Down':
         ctrlr.notify('move').cursor.insAtRightEnd(ctrlr.root);
         ctrlr.aria
           .queue('end of')
@@ -54,22 +92,26 @@ class MQNode extends NodeBase {
 
       // Shift-End -> select to the end of the current block.
       case 'Shift-End':
+      case 'Meta-Shift-Right':
         ctrlr.selectToBlockEndInDir(R);
         break;
 
       // Ctrl-Shift-End -> select all the way to the end of the root block.
       case 'Ctrl-Shift-End':
+      case 'Meta-Shift-Down':
         ctrlr.selectToRootEndInDir(R);
         break;
 
       // Home -> move to the start of the current block.
       case 'Home':
+      case 'Meta-Left':
         ctrlr.notify('move').cursor.insAtLeftEnd(cursor.parent);
         ctrlr.aria.queue('beginning of').queue(cursor.parent, true);
         break;
 
       // Ctrl-Home -> move all the way to the start of the root block.
       case 'Ctrl-Home':
+      case 'Meta-Up':
         ctrlr.notify('move').cursor.insAtLeftEnd(ctrlr.root);
         ctrlr.aria
           .queue('beginning of')
@@ -80,11 +122,13 @@ class MQNode extends NodeBase {
 
       // Shift-Home -> select to the start of the current block.
       case 'Shift-Home':
+      case 'Meta-Shift-Left':
         ctrlr.selectToBlockEndInDir(L);
         break;
 
       // Ctrl-Shift-Home -> select all the way to the start of the root block.
       case 'Ctrl-Shift-Home':
+      case 'Meta-Shift-Up':
         ctrlr.selectToRootEndInDir(L);
         break;
 
@@ -94,7 +138,14 @@ class MQNode extends NodeBase {
       case 'Shift-Left':
         ctrlr.selectLeft();
         break;
+      // Option-Left (Mac) or Ctrl-Left -> move one word left.
+      case 'Alt-Left':
       case 'Ctrl-Left':
+        ctrlr.moveWordDir(L);
+        break;
+      case 'Alt-Shift-Left':
+      case 'Ctrl-Shift-Left':
+        ctrlr.selectWordDir(L);
         break;
 
       case 'Right':
@@ -103,7 +154,13 @@ class MQNode extends NodeBase {
       case 'Shift-Right':
         ctrlr.selectRight();
         break;
+      case 'Alt-Right':
       case 'Ctrl-Right':
+        ctrlr.moveWordDir(R);
+        break;
+      case 'Alt-Shift-Right':
+      case 'Ctrl-Shift-Right':
+        ctrlr.selectWordDir(R);
         break;
 
       case 'Up':
@@ -140,7 +197,15 @@ class MQNode extends NodeBase {
 
       case 'Ctrl-Shift-Del':
       case 'Ctrl-Del':
+      case 'Meta-Shift-Del':
+      case 'Meta-Del':
         ctrlr.ctrlDeleteDir(R);
+        break;
+
+      // Option-Delete (Mac, fn-Option-Backspace) -> delete the word to the right.
+      case 'Alt-Shift-Del':
+      case 'Alt-Del':
+        ctrlr.deleteWordDir(R);
         break;
 
       case 'Shift-Del':
@@ -294,6 +359,15 @@ class Controller_keystroke extends Controller_focusBlur {
   moveRight() {
     return this.moveDir(R);
   }
+  /** Move past the word next to the cursor in direction `dir` (see wordEndInDir). */
+  moveWordDir(dir: Direction) {
+    prayDirection(dir);
+    var cursor = this.cursor;
+    var end = wordEndInDir(cursor, dir);
+    if (cursor.selection || !end) return this.moveDir(dir);
+    cursor.insDirOf(dir, end as MQNode);
+    return this.notify('move');
+  }
 
   /**
    * moveUp and moveDown have almost identical algorithms:
@@ -409,28 +483,34 @@ class Controller_keystroke extends Controller_focusBlur {
 
     return this;
   }
+  /** Delete to the end of the cursor's block in direction `dir`. */
   ctrlDeleteDir(dir: Direction) {
     prayDirection(dir);
     var cursor = this.cursor;
     if (!cursor[dir] || cursor.selection) return this.deleteDir(dir);
+    return this.deleteToNodeInDir(dir, (cursor.parent as MQNode).getEnd(dir));
+  }
+  /** Delete the word next to the cursor in direction `dir` (see wordEndInDir). */
+  deleteWordDir(dir: Direction) {
+    prayDirection(dir);
+    var cursor = this.cursor;
+    var end = wordEndInDir(cursor, dir);
+    if (!end || cursor.selection) return this.deleteDir(dir);
+    return this.deleteToNodeInDir(dir, end);
+  }
+  /** Delete from the cursor through `end`, a sibling in direction `dir`. */
+  private deleteToNodeInDir(dir: Direction, end: NodeRef) {
+    var cursor = this.cursor;
 
     this.notify('edit');
-    var fragRemoved;
-    if (dir === L) {
-      fragRemoved = new Fragment(
-        (cursor.parent as MQNode).getEnd(L),
-        cursor[L]
-      );
-    } else {
-      fragRemoved = new Fragment(
-        cursor[R],
-        (cursor.parent as MQNode).getEnd(R)
-      );
-    }
+    var fragRemoved =
+      dir === L ? new Fragment(end, cursor[L]) : new Fragment(cursor[R], end);
+    var outside = (end as MQNode)[dir];
     cursor.controller.aria.queue(fragRemoved);
     fragRemoved.remove();
 
-    cursor.insAtDirEnd(dir, cursor.parent);
+    if (outside) cursor.insDirOf(-dir as Direction, outside as MQNode);
+    else cursor.insAtDirEnd(dir, cursor.parent);
 
     const cursorL = cursor[L];
     const cursorR = cursor[R];
@@ -565,6 +645,42 @@ class Controller_keystroke extends Controller_focusBlur {
   }
   selectRight() {
     return this.selectDir(R);
+  }
+  /** Grow (or shrink) the selection by the word in direction `dir`. */
+  selectWordDir(dir: Direction) {
+    const cursor = this.cursor;
+    this.withIncrementalSelection((selectDir) => {
+      const end = wordEndInDir(cursor, dir);
+      if (!end) return selectDir(dir);
+      do selectDir(dir);
+      while (cursor[-dir as Direction] !== end && cursor[dir]);
+    });
+  }
+  /**
+   * Select the word under the cursor (for double-click): the run of word
+   * nodes on either side of it, else the node to its right or left.
+   */
+  selectWordAtCursor() {
+    this.notify('move');
+    const cursor = this.cursor;
+    let start = cursor[L],
+      end = cursor[R];
+    if (isWordNode(start) || isWordNode(end)) {
+      while (isWordNode(start) && isWordNode((start as MQNode)[L]))
+        start = (start as MQNode)[L];
+      while (isWordNode(end) && isWordNode((end as MQNode)[R]))
+        end = (end as MQNode)[R];
+      if (!isWordNode(start)) start = cursor[R];
+      if (!isWordNode(end)) end = cursor[L];
+    } else if (end) start = end;
+    else end = start;
+    if (!start || !end) return;
+
+    cursor.insLeftOf(start as MQNode);
+    this.withIncrementalSelection((selectDir) => {
+      do selectDir(R);
+      while (cursor[L] !== end && cursor[R]);
+    });
   }
   selectAll() {
     this.notify('move');
