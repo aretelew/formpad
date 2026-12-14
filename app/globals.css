@@ -67,6 +67,13 @@ body {
   width: 100%;
 }
 
+/* MathQuill's stylesheet sizes math at 115% of its container. Math is sized
+   where it's placed (e.g. HistoryRow's 20px, for both the input and its
+   result), so keep it at the container's size. */
+.mq-math-mode {
+  font-size: 100%;
+}
+
 /* MathQuill's stylesheet sets Symbola / Times New Roman on these; use the math font. */
 .mq-math-mode,
 .mq-math-mode var,
@@ -75,17 +82,37 @@ body {
   font-family: var(--font-math);
 }
 
-/* The √ is an SVG that lib/radicalLayout.ts redraws as one even-weight line
-   ("angular"), as thick as the overbar. The overbar's width here sets both. */
-.mq-math-mode .mq-sqrt-prefix svg {
+/* The √ and the delimiters ( ) [ ] { } | ‖ ⟨ ⟩ are SVGs that lib/mathShapes.ts
+   redraws in viewBoxes of their own px size: delimiters as the font's own
+   outlines, the √ as one stroke (path.mq-stroke). --math-stroke is the √'s
+   weight, and that of MathQuill's other drawn lines, close to the font's stems. */
+.mq-math-mode {
+  --math-stroke: 0.085em;
+}
+.mq-math-mode svg {
   padding: 0;
   overflow: visible;
 }
-.mq-math-mode .mq-sqrt-stem {
-  border-top-width: 0.085em;
+.mq-math-mode svg path.mq-stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--math-stroke);
+  stroke-linejoin: miter;
+  stroke-miterlimit: 8;
+}
+/* MathQuill's other drawn lines, as thick as the symbols' strokes. */
+.mq-math-mode .mq-sqrt-stem,
+.mq-math-mode .mq-denominator,
+.mq-math-mode .mq-overline,
+.mq-math-mode .mq-overarc,
+.mq-math-mode .mq-overarrow {
+  border-top-width: var(--math-stroke);
+}
+.mq-math-mode .mq-underline {
+  border-bottom-width: var(--math-stroke);
 }
 
-/* nth-root index: smaller, like typeset math. lib/radicalLayout.ts then sets its
+/* nth-root index: smaller, like typeset math. lib/mathShapes.ts then sets its
    vertical-align and margin-right so it sits on the √'s tick, tucked into the
    crook. These values are only the first paint before that runs. */
 .mq-math-mode sup.mq-nthroot.mq-non-leaf {
@@ -96,8 +123,12 @@ body {
   text-align: right;
 }
 
-/* KaTeX output (results, parameter hints) in the same font as the input.
+/* KaTeX output (result fallback, see components/StaticMath.tsx) at the same
+   size and in the same font as the input. KaTeX's own default is 1.21em.
    Only KaTeX's text fonts: its big-operator and delimiter fonts are left alone. */
+.math-font .katex {
+  font-size: 1em;
+}
 .math-font .katex,
 .math-font .katex .mathnormal,
 .math-font .katex .mathit,
@@ -108,6 +139,7 @@ body {
 
 /* Backslash command input box (shown while typing e.g. \int) */
 .mq-latex-command-input {
+  font-family: var(--font-math);
   background: var(--secondary);
   color: var(--foreground);
   border-color: var(--border);

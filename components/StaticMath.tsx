@@ -3,10 +3,10 @@
 import { useEffect, useRef } from 'react';
 import katex from 'katex';
 import { loadMathQuill, type MathQuillAPI } from '@/lib/loadMathQuill';
-import { watchRadicals } from '@/lib/radicalLayout';
+import { watchMathShapes } from '@/lib/mathShapes';
 
 // Read-only math in MathQuill, the same renderer as the input, so results look
-// like what was typed: same font, same √ (lib/radicalLayout.ts), same spacing.
+// like what was typed: same font, same √ (lib/mathShapes.ts), same spacing.
 //
 // LaTeX that MathQuill can't parse (it renders nothing) falls back to KaTeX.
 
@@ -39,7 +39,7 @@ export default function StaticMath({ latex, className, style }: Props) {
   // while the result updates live as the user types).
   const mqRef = useRef<MathQuillAPI | null>(null);
 
-  useEffect(() => watchRadicals(elRef.current!), []);
+  useEffect(() => watchMathShapes(elRef.current!), []);
 
   useEffect(() => {
     const el = elRef.current!;
