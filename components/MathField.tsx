@@ -7,7 +7,6 @@ import {
   type MathQuillField,
   type MathQuillHandlers,
 } from '@/lib/loadMathQuill';
-import { watchMathShapes } from '@/lib/mathShapes';
 import type { FieldHandle } from '@/types/mathfield';
 
 // Editable MathQuill field (vendored Desmos fork).
@@ -18,8 +17,6 @@ import type { FieldHandle } from '@/types/mathfield';
 //
 // `edit`/`edited` only report the user's edits: they are held back while
 // MathQuill sets the field up and during `FieldHandle.setLatex`.
-//
-// Its √ and brackets are drawn, and root indices placed, by lib/mathShapes.ts.
 
 interface Props {
   options: Omit<MathQuillConfig, 'handlers'>;
@@ -42,7 +39,6 @@ export default function MathField({ options, handlers, onMount, onFocus, classNa
     let mf: MathQuillField | null = null;
     let silent = true;
     const h = () => latest.current.handlers;
-    const stopShapes = watchMathShapes(el);
     loadMathQuill().then((MQ) => {
       if (cancelled) return;
       const field = MQ.MathField(el, {
@@ -78,7 +74,6 @@ export default function MathField({ options, handlers, onMount, onFocus, classNa
     });
     return () => {
       cancelled = true;
-      stopShapes();
       mf?.revert();
     };
   }, []);

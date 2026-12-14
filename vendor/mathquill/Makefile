@@ -53,6 +53,8 @@ SOURCES_FULL = \
   $(SRC_DIR)/commands/text.ts \
   $(SRC_DIR)/commands/math/advancedSymbols.ts \
   $(SRC_DIR)/commands/math/basicSymbols.ts \
+  $(SRC_DIR)/commands/math/delimiterGlyphs.ts \
+  $(SRC_DIR)/commands/math/stretchySymbols.ts \
   $(SRC_DIR)/commands/math/commands.ts \
   $(SRC_DIR)/commands/math/LatexCommandInput.ts
 
@@ -61,6 +63,8 @@ SOURCES_BASIC = \
   $(BASE_SOURCES) \
   $(SRC_DIR)/commands/math.ts \
   $(SRC_DIR)/commands/math/basicSymbols.ts \
+  $(SRC_DIR)/commands/math/delimiterGlyphs.ts \
+  $(SRC_DIR)/commands/math/stretchySymbols.ts \
   $(SRC_DIR)/commands/math/commands.ts
 
 CSS_DIR = $(SRC_DIR)/css

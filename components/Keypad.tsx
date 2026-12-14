@@ -5,6 +5,7 @@ import { Undo2, Redo2, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { FieldHandle } from '@/types/mathfield';
 import { insertFunctionCall } from '@/lib/functionHints';
+import StaticMath from './StaticMath';
 
 type Tab = 'main' | 'abc' | 'advanced';
 type Variant = 'fn' | 'num' | 'op' | 'dark' | 'blue';
@@ -50,13 +51,19 @@ function typedText(mf: FieldHandle | null | undefined, text: string) {
 
 // ── Key button ───────────────────────────────────────────────────────────────
 
+/** A key's face: plain text or JSX, or `latex` drawn by MathQuill like the
+ *  input (e.g. the √), which then needs `ariaLabel`, as a drawn label isn't
+ *  read out (see MathLabel). */
+type KeyFace =
+  | { label: React.ReactNode; latex?: never; ariaLabel?: never }
+  | { latex: string; ariaLabel: string; label?: never };
+
 function Key({
-  label,
   onPress,
   variant = 'fn',
   className,
-}: {
-  label: React.ReactNode;
+  ...face
+}: KeyFace & {
   onPress: () => void;
   variant?: Variant;
   className?: string;
@@ -70,6 +77,7 @@ function Key({
   };
   return (
     <button
+      aria-label={face.ariaLabel}
       onPointerDown={(e) => { e.preventDefault(); onPress(); }}
       className={cn(
         'flex items-center justify-center rounded font-math text-base select-none cursor-pointer',
@@ -78,26 +86,25 @@ function Key({
         className,
       )}
     >
-      {label}
+      {face.latex !== undefined ? <MathLabel latex={face.latex} /> : face.label}
     </button>
+  );
+}
+
+/** Math drawn by MathQuill as a key's face. Only a picture: inert, so the
+ *  button keeps its pointer cursor (MathQuill gives math a text cursor),
+ *  MathQuill's hidden textarea can't take focus, and it isn't read out (the
+ *  Key's ariaLabel is). A template's empty slots (\sum's limits) take no space. */
+function MathLabel({ latex }: { latex: string }) {
+  return (
+    <span inert className="[&_.mq-empty]:hidden">
+      <StaticMath latex={latex} />
+    </span>
   );
 }
 
 function Sup({ children }: { children: React.ReactNode }) {
   return <sup className="text-[0.6em] leading-none">{children}</sup>;
-}
-
-function Sub({ children }: { children: React.ReactNode }) {
-  return <sub className="text-[0.6em] leading-none">{children}</sub>;
-}
-
-function Frac({ num, den }: { num: React.ReactNode; den: React.ReactNode }) {
-  return (
-    <span className="inline-flex flex-col items-center leading-[1.1] text-[0.78em]">
-      <span>{num}</span>
-      <span className="border-t border-current px-0.5">{den}</span>
-    </span>
-  );
 }
 
 // ── Main component ───────────────────────────────────────────────────────────
@@ -192,9 +199,11 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
           onPress={() => { cmd(mf(), '^'); typedText(mf(), '2'); keystroke(mf(), 'Right'); }} />
         <Key className="flex-1" variant="fn" label={<>a<Sup>b</Sup></>}
           onPress={() => cmd(mf(), '^')} />
-        <Key className="flex-1" variant="fn" label="√"
+        <Key className="flex-1" variant="fn" ariaLabel="square root"
+          latex={String.raw`\sqrt{\ }`}
           onPress={() => cmd(mf(), '\\sqrt')} />
-        <Key className="flex-1" variant="fn" label={<><Sup>n</Sup>√</>}
+        <Key className="flex-1" variant="fn" ariaLabel="nth root"
+          latex={String.raw`\sqrt[n]{\ }`}
           onPress={() => { write(mf(), '\\sqrt[n]{}'); keystroke(mf(), 'Left'); }} />
         <Key className="flex-1" variant="fn" label="│a│"
           onPress={() => { write(mf(), '\\left|\\right|'); keystroke(mf(), 'Left'); }} />
@@ -347,29 +356,28 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
     <div className="flex flex-col gap-1 p-1.5">
       {/* Row 1 — integrals & derivatives */}
       <div className="flex gap-1">
-        <Key className="flex-1" variant="fn"
-          label={
-            <span className="inline-flex items-center gap-1 font-serif">
-              <span className="text-base leading-none">∫</span>
-              <span className="italic text-[0.78em] leading-none">dx</span>
-            </span>
-          }
+        <Key className="flex-1" variant="fn" ariaLabel="integral"
+          latex={String.raw`\int dx`}
           onPress={() => { write(mf(), '\\int d'); keystroke(mf(), 'Left'); }}
         />
         <Key className="flex-1" variant="fn"
-          label={<>∫<Sub>a</Sub><Sup>b</Sup></>}
+          ariaLabel="definite integral"
+          latex={String.raw`\int_a^b`}
           onPress={() => { write(mf(), '\\integral_{}^{} d'); keystroke(mf(), 'Left'); }}
         />
         <Key className="flex-1" variant="fn"
-          label={<Frac num="d" den="dx" />}
+          ariaLabel="derivative"
+          latex={String.raw`\frac{d}{dx}`}
           onPress={() => write(mf(), '\\frac{d}{d}')}
         />
         <Key className="flex-1" variant="fn"
-          label={<Frac num="∂" den="∂x" />}
+          ariaLabel="partial derivative"
+          latex={String.raw`\frac{\partial}{\partial x}`}
           onPress={() => write(mf(), '\\frac{\\partial}{\\partial}')}
         />
         <Key className="flex-1" variant="fn"
-          label={<Frac num={<>d<Sup>2</Sup></>} den={<>dx<Sup>2</Sup></>} />}
+          ariaLabel="second derivative"
+          latex={String.raw`\frac{d^2}{dx^2}`}
           onPress={() => write(mf(), '\\frac{d^{2}}{d^{2}}')}
         />
         <Key className="flex-1" variant="fn"
@@ -381,11 +389,13 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
       {/* Row 2 — sum, product, CAS operations */}
       <div className="flex gap-1">
         <Key className="flex-1" variant="fn"
-          label={<>Σ<Sub>n</Sub></>}
+          ariaLabel="sum"
+          latex={String.raw`\sum`}
           onPress={() => write(mf(), '\\sum_{}^{}')}
         />
         <Key className="flex-1" variant="fn"
-          label={<>Π<Sub>n</Sub></>}
+          ariaLabel="product"
+          latex={String.raw`\prod`}
           onPress={() => write(mf(), '\\prod_{}^{}')}
         />
         <Key className="flex-1" variant="fn" label="solve"
