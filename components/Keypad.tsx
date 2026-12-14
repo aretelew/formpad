@@ -68,7 +68,7 @@ function Key({
       onPointerDown={(e) => { e.preventDefault(); onPress(); }}
       className={cn(
         'flex items-center justify-center rounded font-math text-base select-none cursor-pointer',
-        'transition-colors h-11 active:brightness-75',
+        'h-11 active:brightness-75',
         styles[variant],
         className,
       )}
@@ -184,7 +184,7 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
           onPointerDown={(e) => { e.preventDefault(); onUndo(); }}
           disabled={!canUndo}
           className={cn(
-            'px-2.5 py-1.5 transition-colors border-r border-border',
+            'px-2.5 py-1.5 border-r border-border',
             canUndo ? 'hover:text-foreground hover:bg-secondary/50 cursor-pointer' : 'opacity-35 cursor-not-allowed',
           )}
           aria-label="Undo"
@@ -195,7 +195,7 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
           onPointerDown={(e) => { e.preventDefault(); onRedo(); }}
           disabled={!canRedo}
           className={cn(
-            'px-2.5 py-1.5 transition-colors',
+            'px-2.5 py-1.5',
             canRedo ? 'hover:text-foreground hover:bg-secondary/50 cursor-pointer' : 'opacity-35 cursor-not-allowed',
           )}
           aria-label="Redo"
@@ -206,7 +206,7 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
 
       <button
         onPointerDown={(e) => { e.preventDefault(); onClearHistory(); }}
-        className="border border-border rounded px-2.5 py-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+        className="border border-border rounded px-2.5 py-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
       >
         clear all
       </button>
