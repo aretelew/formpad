@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import MathField from './MathField';
+import SignatureHelp from './SignatureHelp';
 import type { MathQuillHandlers } from '@/lib/loadMathQuill';
 import katex from 'katex';
 import { Badge } from '@/components/ui/badge';
-import { functionOperatorNames, getFunctionParameterHint } from '@/lib/functionHints';
+import { functionOperatorNames } from '@/lib/functionHints';
 import type { Entry } from './Calculator';
 import type { FieldHandle } from '@/types/mathfield';
 
@@ -37,17 +38,13 @@ export default function HistoryRow({
 }: Props) {
   const mfHandleRef = useRef<FieldHandle | null>(null);
   const resultRef = useRef<HTMLSpanElement>(null);
-  const [liveLatex, setLiveLatex] = useState(entry.latex);
+  const fieldContainerRef = useRef<HTMLDivElement>(null);
 
   // True only for brand-new empty entries that should grab focus on mount
   const shouldFocusOnMountRef = useRef(!entry.result && !entry.latex);
 
   const handlers: MathQuillHandlers = {
-    edit: (mf) => {
-      const latex = mf.latex();
-      setLiveLatex(latex);
-      onLiveChange(entry.id, latex);
-    },
+    edit: (mf) => onLiveChange(entry.id, mf.latex()),
     enter: (mf) => onCommit(entry.id, mf.latex()),
     // dir is MathQuill's L (-1) or R (1); check < 0 for left (backspace boundary)
     deleteOutOf: (dir) => {
@@ -58,19 +55,11 @@ export default function HistoryRow({
   };
 
   const handleMount = (field: FieldHandle) => {
-    // setLatex doesn't fire `edit`, so keep the parameter hint in step here
-    const handle: FieldHandle = {
-      ...field,
-      setLatex: (v) => {
-        field.setLatex(v);
-        setLiveLatex(v);
-      },
-    };
-    mfHandleRef.current = handle;
-    registerField(entry.id, handle);
+    mfHandleRef.current = field;
+    registerField(entry.id, field);
 
     if (shouldFocusOnMountRef.current) {
-      handle.focus();
+      field.focus();
     }
   };
 
@@ -104,40 +93,21 @@ export default function HistoryRow({
     }
   }, [entry.result, entry.source]);
 
-  useEffect(() => {
-    setLiveLatex(entry.latex);
-  }, [entry.latex]);
-
-  const parameterHint = getFunctionParameterHint(liveLatex);
-
   return (
     <div
       className="flex items-center gap-2 px-4 py-2.5 border-t border-border min-h-[60px] bg-background"
       onClick={() => mfHandleRef.current?.focus()}
     >
-      <div className="flex flex-1 min-w-0 items-center overflow-hidden">
+      <div ref={fieldContainerRef} className="flex flex-1 min-w-0 items-center overflow-hidden">
         <MathField
           options={FIELD_OPTIONS}
           handlers={handlers}
           onMount={handleMount}
           onFocus={() => onFocus(entry.id)}
-          className="mq-field mq-field-with-hint"
+          className="mq-field"
           style={{ fontSize: '20px', minHeight: '1.5em', cursor: 'text' }}
         />
-        {parameterHint && (
-          <span
-            data-parameter-hint
-            className="math-font pointer-events-none select-none shrink-0 pl-0.5 text-muted-foreground opacity-80"
-            aria-hidden="true"
-            style={{ fontSize: '20px' }}
-            dangerouslySetInnerHTML={{
-              __html: katex.renderToString(
-                parameterHint.replace(/[a-zA-Z][a-zA-Z0-9]+/g, m => `\\text{${m}}`),
-                { throwOnError: false, displayMode: false, output: 'html' }
-              ),
-            }}
-          />
-        )}
+        <SignatureHelp containerRef={fieldContainerRef} fieldRef={mfHandleRef} />
       </div>
       {entry.result && (
         <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">

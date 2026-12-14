@@ -67,23 +67,6 @@ body {
   width: 100%;
 }
 
-.mq-field.mq-field-with-hint {
-  display: inline-block;
-  flex: 0 1 auto;
-  min-width: 1ch;
-  max-width: 100%;
-  width: auto;
-}
-
-.mq-field.mq-field-with-hint .mq-root-block {
-  min-width: 1ch;
-}
-
-.mq-field.mq-field-with-hint var,
-.mq-field.mq-field-with-hint .mq-operator-name {
-  line-height: 1.2;
-}
-
 /* MathQuill raises the nth-root index 0.8em, above the radical's top, where
    .mq-root-block's overflow: hidden cuts it off. Tuck it into the crook of
    the √ instead, smaller, like typeset math. */
