@@ -1,4 +1,4 @@
-import { ComputeEngine } from '@cortex-js/compute-engine';
+import { ComputeEngine, type Expression } from '@cortex-js/compute-engine';
 
 let _ce: ComputeEngine | null = null;
 
@@ -9,7 +9,7 @@ function factorial(n: number): number {
   return r;
 }
 
-function numVal(arg: any): number | null {
+function numVal(arg: Expression): number | null {
   const v = arg.N().valueOf();
   return typeof v === 'number' && isFinite(v) ? v : null;
 }
@@ -42,7 +42,7 @@ function registerCustomFunctions(ce: ComputeEngine): void {
 
   ce.declare('stdev', {
     signature: '(number+) -> number',
-    evaluate: (args: any[]) => {
+    evaluate: (args: readonly Expression[]) => {
       const vals = args.map(numVal).filter((v): v is number => v !== null);
       if (vals.length < 2) return ce.symbol('NaN');
       const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
@@ -53,7 +53,7 @@ function registerCustomFunctions(ce: ComputeEngine): void {
 
   ce.declare('stdevp', {
     signature: '(number+) -> number',
-    evaluate: (args: any[]) => {
+    evaluate: (args: readonly Expression[]) => {
       const vals = args.map(numVal).filter((v): v is number => v !== null);
       if (vals.length < 1) return ce.symbol('NaN');
       const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
