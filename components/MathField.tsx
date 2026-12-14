@@ -7,17 +7,21 @@ import {
   type MathQuillField,
   type MathQuillHandlers,
 } from '@/lib/loadMathQuill';
+import type { FieldHandle } from '@/types/mathfield';
 
 // Editable MathQuill field (vendored Desmos fork).
 //
 // The MathQuill instance is created once per mount, so `options` are read only
 // then. `handlers` can change on every render: MathQuill always calls the latest
 // ones, so callers can pass plain inline functions.
+//
+// `edit`/`edited` only report the user's edits: they are held back while
+// MathQuill sets the field up and during `FieldHandle.setLatex`.
 
 interface Props {
   options: Omit<MathQuillConfig, 'handlers'>;
   handlers: MathQuillHandlers;
-  onMount: (mf: MathQuillField) => void;
+  onMount: (handle: FieldHandle) => void;
   onFocus?: () => void;
   className?: string;
   style?: React.CSSProperties;
@@ -33,14 +37,15 @@ export default function MathField({ options, handlers, onMount, onFocus, classNa
     if (!el) return;
     let cancelled = false;
     let mf: MathQuillField | null = null;
+    let silent = true;
     const h = () => latest.current.handlers;
     loadMathQuill().then((MQ) => {
       if (cancelled) return;
-      mf = MQ.MathField(el, {
+      const field = MQ.MathField(el, {
         ...latest.current.options,
         handlers: {
-          edit: (m) => h().edit?.(m),
-          edited: (m) => h().edited?.(m),
+          edit: (m) => { if (!silent) h().edit?.(m); },
+          edited: (m) => { if (!silent) h().edited?.(m); },
           enter: (m) => h().enter?.(m),
           reflow: (m) => h().reflow?.(m),
           upOutOf: (m) => h().upOutOf?.(m),
@@ -50,7 +55,22 @@ export default function MathField({ options, handlers, onMount, onFocus, classNa
           selectOutOf: (dir, m) => h().selectOutOf?.(dir, m),
         },
       });
-      latest.current.onMount(mf);
+      mf = field;
+      silent = false;
+      latest.current.onMount({
+        focus: () => field.focus(),
+        blur: () => field.blur(),
+        getLatex: () => field.latex(),
+        setLatex: (v) => {
+          silent = true;
+          field.latex(v);
+          silent = false;
+        },
+        keystroke: (key) => field.keystroke(key),
+        write: (latex) => field.write(latex),
+        cmd: (c) => field.cmd(c),
+        typedText: (text) => field.typedText(text),
+      });
     });
     return () => {
       cancelled = true;

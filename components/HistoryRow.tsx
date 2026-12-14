@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import MathField from './MathField';
-import type { MathQuillField } from '@/lib/loadMathQuill';
+import type { MathQuillHandlers } from '@/lib/loadMathQuill';
 import katex from 'katex';
 import { Badge } from '@/components/ui/badge';
 import { functionOperatorNames, getFunctionParameterHint } from '@/lib/functionHints';
@@ -36,55 +36,41 @@ export default function HistoryRow({
   registerField,
 }: Props) {
   const mfHandleRef = useRef<FieldHandle | null>(null);
-  // Prevents edit handler from firing when latex is set programmatically
-  const isProgrammaticRef = useRef(false);
   const resultRef = useRef<HTMLSpanElement>(null);
   const [liveLatex, setLiveLatex] = useState(entry.latex);
 
   // True only for brand-new empty entries that should grab focus on mount
   const shouldFocusOnMountRef = useRef(!entry.result && !entry.latex);
 
-  const handlers = {
-    edit: () => {
-      // Fires during MathQuill's own init call, before mfHandleRef is set; the guard covers that
-      if (isProgrammaticRef.current || !mfHandleRef.current) return;
-      const latex = mfHandleRef.current.getLatex();
+  const handlers: MathQuillHandlers = {
+    edit: (mf) => {
+      const latex = mf.latex();
       setLiveLatex(latex);
       onLiveChange(entry.id, latex);
     },
-    enter: () => {
-      if (!mfHandleRef.current) return;
-      onCommit(entry.id, mfHandleRef.current.getLatex());
-    },
+    enter: (mf) => onCommit(entry.id, mf.latex()),
     // dir is MathQuill's L (-1) or R (1); check < 0 for left (backspace boundary)
-    deleteOutOf: (dir: -1 | 1) => {
+    deleteOutOf: (dir) => {
       if (dir < 0 && deletable) onDelete(entry.id);
     },
     upOutOf: () => onNavigate(entry.id, 'up'),
     downOutOf: () => onNavigate(entry.id, 'down'),
   };
 
-  const handleMount = (mf: MathQuillField) => {
+  const handleMount = (field: FieldHandle) => {
+    // setLatex doesn't fire `edit`, so keep the parameter hint in step here
     const handle: FieldHandle = {
-      focus: () => mf.focus(),
-      blur: () => mf.blur(),
-      getLatex: () => mf.latex(),
-      setLatex: (v: string) => {
-        isProgrammaticRef.current = true;
-        mf.latex(v);
+      ...field,
+      setLatex: (v) => {
+        field.setLatex(v);
         setLiveLatex(v);
-        isProgrammaticRef.current = false;
       },
-      keystroke: (key: string) => mf.keystroke(key),
-      write: (latex: string) => mf.write(latex),
-      cmd: (c: string) => mf.cmd(c),
-      typedText: (text: string) => mf.typedText(text),
     };
     mfHandleRef.current = handle;
     registerField(entry.id, handle);
 
     if (shouldFocusOnMountRef.current) {
-      mf.focus();
+      handle.focus();
     }
   };
 
@@ -136,7 +122,7 @@ export default function HistoryRow({
           onMount={handleMount}
           onFocus={() => onFocus(entry.id)}
           className="mq-field mq-field-with-hint"
-          style={{ fontSize: '20px', minHeight: '1.5em', cursor: 'text' } as React.CSSProperties}
+          style={{ fontSize: '20px', minHeight: '1.5em', cursor: 'text' }}
         />
         {parameterHint && (
           <span
