@@ -84,4 +84,15 @@ export function getFunctionParameterHint(latex: string) {
   return null;
 }
 
+// LaTeX for rendering a hint with MathQuill, so it looks exactly like the same
+// characters typed into the field. The parameters always sit in \left( \right)
+// so the brackets are MathQuill's drawn ones. When the hint continues a call
+// the user has opened ("n, r)" or ", r)"), its opening bracket belongs to the
+// field and must not be shown: continuesCall says so.
+export function parameterHintLatex(hint: string) {
+  const continuesCall = !hint.startsWith('(');
+  const params = hint.replace(/^\(/, '').replace(/\)$/, '').replace(/\s+/g, '');
+  return { latex: `\\left(${params}\\right)`, continuesCall };
+}
+
 export const functionOperatorNames = FUNCTION_SIGNATURES.map((signature) => signature.name).join(' ');

@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import MathField from './MathField';
+import StaticMath from './StaticMath';
 import type { MathQuillHandlers } from '@/lib/loadMathQuill';
 import katex from 'katex';
 import { Badge } from '@/components/ui/badge';
-import { functionOperatorNames, getFunctionParameterHint } from '@/lib/functionHints';
+import { functionOperatorNames, getFunctionParameterHint, parameterHintLatex } from '@/lib/functionHints';
 import type { Entry } from './Calculator';
 import type { FieldHandle } from '@/types/mathfield';
 
@@ -109,33 +110,31 @@ export default function HistoryRow({
   }, [entry.latex]);
 
   const parameterHint = getFunctionParameterHint(liveLatex);
+  const hint = parameterHint ? parameterHintLatex(parameterHint) : null;
 
   return (
     <div
       className="flex items-center gap-2 px-4 py-2.5 border-t border-border min-h-[60px] bg-background"
       onClick={() => mfHandleRef.current?.focus()}
     >
-      <div className="flex flex-1 min-w-0 items-center overflow-hidden">
+      <div
+        className="flex flex-1 min-w-0 items-center overflow-hidden"
+        data-hint-continues-call={hint?.continuesCall || undefined}
+      >
         <MathField
           options={FIELD_OPTIONS}
           handlers={handlers}
           onMount={handleMount}
           onFocus={() => onFocus(entry.id)}
           className="mq-field mq-field-with-hint"
-          style={{ fontSize: '20px', minHeight: '1.5em', cursor: 'text' }}
+          style={{ cursor: 'text' }}
         />
-        {parameterHint && (
-          <span
-            data-parameter-hint
-            className="math-font pointer-events-none select-none shrink-0 pl-0.5 text-muted-foreground opacity-80"
-            aria-hidden="true"
-            style={{ fontSize: '20px' }}
-            dangerouslySetInnerHTML={{
-              __html: katex.renderToString(
-                parameterHint.replace(/[a-zA-Z][a-zA-Z0-9]+/g, m => `\\text{${m}}`),
-                { throwOnError: false, displayMode: false, output: 'html' }
-              ),
-            }}
+        {hint && (
+          <StaticMath
+            latex={hint.latex}
+            className="mq-parameter-hint pointer-events-none select-none shrink-0 opacity-80"
+            aria-hidden
+            data-continues-call={hint.continuesCall || undefined}
           />
         )}
       </div>

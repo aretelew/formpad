@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { functionOperatorNames, getFunctionParameterHint as hint } from './functionHints';
+import { functionOperatorNames, getFunctionParameterHint as hint, parameterHintLatex } from './functionHints';
 
 describe('getFunctionParameterHint', () => {
   it('returns null for empty or unrelated input', () => {
@@ -65,6 +65,29 @@ describe('getFunctionParameterHint', () => {
     it('finds a call after other terms', () => {
       expect(hint('2+\\operatorname{nCr}\\left(\\right)')).toBe('n, r)');
     });
+  });
+});
+
+describe('parameterHintLatex', () => {
+  it('brackets the parameters after a bare function name', () => {
+    expect(parameterHintLatex('(n, r)')).toEqual({ latex: '\\left(n,r\\right)', continuesCall: false });
+  });
+
+  it('marks a hint that continues an opened call', () => {
+    expect(parameterHintLatex('n, r)')).toEqual({ latex: '\\left(n,r\\right)', continuesCall: true });
+    expect(parameterHintLatex('value)')).toEqual({ latex: '\\left(value\\right)', continuesCall: true });
+  });
+
+  it('keeps the leading comma when the first argument is typed', () => {
+    expect(parameterHintLatex(', r)')).toEqual({ latex: '\\left(,r\\right)', continuesCall: true });
+  });
+
+  it('round-trips every hint getFunctionParameterHint gives', () => {
+    for (const input of ['nCr', 'nCr(', 'nCr(5', 'floor(', 'stdev']) {
+      const { latex } = parameterHintLatex(hint(input)!);
+      expect(latex).toMatch(/^\\left\(.*\\right\)$/);
+      expect(latex).not.toMatch(/\s/);
+    }
   });
 });
 
