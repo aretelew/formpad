@@ -9,6 +9,7 @@ export type MathQuillAPI = MathQuill.v3.API;
 export type MathQuillField = MathQuill.v3.EditableMathQuill;
 export type MathQuillConfig = MathQuill.v3.Config;
 export type MathQuillHandlers = MathQuill.v3.HandlerOptions;
+export type MathQuillCursorContext = MathQuill.v3.CursorContext;
 
 let api: Promise<MathQuillAPI> | null = null;
 

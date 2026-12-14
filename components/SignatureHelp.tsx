@@ -1,74 +1,84 @@
 'use client';
 
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { insertFunctionCall, type FunctionSignature } from '@/lib/functionHints';
 import { readSignatureHelp, type SignatureContext } from '@/lib/signatureHelp';
 import type { FieldHandle } from '@/types/mathfield';
 
-// IDE-style signature help for the MathQuill field inside `containerRef`: a
-// popup above the field that shows the signature of the call the cursor is in,
-// with the current argument in bold, or the functions matching a name being
-// typed. As in an IDE, the signature follows the cursor, but suggestions show
-// only while typing: moving the cursor closes them. Tab (or a click) completes
-// the first (or clicked) suggestion; Escape hides the popup until the next
-// edit or cursor move.
+// IDE-style signature help for a MathQuill field: a popup above the field that
+// shows the signature of the call the cursor is in, with the current argument
+// in bold, or the functions matching a name being typed. As in an IDE, the
+// signature follows the cursor, but suggestions show only while typing: moving
+// the cursor closes them. Tab (or a click) completes the first (or clicked)
+// suggestion; Escape hides the popup until the next edit or cursor move.
+//
+// Pass `onCursorMove` as the field's `cursorMove` handler, and render `popup`.
+// `containerRef` holds the field; its key and focus events are listened to.
 
 const GAP = 6;
 
-interface Props {
-  containerRef: React.RefObject<HTMLElement | null>;
-  fieldRef: React.RefObject<FieldHandle | null>;
-}
-
 type Shown = { help: SignatureContext; left: number; bottom: number };
 
-export default function SignatureHelp({ containerRef, fieldRef }: Props) {
+export function useSignatureHelp(
+  containerRef: React.RefObject<HTMLElement | null>,
+  fieldRef: React.RefObject<FieldHandle | null>,
+) {
   const [shown, setShown] = useState<Shown | null>(null);
+  const state = useRef({
+    frame: 0,
+    dismissed: false,
+    typing: false,
+    latex: undefined as string | undefined,
+    current: null as SignatureContext | null,
+  });
+
+  const update = useCallback(() => {
+    const s = state.current;
+    cancelAnimationFrame(s.frame);
+    s.frame = requestAnimationFrame(() => {
+      const field = fieldRef.current;
+      const el = field?.el();
+      const help =
+        field && el && !s.dismissed && el.contains(document.activeElement)
+          ? readSignatureHelp(field.cursorContext(), { suggestNames: s.typing })
+          : null;
+      s.current = help;
+      if (!el || !help) return setShown(null);
+      const anchor = help.anchor.getBoundingClientRect();
+      const top = el.getBoundingClientRect().top;
+      setShown({ help, left: anchor.left, bottom: window.innerHeight - top + GAP });
+    });
+  }, [fieldRef]);
+
+  // Typing, deleting and moving the cursor all fire it; only an edit changes
+  // the LaTeX.
+  const onCursorMove = useCallback(
+    (mf: { latex(): string }) => {
+      const s = state.current;
+      const latex = mf.latex();
+      s.typing = latex !== s.latex;
+      s.latex = latex;
+      s.dismissed = false;
+      update();
+    },
+    [update],
+  );
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    let frame = 0;
-    let dismissed = false;
-    let typing = false;
-    let latex = fieldRef.current?.getLatex();
-    let current: SignatureContext | null = null;
-
-    const update = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const field = container.querySelector('.mq-editable-field');
-        const help =
-          field && !dismissed && field.contains(document.activeElement) ? readSignatureHelp(field, { suggestNames: typing }) : null;
-        current = help;
-        if (!field || !help) return setShown(null);
-        const anchor = help.anchor.getBoundingClientRect();
-        const top = field.getBoundingClientRect().top;
-        setShown({ help, left: anchor.left, bottom: window.innerHeight - top + GAP });
-      });
-    };
-
-    // Typing, deleting and moving the cursor all move MathQuill's cursor element;
-    // only an edit changes the LaTeX.
-    const observer = new MutationObserver(() => {
-      const next = fieldRef.current?.getLatex();
-      typing = next !== latex;
-      latex = next;
-      dismissed = false;
-      update();
-    });
-    observer.observe(container, { childList: true, subtree: true });
+    const s = state.current;
 
     // Capture phase, so these run before MathQuill's own key handling.
     const onKeyDown = (e: KeyboardEvent) => {
-      const help = current;
+      const help = s.current;
       if (!help) return;
       if (e.key === 'Escape') {
         // Only close the popup: MathQuill's Escape would move the cursor out of the call.
         e.preventDefault();
         e.stopPropagation();
-        dismissed = true;
+        s.dismissed = true;
         update();
       } else if (e.key === 'Tab' && !e.shiftKey && help.kind === 'name' && fieldRef.current) {
         e.preventDefault();
@@ -79,7 +89,8 @@ export default function SignatureHelp({ containerRef, fieldRef }: Props) {
     container.addEventListener('keydown', onKeyDown, true);
     // Focusing a field (clicking into it) is not typing.
     const onFocusIn = () => {
-      typing = false;
+      s.typing = false;
+      s.latex = fieldRef.current?.getLatex();
       update();
     };
     container.addEventListener('focusin', onFocusIn);
@@ -88,19 +99,20 @@ export default function SignatureHelp({ containerRef, fieldRef }: Props) {
     window.addEventListener('resize', update);
 
     return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
+      cancelAnimationFrame(s.frame);
       container.removeEventListener('keydown', onKeyDown, true);
       container.removeEventListener('focusin', onFocusIn);
       container.removeEventListener('focusout', update);
       window.removeEventListener('scroll', update, true);
       window.removeEventListener('resize', update);
     };
-  }, [containerRef, fieldRef]);
+  }, [containerRef, fieldRef, update]);
 
-  if (!shown) return null;
-  const { help, left, bottom } = shown;
+  const popup = shown && <SignaturePopup shown={shown} fieldRef={fieldRef} />;
+  return { onCursorMove, popup };
+}
 
+function SignaturePopup({ shown: { help, left, bottom }, fieldRef }: { shown: Shown; fieldRef: React.RefObject<FieldHandle | null> }) {
   return createPortal(
     <div
       role="tooltip"

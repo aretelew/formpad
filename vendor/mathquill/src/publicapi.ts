@@ -455,6 +455,11 @@ function getInterface(v: number): MathQuill.v3.API | MathQuill.v1.API {
       return this;
     }
 
+    // formpad: see services/cursorContext.ts
+    cursorContext() {
+      return cursorContext(this.__controller);
+    }
+
     moveToDirEnd(dir: Direction) {
       this.__controller
         .notify('move')

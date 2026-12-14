@@ -61,6 +61,29 @@ declare namespace MathQuill {
       ignoreNextMousedown: (func: () => boolean) => EditableMathQuill;
       clickAt: (x: number, y: number, el: HTMLElement) => EditableMathQuill;
       isUserSelecting: () => boolean;
+      /** formpad: what surrounds the cursor (services/cursorContext.ts). */
+      cursorContext: () => CursorContext;
+    }
+
+    // formpad: what surrounds the cursor, from MathQuill's tree.
+    interface CursorLetter {
+      ch: string;
+      /** The letter's rendered element, e.g. to line a popup up with. */
+      el: HTMLElement;
+    }
+    interface CursorCall {
+      /** The recognised name's letters right before the `(`; empty if none. */
+      name: CursorLetter[];
+      /** Commas before the cursor inside the parentheses, at their level. */
+      argIndex: number;
+    }
+    interface CursorContext {
+      /** The ( … ) groups around the cursor, innermost first. */
+      calls: CursorCall[];
+      /** The run of letters right before the cursor, in order. */
+      lettersBefore: CursorLetter[];
+      /** Whether a letter follows the cursor (it is inside a word). */
+      letterAfter: boolean;
     }
 
     interface API {
@@ -155,7 +178,9 @@ declare namespace MathQuill {
       | 'upOutOf'
       | 'downOutOf'
       | 'edited'
-      | 'edit';
+      | 'edit'
+      // formpad: after anything that may have moved the cursor (services/cursorContext.ts)
+      | 'cursorMove';
     type HandlerOptions<MQClass = unknown> = Partial<
       {
         [K in HandlersWithDirection]: (dir: Direction, mq: MQClass) => void;

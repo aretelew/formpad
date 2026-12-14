@@ -56,7 +56,8 @@ SOURCES_FULL = \
   $(SRC_DIR)/commands/math/delimiterGlyphs.ts \
   $(SRC_DIR)/commands/math/stretchySymbols.ts \
   $(SRC_DIR)/commands/math/commands.ts \
-  $(SRC_DIR)/commands/math/LatexCommandInput.ts
+  $(SRC_DIR)/commands/math/LatexCommandInput.ts \
+  $(SRC_DIR)/services/cursorContext.ts
 
 
 SOURCES_BASIC = \
@@ -65,7 +66,8 @@ SOURCES_BASIC = \
   $(SRC_DIR)/commands/math/basicSymbols.ts \
   $(SRC_DIR)/commands/math/delimiterGlyphs.ts \
   $(SRC_DIR)/commands/math/stretchySymbols.ts \
-  $(SRC_DIR)/commands/math/commands.ts
+  $(SRC_DIR)/commands/math/commands.ts \
+  $(SRC_DIR)/services/cursorContext.ts
 
 CSS_DIR = $(SRC_DIR)/css
 CSS_MAIN = $(CSS_DIR)/main.less

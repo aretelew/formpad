@@ -53,6 +53,7 @@ export default function MathField({ options, handlers, onMount, onFocus, classNa
           moveOutOf: (dir, m) => h().moveOutOf?.(dir, m),
           deleteOutOf: (dir, m) => h().deleteOutOf?.(dir, m),
           selectOutOf: (dir, m) => h().selectOutOf?.(dir, m),
+          cursorMove: (m) => h().cursorMove?.(m),
         },
       });
       mf = field;
@@ -70,6 +71,8 @@ export default function MathField({ options, handlers, onMount, onFocus, classNa
         write: (latex) => field.write(latex),
         cmd: (c) => field.cmd(c),
         typedText: (text) => field.typedText(text),
+        el: () => el,
+        cursorContext: () => field.cursorContext(),
       });
     });
     return () => {
