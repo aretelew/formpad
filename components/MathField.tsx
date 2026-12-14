@@ -1,38 +1,56 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { loadMathQuill, type MathField as MQField, type MathFieldConfig } from '@/lib/loadMathQuill';
+import {
+  loadMathQuill,
+  type MathQuillConfig,
+  type MathQuillField,
+  type MathQuillHandlers,
+} from '@/lib/loadMathQuill';
 
-// Editable MathQuill field (vendored Desmos fork). Replaces react-mathquill's
-// EditableMathField.
+// Editable MathQuill field (vendored Desmos fork).
 //
-// The field is created once per mount. `config` is read only at creation: keep
-// handlers stable by having them read from refs. Later changes go through the
-// MathQuill instance passed to `onMount`.
+// The MathQuill instance is created once per mount, so `options` are read only
+// then. `handlers` can change on every render: MathQuill always calls the latest
+// ones, so callers can pass plain inline functions.
 
 interface Props {
-  config: MathFieldConfig;
-  onMount: (mf: MQField) => void;
+  options: Omit<MathQuillConfig, 'handlers'>;
+  handlers: MathQuillHandlers;
+  onMount: (mf: MathQuillField) => void;
   onFocus?: () => void;
   className?: string;
   style?: React.CSSProperties;
 }
 
-export default function MathField({ config, onMount, onFocus, className, style }: Props) {
+export default function MathField({ options, handlers, onMount, onFocus, className, style }: Props) {
   const elRef = useRef<HTMLSpanElement>(null);
-  const configRef = useRef(config);
-  const onMountRef = useRef(onMount);
-  useEffect(() => { onMountRef.current = onMount; });
+  const latest = useRef({ options, handlers, onMount });
+  useEffect(() => { latest.current = { options, handlers, onMount }; });
 
   useEffect(() => {
     const el = elRef.current;
     if (!el) return;
     let cancelled = false;
-    let mf: MQField | null = null;
+    let mf: MathQuillField | null = null;
+    const h = () => latest.current.handlers;
     loadMathQuill().then((MQ) => {
       if (cancelled) return;
-      mf = MQ.MathField(el, configRef.current);
-      onMountRef.current(mf);
+      mf = MQ.MathField(el, {
+        ...latest.current.options,
+        handlers: {
+          edit: (m) => h().edit?.(m),
+          edited: (m) => h().edited?.(m),
+          enter: (m) => h().enter?.(m),
+          reflow: (m) => h().reflow?.(m),
+          upOutOf: (m) => h().upOutOf?.(m),
+          downOutOf: (m) => h().downOutOf?.(m),
+          moveOutOf: (dir, m) => h().moveOutOf?.(dir, m),
+          deleteOutOf: (dir, m) => h().deleteOutOf?.(dir, m),
+          selectOutOf: (dir, m) => h().selectOutOf?.(dir, m),
+        },
+      });
+      latest.current.onMount(mf);
     });
     return () => {
       cancelled = true;

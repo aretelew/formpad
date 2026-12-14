@@ -73,14 +73,6 @@ body {
   line-height: 1.2 !important;
 }
 
-/* Radicals. MathQuill draws a root as a stretched √ glyph next to a stem with
-   a border-top, positioned for Times New Roman's √ (whose ink reaches the top
-   of its box). Pin the glyph to that font so the stroke meets the bar even if
-   the math font changes. */
-.mq-math-mode .mq-sqrt-prefix.mq-scaled {
-  font-family: Symbola, "Times New Roman", serif;
-}
-
 /* MathQuill raises the nth-root index 0.8em, above the radical's top, where
    .mq-root-block's overflow: hidden cuts it off. Tuck it into the crook of
    the √ instead, smaller, like typeset math. */

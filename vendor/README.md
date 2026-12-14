@@ -6,7 +6,8 @@ Source of the Desmos MathQuill fork, copied in unmodified.
 
 - Upstream: https://github.com/desmosinc/mathquill (branch `main`)
 - Commit: `bb9974ab637e1dd57673fe8c96a00c85cfc3da37` (2026-08-07)
-- License: MPL-2.0 (see `mathquill/LICENSE`). Files we modify stay under the MPL.
+- License: MPL-2.0 (stated in `mathquill/package.json` and each source file's header;
+  full text at https://mozilla.org/MPL/2.0/). Files we modify stay under the MPL.
 
 Build it with `npm run build:mathquill`. That runs `scripts/build-mathquill.mjs`, which
 follows the fork's Makefile (full build: intro + sources + outro, transpiled to ES5;

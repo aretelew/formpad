@@ -6,16 +6,16 @@
 // imported once in app/layout.tsx.
 
 export type MathQuillAPI = MathQuill.v3.API;
-export type MathField = MathQuill.v3.EditableMathQuill;
-export type MathFieldConfig = MathQuill.v3.Config;
+export type MathQuillField = MathQuill.v3.EditableMathQuill;
+export type MathQuillConfig = MathQuill.v3.Config;
+export type MathQuillHandlers = MathQuill.v3.HandlerOptions;
 
 let api: Promise<MathQuillAPI> | null = null;
 
 export function loadMathQuill(): Promise<MathQuillAPI> {
   api ??= import('@/lib/mathquill/mathquill.js').then(() => {
-    const global = (window as unknown as { MathQuill?: MathQuill.MathQuill }).MathQuill;
-    if (!global) throw new Error('MathQuill build did not set window.MathQuill');
-    return global.getInterface(3);
+    if (!window.MathQuill) throw new Error('MathQuill build did not set window.MathQuill');
+    return window.MathQuill.getInterface(3);
   });
   return api;
 }

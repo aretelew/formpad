@@ -1,13 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import MathField from './MathField';
-import type { MathField as MQField, MathFieldConfig } from '@/lib/loadMathQuill';
+import type { MathQuillField } from '@/lib/loadMathQuill';
 import katex from 'katex';
 import { Badge } from '@/components/ui/badge';
 import { functionOperatorNames, getFunctionParameterHint } from '@/lib/functionHints';
 import type { Entry } from './Calculator';
 import type { FieldHandle } from '@/types/mathfield';
+
+const FIELD_OPTIONS = {
+  autoOperatorNames: `sin cos tan ln log ${functionOperatorNames}`,
+  autoCommands: 'pi theta',
+};
 
 interface Props {
   entry: Entry;
@@ -39,52 +44,27 @@ export default function HistoryRow({
   // True only for brand-new empty entries that should grab focus on mount
   const shouldFocusOnMountRef = useRef(!entry.result && !entry.latex);
 
-  // Stable callback refs so the one-time config closure never goes stale
-  const onCommitRef = useRef(onCommit);
-  const onLiveChangeRef = useRef(onLiveChange);
-  const onDeleteRef = useRef(onDelete);
-  const onNavigateRef = useRef(onNavigate);
-  const deletableRef = useRef(deletable);
-  useEffect(() => { onCommitRef.current = onCommit; });
-  useEffect(() => { onLiveChangeRef.current = onLiveChange; });
-  useEffect(() => { onDeleteRef.current = onDelete; });
-  useEffect(() => { onNavigateRef.current = onNavigate; });
-  useEffect(() => { deletableRef.current = deletable; });
-
-  // Config must be stable — MathQuill re-initialises when it changes.
-  // All handlers read from refs so they always call the latest version.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const config = useMemo<MathFieldConfig>(() => ({
-    autoOperatorNames: `sin cos tan ln log ${functionOperatorNames}`,
-    autoCommands: 'pi theta',
-    handlers: {
-      edit: () => {
-        // Fires during MathQuill's own init call, before mfHandleRef is set; the guard covers that
-        if (isProgrammaticRef.current || !mfHandleRef.current) return;
-        const latex = mfHandleRef.current.getLatex();
-        setLiveLatex(latex);
-        onLiveChangeRef.current(entry.id, latex);
-      },
-      enter: () => {
-        if (!mfHandleRef.current) return;
-        onCommitRef.current(entry.id, mfHandleRef.current.getLatex());
-      },
-      // dir is MathQuill's L (-1) or R (1); check < 0 for left (backspace boundary)
-      deleteOutOf: (dir) => {
-        if (dir < 0 && deletableRef.current) {
-          onDeleteRef.current(entry.id);
-        }
-      },
-      upOutOf: () => {
-        onNavigateRef.current(entry.id, 'up');
-      },
-      downOutOf: () => {
-        onNavigateRef.current(entry.id, 'down');
-      },
+  const handlers = {
+    edit: () => {
+      // Fires during MathQuill's own init call, before mfHandleRef is set; the guard covers that
+      if (isProgrammaticRef.current || !mfHandleRef.current) return;
+      const latex = mfHandleRef.current.getLatex();
+      setLiveLatex(latex);
+      onLiveChange(entry.id, latex);
     },
-  }), []); // eslint-disable-line react-hooks/exhaustive-deps
+    enter: () => {
+      if (!mfHandleRef.current) return;
+      onCommit(entry.id, mfHandleRef.current.getLatex());
+    },
+    // dir is MathQuill's L (-1) or R (1); check < 0 for left (backspace boundary)
+    deleteOutOf: (dir: -1 | 1) => {
+      if (dir < 0 && deletable) onDelete(entry.id);
+    },
+    upOutOf: () => onNavigate(entry.id, 'up'),
+    downOutOf: () => onNavigate(entry.id, 'down'),
+  };
 
-  const handleMount = (mf: MQField) => {
+  const handleMount = (mf: MathQuillField) => {
     const handle: FieldHandle = {
       focus: () => mf.focus(),
       blur: () => mf.blur(),
@@ -95,10 +75,10 @@ export default function HistoryRow({
         setLiveLatex(v);
         isProgrammaticRef.current = false;
       },
-      keystroke: (key: string) => { mf.keystroke(key); },
-      write: (latex: string) => { mf.write(latex); },
-      cmd: (c: string) => { mf.cmd(c); },
-      typedText: (text: string) => { mf.typedText(text); },
+      keystroke: (key: string) => mf.keystroke(key),
+      write: (latex: string) => mf.write(latex),
+      cmd: (c: string) => mf.cmd(c),
+      typedText: (text: string) => mf.typedText(text),
     };
     mfHandleRef.current = handle;
     registerField(entry.id, handle);
@@ -151,7 +131,8 @@ export default function HistoryRow({
     >
       <div className="flex flex-1 min-w-0 items-center overflow-hidden">
         <MathField
-          config={config}
+          options={FIELD_OPTIONS}
+          handlers={handlers}
           onMount={handleMount}
           onFocus={() => onFocus(entry.id)}
           className="mq-field mq-field-with-hint"
