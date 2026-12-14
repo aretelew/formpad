@@ -5,7 +5,6 @@ import MathField from './MathField';
 import { useSignatureHelp } from './SignatureHelp';
 import type { MathQuillHandlers } from '@/lib/loadMathQuill';
 import StaticMath from './StaticMath';
-import { Badge } from '@/components/ui/badge';
 import { functionOperatorNames } from '@/lib/functionHints';
 import type { Entry } from './Calculator';
 import type { FieldHandle } from '@/types/mathfield';
@@ -14,7 +13,7 @@ import type { FieldHandle } from '@/types/mathfield';
 const MATH_STYLE = { fontSize: '20px' } as const;
 
 const FIELD_OPTIONS = {
-  autoOperatorNames: `sin cos tan ln log ${functionOperatorNames}`,
+  autoOperatorNames: `sin cos tan ln log ans ${functionOperatorNames}`,
   autoCommands: 'pi theta',
 };
 
@@ -58,9 +57,19 @@ export default function HistoryRow({
     cursorMove: signatureHelp.onCursorMove,
   };
 
+  // The field shows entry.latex. Typing changes both together, so this only
+  // acts when the text changes from outside: undo, redo, or a row that undo
+  // brings back (it mounts empty).
+  const loadLatex = (latex: string) => {
+    const field = mfHandleRef.current;
+    if (field && field.getLatex() !== latex) field.setLatex(latex);
+  };
+  useEffect(() => loadLatex(entry.latex), [entry.latex]);
+
   const handleMount = (field: FieldHandle) => {
     mfHandleRef.current = field;
     registerField(entry.id, field);
+    loadLatex(entry.latex);
 
     if (shouldFocusOnMountRef.current) {
       field.focus();
@@ -103,14 +112,6 @@ export default function HistoryRow({
       </div>
       {entry.result && (
         <span data-result className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-          {entry.source === 'wolfram' && (
-            <Badge
-              variant="secondary"
-              className="text-[9px] px-1 py-0 h-4 bg-violet-600 text-white hover:bg-violet-600"
-            >
-              W
-            </Badge>
-          )}
           {entry.source === 'error' || entry.source === 'undefined' ? (
             <span
               className={`math-font ${entry.source === 'error' ? 'text-destructive' : 'text-foreground'}`}

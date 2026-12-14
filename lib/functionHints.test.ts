@@ -3,6 +3,7 @@ import {
   findSignature,
   functionOperatorNames,
   insertFunctionCall,
+  operatorName,
   isUnfinishedCall,
   signaturesStartingWith,
 } from './functionHints';
@@ -91,7 +92,7 @@ describe('signaturesStartingWith', () => {
 describe('insertFunctionCall', () => {
   it('writes the name as an operator, then types "(" so MathQuill auto-closes it', () => {
     const field = { write: vi.fn(), typedText: vi.fn() };
-    insertFunctionCall(field, 'nCr');
+    insertFunctionCall(field, operatorName('nCr'));
     expect(field.write).toHaveBeenCalledWith('\\operatorname{nCr}');
     expect(field.typedText).toHaveBeenCalledWith('(');
     expect(field.write.mock.invocationCallOrder[0]).toBeLessThan(field.typedText.mock.invocationCallOrder[0]);

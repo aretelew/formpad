@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Undo2, Redo2, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { FieldHandle } from '@/types/mathfield';
-import { insertFunctionCall } from '@/lib/functionHints';
+import { insertFunctionCall, operatorName } from '@/lib/functionHints';
 import StaticMath from './StaticMath';
 
 type Tab = 'main' | 'abc' | 'advanced';
@@ -39,8 +39,9 @@ function keystroke(mf: FieldHandle | null | undefined, key: string) {
   mf?.focus();
 }
 
-function call(mf: FieldHandle | null | undefined, name: string) {
-  if (mf) insertFunctionCall(mf, name);
+/** A function and "(", with the cursor inside, as typing "sin(" gives. */
+function call(mf: FieldHandle | null | undefined, command: string) {
+  if (mf) insertFunctionCall(mf, command);
   mf?.focus();
 }
 
@@ -204,31 +205,32 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
           onPress={() => cmd(mf(), '\\sqrt')} />
         <Key className="flex-1" variant="fn" ariaLabel="nth root"
           latex={String.raw`\sqrt[n]{\ }`}
-          onPress={() => { write(mf(), '\\sqrt[n]{}'); keystroke(mf(), 'Left'); }} />
+          onPress={() => cmd(mf(), '\\nthroot')} />
         <Key className="flex-1" variant="fn" label="│a│"
           onPress={() => { write(mf(), '\\left|\\right|'); keystroke(mf(), 'Left'); }} />
         <Key className="flex-1" variant="fn" label={<span className="italic">a/b</span>}
           onPress={() => cmd(mf(), '\\frac')} />
         <Key className="flex-1" variant="op" label="×"
-          onPress={() => write(mf(), '\\times')} />
+          onPress={() => write(mf(), '\\cdot')} />
+        {/* Like Desmos, ÷ starts a fraction over what's before the cursor. */}
         <Key className="flex-1" variant="op" label="÷"
-          onPress={() => write(mf(), '\\div')} />
+          onPress={() => typedText(mf(), '/')} />
       </div>
 
       {/* Row 2 — trig */}
       <div className="flex gap-1">
         <Key className="flex-1" variant="fn" label="sin"
-          onPress={() => { write(mf(), '\\sin()'); keystroke(mf(), 'Left'); }} />
+          onPress={() => call(mf(), '\\sin')} />
         <Key className="flex-1" variant="fn" label="cos"
-          onPress={() => { write(mf(), '\\cos()'); keystroke(mf(), 'Left'); }} />
+          onPress={() => call(mf(), '\\cos')} />
         <Key className="flex-1" variant="fn" label="tan"
-          onPress={() => { write(mf(), '\\tan()'); keystroke(mf(), 'Left'); }} />
+          onPress={() => call(mf(), '\\tan')} />
         <Key className="flex-1" variant="fn" label={<>sin<Sup>−1</Sup></>}
-          onPress={() => { write(mf(), '\\sin^{-1}()'); keystroke(mf(), 'Left'); }} />
+          onPress={() => call(mf(), '\\sin^{-1}')} />
         <Key className="flex-1" variant="fn" label={<>cos<Sup>−1</Sup></>}
-          onPress={() => { write(mf(), '\\cos^{-1}()'); keystroke(mf(), 'Left'); }} />
+          onPress={() => call(mf(), '\\cos^{-1}')} />
         <Key className="flex-1" variant="fn" label={<>tan<Sup>−1</Sup></>}
-          onPress={() => { write(mf(), '\\tan^{-1}()'); keystroke(mf(), 'Left'); }} />
+          onPress={() => call(mf(), '\\tan^{-1}')} />
         <Key className="flex-1" variant="op" label="+"
           onPress={() => write(mf(), '+')} />
         <Key className="flex-1" variant="op" label="−"
@@ -238,9 +240,9 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
       {/* Row 3 — log / exp / constants */}
       <div className="flex gap-1">
         <Key className="flex-1" variant="fn" label="ln"
-          onPress={() => { write(mf(), '\\ln()'); keystroke(mf(), 'Left'); }} />
+          onPress={() => call(mf(), '\\ln')} />
         <Key className="flex-1" variant="fn" label="log"
-          onPress={() => { write(mf(), '\\log()'); keystroke(mf(), 'Left'); }} />
+          onPress={() => call(mf(), '\\log')} />
         <Key className="flex-1" variant="fn" label={<>e<Sup>x</Sup></>}
           onPress={() => { write(mf(), 'e'); cmd(mf(), '^'); }} />
         <Key className="flex-1" variant="fn" label="π"
@@ -257,14 +259,14 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
 
       {/* Row 4 — delimiters */}
       <div className="flex gap-1">
-        <Key className="flex-1" variant="fn" label="("   onPress={() => write(mf(), '(')} />
-        <Key className="flex-1" variant="fn" label=")"   onPress={() => write(mf(), ')')} />
-        <Key className="flex-1" variant="fn" label="["   onPress={() => write(mf(), '[')} />
-        <Key className="flex-1" variant="fn" label="]"   onPress={() => write(mf(), ']')} />
+        <Key className="flex-1" variant="fn" label="("   onPress={() => typedText(mf(), '(')} />
+        <Key className="flex-1" variant="fn" label=")"   onPress={() => typedText(mf(), ')')} />
+        <Key className="flex-1" variant="fn" label="["   onPress={() => typedText(mf(), '[')} />
+        <Key className="flex-1" variant="fn" label="]"   onPress={() => typedText(mf(), ']')} />
         <Key className="flex-1" variant="fn" label=","   onPress={() => write(mf(), ',')} />
         <Key className="flex-1" variant="fn" label="."   onPress={() => typedText(mf(), '.')} />
-        <Key className="flex-1" variant="fn" label="%"   onPress={() => write(mf(), '\\%')} />
-        <Key className="flex-1" variant="fn" label="ans" onPress={() => write(mf(), '\\text{ans}')} />
+        <Key className="flex-1" variant="fn" label="%"   onPress={() => write(mf(), '\\%\\operatorname{of}')} />
+        <Key className="flex-1" variant="fn" label="ans" onPress={() => write(mf(), operatorName('ans'))} />
       </div>
 
       {/* Row 5 — utility + actions */}
@@ -274,9 +276,9 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
         <Key className="flex-1" variant="fn"   label={<>10<Sup>x</Sup></>}
           onPress={() => { write(mf(), '10'); cmd(mf(), '^'); }} />
         <Key className="flex-1" variant="fn"   label="nPr"
-          onPress={() => call(mf(), 'nPr')} />
+          onPress={() => call(mf(), operatorName('nPr'))} />
         <Key className="flex-1" variant="fn"   label="nCr"
-          onPress={() => call(mf(), 'nCr')} />
+          onPress={() => call(mf(), operatorName('nCr'))} />
         <Key className="flex-1" variant="dark" label="⌫"
           onPress={() => keystroke(mf(), 'Backspace')} />
         <Key className="flex-1" variant="blue" label="↵"
@@ -323,8 +325,8 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
       <div className="flex gap-1">
         {(['=', 'z', 'x', 'c', 'v', 'b', 'n', 'm', '_'] as const).map((c) => (
           <Key key={c} className="flex-1" variant="fn"
-            label={<i>{c}</i>}
-            onPress={() => typedText(mf(), c)}
+            label={<i>{letter(c)}</i>}
+            onPress={() => typedText(mf(), letter(c))}
           />
         ))}
         <Key className="flex-1" variant="dark" label="⌫"
@@ -399,13 +401,13 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
           onPress={() => write(mf(), '\\prod_{}^{}')}
         />
         <Key className="flex-1" variant="fn" label="solve"
-          onPress={() => call(mf(), 'solve')} />
+          onPress={() => call(mf(), operatorName('solve'))} />
         <Key className="flex-1" variant="fn" label="simplify"
-          onPress={() => call(mf(), 'simplify')} />
+          onPress={() => call(mf(), operatorName('simplify'))} />
         <Key className="flex-1" variant="fn" label="factor"
-          onPress={() => call(mf(), 'factor')} />
+          onPress={() => call(mf(), operatorName('factor'))} />
         <Key className="flex-1" variant="fn" label="expand"
-          onPress={() => call(mf(), 'expand')} />
+          onPress={() => call(mf(), operatorName('expand'))} />
       </div>
 
       {/* Row 3 — relations & symbols */}
@@ -421,17 +423,17 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
       {/* Row 4 — stats & rounding */}
       <div className="flex gap-1">
         <Key className="flex-1" variant="fn" label="mean"
-          onPress={() => call(mf(), 'mean')} />
+          onPress={() => call(mf(), operatorName('mean'))} />
         <Key className="flex-1" variant="fn" label="stdev"
-          onPress={() => call(mf(), 'stdev')} />
+          onPress={() => call(mf(), operatorName('stdev'))} />
         <Key className="flex-1" variant="fn" label="stdevp"
-          onPress={() => call(mf(), 'stdevp')} />
+          onPress={() => call(mf(), operatorName('stdevp'))} />
         <Key className="flex-1" variant="fn" label="round"
-          onPress={() => call(mf(), 'round')} />
+          onPress={() => call(mf(), operatorName('round'))} />
         <Key className="flex-1" variant="fn" label="floor"
-          onPress={() => call(mf(), 'floor')} />
+          onPress={() => call(mf(), operatorName('floor'))} />
         <Key className="flex-1" variant="fn" label="ceil"
-          onPress={() => call(mf(), 'ceil')} />
+          onPress={() => call(mf(), operatorName('ceil'))} />
       </div>
 
       {/* Row 5 — greek letters + actions */}

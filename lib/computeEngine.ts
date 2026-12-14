@@ -1,4 +1,5 @@
-import { ComputeEngine, type Expression } from '@cortex-js/compute-engine';
+import { ComputeEngine, isSymbol, type Expression } from '@cortex-js/compute-engine';
+import { scanParens } from './brackets';
 
 let _ce: ComputeEngine | null = null;
 
@@ -79,6 +80,77 @@ function registerCustomFunctions(ce: ComputeEngine): void {
   });
   ce.declare('stdev', standardDeviation(true));
   ce.declare('stdevp', standardDeviation(false));
+
+  // n! as Γ(n+1), like Desmos: 3.5! ≈ 11.63, and negative integers are
+  // undefined. The built-in Factorial truncates non-integers (3.5! = 24).
+  // `fact` is the same function for the `(…)!` form, see rewriteFactorials.
+  const factorialOf = (args: readonly Expression[]) => {
+    const n = numVal(args[0]);
+    if (n === null) return undefined;
+    if (Number.isInteger(n) && n >= 0) return ce.number(factorial(n));
+    if (Number.isInteger(n)) return ce.symbol('NaN');
+    return ce.box(['Gamma', n + 1]).N();
+  };
+  ce.declare('Factorial', { signature: '(number) -> number', evaluate: factorialOf });
+  ce.declare('fact', { signature: '(number) -> number', evaluate: factorialOf });
+
+  // Symbolic helpers offered by the signature help. Undeclared, the CE reads
+  // `simplify(x+x)` as the product simplify·(x+x).
+  const symbolic = (op: (arg: Expression) => Expression) => ({
+    signature: '(any) -> any',
+    lazy: true,
+    evaluate: (args: readonly Expression[]) => op(args[0].canonical),
+  });
+  ce.declare('simplify', symbolic((arg) => arg.simplify()));
+  ce.declare('expand', symbolic((arg) => ce.box(['Expand', arg]).evaluate()));
+  ce.declare('factor', symbolic((arg) => ce.box(['Factor', arg]).evaluate()));
+}
+
+// The CE parses `(-1)!` as −(1!), so a bracketed group followed by "!" is
+// rewritten as a call, `\operatorname{fact}\left(-1\right)`, before parsing.
+function rewriteFactorials(latex: string): string {
+  let out = latex;
+  for (;;) {
+    const pair = scanParens(out).pairs.find((p) => out[p.end] === '!');
+    if (!pair) return out;
+    out = `${out.slice(0, pair.open)}\\operatorname{fact}${out.slice(pair.open, pair.end)}${out.slice(pair.end + 1)}`;
+  }
+}
+
+// Desmos's "a % of b" is a/100 · b.
+function rewritePercentOf(latex: string): string {
+  return latex.replace(/\\%\s*(?:\\operatorname\{of\}|of)/g, '\\%\\cdot ');
+}
+
+// Numbers are shown as Desmos shows them: up to 10 significant digits, and
+// "a×10^b" (mantissa up to 9 digits) at or above 10^9 or below 10^-3, where
+// printing every digit would suggest precision the double doesn't have.
+export function formatNumber(value: number): string {
+  // Round first, so 999999999.99 counts as the 1×10^9 it prints as.
+  const rounded = Number(value.toPrecision(10));
+  if (rounded === 0) return '0';
+  const abs = Math.abs(rounded);
+  if (abs >= 1e9 || abs < 1e-3) {
+    const [mantissa, exponent] = value.toExponential(8).split('e');
+    return `${parseFloat(mantissa)}\\times10^{${Number(exponent)}}`;
+  }
+  return String(rounded);
+}
+
+export type Evaluation = {
+  /** LaTeX to show after "=". */
+  display: string;
+  /** The value, for `ans` and variables; null for a symbolic result. */
+  value: number | null;
+};
+
+/** Values to substitute, keyed by the CE's symbol name (`a`, `x_1`, `ans`). */
+export type Variables = Record<string, number>;
+
+/** The symbol `latex` names, if it is free to define: `x_{1}` → `x_1`, but not `e` or `\pi`. */
+export function symbolName(latex: string): string | null {
+  const expr = getCE().parse(latex);
+  return isSymbol(expr) && expr.unknowns.includes(expr.symbol) ? expr.symbol : null;
 }
 
 // Compute Engine serializes some constants with its own commands, which KaTeX
@@ -96,35 +168,44 @@ function toKatexLatex(latex: string): string {
   );
 }
 
-export function tryComputeEngine(
+/**
+ * Evaluates `latex`. Returns 'Undefined' for a valid expression with no
+ * value (1/0), and null for one the CE can't read (`1+`).
+ */
+export function evaluateLatex(
   latex: string,
-  angleMode: 'RAD' | 'DEG'
-): string | null {
+  angleMode: 'RAD' | 'DEG',
+  variables: Variables = {},
+): Evaluation | 'Undefined' | null {
   try {
     const ce = getCE();
 
     ce.angularUnit = angleMode === 'DEG' ? 'deg' : 'rad';
 
-    const expr = ce.parse(latex);
+    let expr = ce.parse(rewritePercentOf(rewriteFactorials(latex)));
     if (!expr.isValid) return null;
+    const known = Object.keys(variables).filter((name) => expr.unknowns.includes(name));
+    if (known.length) expr = expr.subs(Object.fromEntries(known.map((name) => [name, ce.number(variables[name])])));
 
     // `.N()` is unreliable on symbolic expressions (CE 0.55.6 drops the root
-    // in √(c·x), so `\sqrt{x}` came out as `x`). Keep symbolic results exact
-    // and only approximate closed expressions.
-    const result = expr.unknowns.length ? expr.evaluate() : expr.N();
+    // in √(c·x), so `\sqrt{x}` came out as `x`), and on its own it turns
+    // 10^{-10} into 0. Keep symbolic results exact; evaluate closed
+    // expressions first, then approximate.
+    const result = expr.unknowns.length ? expr.evaluate() : expr.evaluate().N();
     const val = result.valueOf();
 
     if (typeof val === 'number') {
       if (!isFinite(val)) return 'Undefined';
-      // Trim floating-point noise: up to 10 significant digits
-      const formatted = parseFloat(val.toPrecision(10));
-      return String(formatted);
+      return { display: formatNumber(val), value: val };
     }
+
+    // Like Desmos with complex mode off (its default): no real value, no result.
+    if (!expr.unknowns.length && typeof result.im === 'number' && result.im !== 0) return 'Undefined';
 
     // For non-numeric results (symbolic), return the LaTeX representation
     const latex_out = toKatexLatex(result.latex);
     if (latex_out && latex_out !== 'Undefined' && latex_out !== 'NaN' && !latex_out.includes('infty')) {
-      return latex_out;
+      return { display: latex_out, value: null };
     }
 
     return 'Undefined';
