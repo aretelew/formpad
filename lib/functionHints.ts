@@ -1,14 +1,18 @@
-type FunctionSignature = {
+import type { FieldHandle } from '@/types/mathfield';
+
+export type FunctionSignature = {
   name: string;
   params: string[];
+  /** Takes any number of arguments; the last parameter repeats. */
+  variadic?: true;
 };
 
 const FUNCTION_SIGNATURES: FunctionSignature[] = [
   { name: 'nCr', params: ['n', 'r'] },
   { name: 'nPr', params: ['n', 'r'] },
-  { name: 'mean', params: ['value1', 'value2'] },
-  { name: 'stdev', params: ['value1', 'value2'] },
-  { name: 'stdevp', params: ['value1', 'value2'] },
+  { name: 'mean', params: ['value1', 'value2'], variadic: true },
+  { name: 'stdev', params: ['value1', 'value2'], variadic: true },
+  { name: 'stdevp', params: ['value1', 'value2'], variadic: true },
   { name: 'round', params: ['value', 'places'] },
   { name: 'floor', params: ['value'] },
   { name: 'ceil', params: ['value'] },
@@ -18,70 +22,44 @@ const FUNCTION_SIGNATURES: FunctionSignature[] = [
   { name: 'expand', params: ['expression'] },
 ];
 
+export const functionOperatorNames = FUNCTION_SIGNATURES.map((s) => s.name).join(' ');
+
+// Insert `name(` with the cursor inside, exactly as typing it does: MathQuill
+// adds a faint auto-closed ")" that becomes solid when ")" is typed.
+export function insertFunctionCall(field: Pick<FieldHandle, 'write' | 'typedText'>, name: string) {
+  field.write(`\\operatorname{${name}}`);
+  field.typedText('(');
+}
+
+export function findSignature(name: string): FunctionSignature | undefined {
+  const lower = name.toLowerCase();
+  return FUNCTION_SIGNATURES.find((s) => s.name.toLowerCase() === lower);
+}
+
+export function signaturesStartingWith(prefix: string): FunctionSignature[] {
+  const lower = prefix.toLowerCase();
+  return FUNCTION_SIGNATURES.filter((s) => s.name.toLowerCase().startsWith(lower));
+}
+
 function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function compactLatex(latex: string) {
-  return latex.replace(/\s+/g, '');
-}
+// True while the input ends with a function the user hasn't finished calling:
+// its name with no parenthesis yet, or an open call before its last argument
+// has started. The calculator holds off evaluating until then.
+export function isUnfinishedCall(latex: string): boolean {
+  const compact = latex.replace(/\s+/g, '');
+  if (!compact) return false;
 
-function escapedOperatorName(name: string) {
-  return `\\operatorname{${name}}`;
-}
-
-function getTypedNameSuffix(latex: string, name: string) {
-  const compact = compactLatex(latex);
-  const compactLower = compact.toLowerCase();
-  const operatorName = escapedOperatorName(name);
-  const operatorNameLower = operatorName.toLowerCase();
-  const nameLower = name.toLowerCase();
-
-  if (compactLower.endsWith(operatorNameLower)) return name;
-  if (compactLower.endsWith(nameLower)) return name;
-
-  return null;
-}
-
-function getCallArgumentText(latex: string, name: string) {
-  const compact = compactLatex(latex);
-  const escapedName = escapeRegExp(name);
-  const functionPattern = `(?:\\\\operatorname\\{${escapedName}\\}|${escapedName})`;
-  const callMatch = compact.match(new RegExp(`${functionPattern}(?:\\\\left)?\\((.*?)(?:\\\\right)?\\)?$`, 'i'));
-  return callMatch?.[1] ?? null;
-}
-
-function formatRemainingCall(signature: FunctionSignature, argsText: string) {
-  const argsWithoutRightParen = argsText.replace(/\\right$/, '');
-  const hasStartedFirstArg = argsWithoutRightParen.length > 0;
-  const commaCount = (argsWithoutRightParen.match(/,/g) ?? []).length;
-
-  if (commaCount >= signature.params.length - 1) return null;
-
-  if (!hasStartedFirstArg) {
-    return `${signature.params.join(', ')})`;
-  }
-
-  return `, ${signature.params.slice(commaCount + 1).join(', ')})`;
-}
-
-export function getFunctionParameterHint(latex: string) {
-  if (!latex.trim()) return null;
-
-  for (const signature of FUNCTION_SIGNATURES) {
-    const callArgumentText = getCallArgumentText(latex, signature.name);
-    if (callArgumentText !== null) {
-      return formatRemainingCall(signature, callArgumentText);
+  for (const { name, params } of FUNCTION_SIGNATURES) {
+    const fn = `(?:\\\\operatorname\\{${escapeRegExp(name)}\\}|${escapeRegExp(name)})`;
+    const call = compact.match(new RegExp(`${fn}(?:\\\\left)?\\((.*?)(?:\\\\right)?\\)?$`, 'i'));
+    if (call) {
+      const commas = (call[1].replace(/\\right$/, '').match(/,/g) ?? []).length;
+      return commas < params.length - 1;
     }
-
-    const typedSuffix = getTypedNameSuffix(latex, signature.name);
-    if (!typedSuffix) continue;
-
-    const remainingName = signature.name.slice(typedSuffix.length);
-    return `${remainingName}(${signature.params.join(', ')})`;
+    if (new RegExp(`${fn}$`, 'i').test(compact)) return true;
   }
-
-  return null;
+  return false;
 }
-
-export const functionOperatorNames = FUNCTION_SIGNATURES.map((signature) => signature.name).join(' ');
