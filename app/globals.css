@@ -1,7 +1,10 @@
 @import 'tailwindcss';
 @import 'katex/dist/katex.min.css';
 /* MathQuill's stylesheet in its own cascade layer: the app's (unlayered) rules
-   below always win over it, whatever the specificity of MathQuill's selectors. */
+   below always win over it, whatever the specificity of MathQuill's selectors.
+   Keep it after the tailwindcss import: a layer ranks by where it is first
+   declared, so this one must come after Tailwind's or Tailwind's base resets
+   (border: 0, margin: 0, ...) would override MathQuill's own styles. */
 @import '../lib/mathquill/mathquill.css' layer(mathquill);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -40,12 +43,15 @@ body {
   box-shadow: none;
   color: var(--foreground);
   outline: none;
+}
 
-  /* Selection colours, used by MathQuill's own stylesheet (scripts/build-mathquill.mjs).
-     Mixed to opaque colours on purpose: MathQuill paints every nested element in a
-     selection, so translucent ones would stack up. A blurred selection (window
-     unfocused, or text replaced by a \command) keeps the text colour so fraction
-     bars and radicals stay visible. */
+/* Selection colours, used by MathQuill's own stylesheet (scripts/build-mathquill.mjs).
+   Mixed to opaque colours on purpose: MathQuill paints every nested element in a
+   selection, so translucent ones would stack up. A blurred selection (window
+   unfocused, or text replaced by a \command) keeps the text colour so fraction
+   bars and radicals stay visible. */
+.mq-editable-field,
+.mq-math-mode {
   --mq-selection-background: color-mix(in srgb, var(--primary) 27%, var(--background));
   --mq-selection-blur-background: color-mix(in srgb, var(--foreground) 12%, var(--background));
   --mq-selection-blur-color: currentColor;
@@ -107,7 +113,7 @@ body {
   border-color: var(--border);
 }
 
-/* Empty block placeholders — MathQuill defaults to lightgray.
+/* Empty block placeholders — MathQuill defaults to a translucent black.
    Only style nested empty slots (e.g. fraction denominator), not the root block. */
 .mq-math-mode .mq-empty:not(.mq-root-block) {
   background: var(--secondary);
