@@ -2,7 +2,6 @@
 
 import { useState, useRef, useLayoutEffect } from 'react';
 import { Undo2, Redo2, ChevronUp } from 'lucide-react';
-import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
 import type { FieldHandle } from '@/types/mathfield';
 
@@ -125,12 +124,9 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
     <div className="flex items-center px-2 py-2 border-b border-border bg-card gap-2.5 text-xs">
       <div className="relative flex rounded overflow-hidden border border-border font-medium text-[10px]">
         {pillDims && (
-          <motion.div
+          <div
             className="absolute top-0 bottom-0 bg-primary"
-            animate={{ x: pillDims.x, width: pillDims.width }}
-            initial={false}
-            transition={{ duration: 0 }}
-            style={{ left: 0 }}
+            style={{ left: pillDims.x, width: pillDims.width }}
           />
         )}
         {(['main', 'abc', 'advanced'] as Tab[]).map((t, i) => (
@@ -154,12 +150,9 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
       {/* RAD / DEG toggle */}
       <div className="relative flex rounded overflow-hidden border border-border font-bold text-[10px]">
         {anglePillDims && (
-          <motion.div
+          <div
             className="absolute top-0 bottom-0 bg-primary"
-            animate={{ x: anglePillDims.x, width: anglePillDims.width }}
-            initial={false}
-            transition={{ duration: 0 }}
-            style={{ left: 0 }}
+            style={{ left: anglePillDims.x, width: anglePillDims.width }}
           />
         )}
         {(['RAD', 'DEG'] as const).map((mode, i) => (
