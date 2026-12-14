@@ -14,6 +14,9 @@
   --color-accent: #2b7fff;
   --color-accent-hover: #1a6fee;
   --color-badge: #7c3aed;
+  /* MathQuill's default math font (.mq-math-mode in lib/mathquill/mathquill.css).
+     The input uses it as-is; keypad labels and KaTeX output (.math-font) copy it. */
+  --font-math: Symbola, "Times New Roman", serif;
 }
 
 html {
@@ -35,7 +38,6 @@ body {
   box-shadow: none !important;
   color: var(--foreground);
   outline: none;
-  font-family: inherit;
 }
 
 .mq-editable-field .mq-cursor {
@@ -69,6 +71,36 @@ body {
 .mq-field.mq-field-with-hint var,
 .mq-field.mq-field-with-hint .mq-operator-name {
   line-height: 1.2 !important;
+}
+
+/* Radicals. MathQuill draws a root as a stretched √ glyph next to a stem with
+   a border-top, positioned for Times New Roman's √ (whose ink reaches the top
+   of its box). Pin the glyph to that font so the stroke meets the bar even if
+   the math font changes. */
+.mq-math-mode .mq-sqrt-prefix.mq-scaled {
+  font-family: Symbola, "Times New Roman", serif;
+}
+
+/* MathQuill raises the nth-root index 0.8em, above the radical's top, where
+   .mq-root-block's overflow: hidden cuts it off. Tuck it into the crook of
+   the √ instead, smaller, like typeset math. */
+.mq-math-mode sup.mq-nthroot.mq-non-leaf {
+  font-size: 60%;
+  vertical-align: 0.6em;
+  margin-left: 0.1em;
+  margin-right: -0.2em;
+  min-width: 0.4em;
+  text-align: right;
+}
+
+/* KaTeX output (results, parameter hints) in the same font as the input.
+   Only KaTeX's text fonts: its big-operator and delimiter fonts are left alone. */
+.math-font .katex,
+.math-font .katex .mathnormal,
+.math-font .katex .mathit,
+.math-font .katex .mathrm,
+.math-font .katex .textrm {
+  font-family: var(--font-math);
 }
 
 /* Backslash command input box (shown while typing e.g. \int) */

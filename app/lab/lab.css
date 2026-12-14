@@ -1,0 +1,21 @@
+/* Font lab: override MathQuill's fonts per variant. MathQuill injects its
+   stylesheet at runtime (after ours), so these need !important to win. */
+.lab-mq .mq-math-mode,
+.lab-mq .mq-math-mode var,
+.lab-mq .mq-math-mode .mq-operator-name,
+.lab-mq .mq-math-mode .mq-text-mode,
+.lab-mq .mq-math-mode .mq-nonSymbola {
+  font-family: var(--lab-font) !important;
+}
+
+.lab-mq .mq-math-mode var {
+  font-style: var(--lab-var-style) !important;
+}
+
+/* Operator names (sin, cos) are built from <var class="mq-operator-name">
+   letters: keep them upright. */
+.lab-mq .mq-math-mode var.mq-operator-name {
+  font-style: normal !important;
+}
+
+/* The radical glyph and nth-root index fixes live in app/globals.css. */

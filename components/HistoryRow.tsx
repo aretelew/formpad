@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useMemo, useState } from 'react';
-import { EditableMathField } from 'react-mathquill';
+import MathField from './MathField';
+import type { MathField as MQField, MathFieldConfig } from '@/lib/loadMathQuill';
 import katex from 'katex';
 import { Badge } from '@/components/ui/badge';
 import { functionOperatorNames, getFunctionParameterHint } from '@/lib/functionHints';
@@ -53,23 +54,23 @@ export default function HistoryRow({
   // Config must be stable — MathQuill re-initialises when it changes.
   // All handlers read from refs so they always call the latest version.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const config = useMemo(() => ({
+  const config = useMemo<MathFieldConfig>(() => ({
     autoOperatorNames: `sin cos tan ln log ${functionOperatorNames}`,
     autoCommands: 'pi theta',
     handlers: {
-      edit: (_mf: any) => {
-        // mf is undefined during MathQuill's own init call; mfHandleRef guards that
+      edit: () => {
+        // Fires during MathQuill's own init call, before mfHandleRef is set; the guard covers that
         if (isProgrammaticRef.current || !mfHandleRef.current) return;
         const latex = mfHandleRef.current.getLatex();
         setLiveLatex(latex);
         onLiveChangeRef.current(entry.id, latex);
       },
-      enter: (_mf: any) => {
+      enter: () => {
         if (!mfHandleRef.current) return;
         onCommitRef.current(entry.id, mfHandleRef.current.getLatex());
       },
       // dir is MathQuill's L (-1) or R (1); check < 0 for left (backspace boundary)
-      deleteOutOf: (dir: number, _mf: any) => {
+      deleteOutOf: (dir) => {
         if (dir < 0 && deletableRef.current) {
           onDeleteRef.current(entry.id);
         }
@@ -83,21 +84,21 @@ export default function HistoryRow({
     },
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleMathquillDidMount = (mf: any) => {
+  const handleMount = (mf: MQField) => {
     const handle: FieldHandle = {
       focus: () => mf.focus(),
       blur: () => mf.blur(),
-      getLatex: () => mf.latex() as string,
+      getLatex: () => mf.latex(),
       setLatex: (v: string) => {
         isProgrammaticRef.current = true;
         mf.latex(v);
         setLiveLatex(v);
         isProgrammaticRef.current = false;
       },
-      keystroke: (key: string) => mf.keystroke(key),
-      write: (latex: string) => mf.write(latex),
-      cmd: (c: string) => mf.cmd(c),
-      typedText: (text: string) => mf.typedText(text),
+      keystroke: (key: string) => { mf.keystroke(key); },
+      write: (latex: string) => { mf.write(latex); },
+      cmd: (c: string) => { mf.cmd(c); },
+      typedText: (text: string) => { mf.typedText(text); },
     };
     mfHandleRef.current = handle;
     registerField(entry.id, handle);
@@ -149,10 +150,9 @@ export default function HistoryRow({
       onClick={() => mfHandleRef.current?.focus()}
     >
       <div className="flex flex-1 min-w-0 items-center overflow-hidden">
-        <EditableMathField
-          latex=""
+        <MathField
           config={config}
-          mathquillDidMount={handleMathquillDidMount}
+          onMount={handleMount}
           onFocus={() => onFocus(entry.id)}
           className="mq-field mq-field-with-hint"
           style={{ fontSize: '20px', minHeight: '1.5em', cursor: 'text' } as React.CSSProperties}
@@ -160,7 +160,7 @@ export default function HistoryRow({
         {parameterHint && (
           <span
             data-parameter-hint
-            className="pointer-events-none select-none shrink-0 pl-0.5 text-muted-foreground opacity-80"
+            className="math-font pointer-events-none select-none shrink-0 pl-0.5 text-muted-foreground opacity-80"
             aria-hidden="true"
             style={{ fontSize: '20px' }}
             dangerouslySetInnerHTML={{
@@ -184,7 +184,7 @@ export default function HistoryRow({
           )}
           <span
             ref={resultRef}
-            className={`text-lg tabular-nums ${
+            className={`math-font text-lg tabular-nums ${
               entry.source === 'error' ? 'text-destructive' : 'text-foreground'
             }`}
           />
