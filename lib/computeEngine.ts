@@ -42,7 +42,7 @@ function registerCustomFunctions(ce: ComputeEngine): void {
 
   ce.declare('stdev', {
     signature: '(number+) -> number',
-    evaluate: (args: any[]) => {
+    evaluate: (args: readonly any[]) => {
       const vals = args.map(numVal).filter((v): v is number => v !== null);
       if (vals.length < 2) return ce.symbol('NaN');
       const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
@@ -53,7 +53,7 @@ function registerCustomFunctions(ce: ComputeEngine): void {
 
   ce.declare('stdevp', {
     signature: '(number+) -> number',
-    evaluate: (args: any[]) => {
+    evaluate: (args: readonly any[]) => {
       const vals = args.map(numVal).filter((v): v is number => v !== null);
       if (vals.length < 1) return ce.symbol('NaN');
       const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
