@@ -1,9 +1,21 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { Geist } from "next/font/google";
+import localFont from "next/font/local";
 import { cn } from "@/lib/utils";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+
+// The math font, self-hosted in full: Google Fonts' subsets drop math symbols
+// such as ≤ ∞ ∫ ∑, which would then render in a fallback font.
+const jetbrainsMono = localFont({
+  src: [
+    { path: './fonts/JetBrainsMono-Regular.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/JetBrainsMono-Italic.woff2', weight: '400', style: 'italic' },
+  ],
+  variable: '--font-jetbrains-mono',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'AI Scientific Calculator',
@@ -16,7 +28,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={cn("dark font-sans", geist.variable)}>
+    <html lang="en" className={cn("dark font-sans", geist.variable, jetbrainsMono.variable)}>
       <body>{children}</body>
     </html>
   );

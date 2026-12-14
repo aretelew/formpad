@@ -20,9 +20,9 @@
   --color-accent: #2b7fff;
   --color-accent-hover: #1a6fee;
   --color-badge: #7c3aed;
-  /* MathQuill's default math font (.mq-math-mode in lib/mathquill/mathquill.css).
-     The input uses it as-is; keypad labels and KaTeX output (.math-font) copy it. */
-  --font-math: Symbola, "Times New Roman", serif;
+  /* The math font: MathQuill input (below), keypad labels and KaTeX output
+     (.math-font). JetBrains Mono is loaded in app/layout.tsx. */
+  --font-math: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
 html {
@@ -67,15 +67,32 @@ body {
   width: 100%;
 }
 
-/* MathQuill raises the nth-root index 0.8em, above the radical's top, where
-   .mq-root-block's overflow: hidden cuts it off. Tuck it into the crook of
-   the √ instead, smaller, like typeset math. */
+/* MathQuill's stylesheet sets Symbola / Times New Roman on these; use the math font. */
+.mq-math-mode,
+.mq-math-mode var,
+.mq-math-mode .mq-nonSymbola,
+.mq-math-mode .mq-text-mode {
+  font-family: var(--font-math);
+}
+
+/* The √ is an SVG that lib/radicalLayout.ts redraws as one even-weight line
+   ("angular"), as thick as the overbar. The overbar's width here sets both. */
+.mq-math-mode .mq-sqrt-prefix svg {
+  padding: 0;
+  overflow: visible;
+}
+.mq-math-mode .mq-sqrt-stem {
+  border-top-width: 0.085em;
+}
+
+/* nth-root index: smaller, like typeset math. lib/radicalLayout.ts then sets its
+   vertical-align and margin-right so it sits on the √'s tick, tucked into the
+   crook. These values are only the first paint before that runs. */
 .mq-math-mode sup.mq-nthroot.mq-non-leaf {
   font-size: 60%;
   vertical-align: 0.6em;
-  margin-left: 0.1em;
-  margin-right: -0.2em;
-  min-width: 0.4em;
+  margin-left: 0.05em;
+  margin-right: -0.4em;
   text-align: right;
 }
 

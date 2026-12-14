@@ -4,11 +4,14 @@ import { useEffect, useRef } from 'react';
 import MathField from './MathField';
 import SignatureHelp from './SignatureHelp';
 import type { MathQuillHandlers } from '@/lib/loadMathQuill';
-import katex from 'katex';
+import StaticMath from './StaticMath';
 import { Badge } from '@/components/ui/badge';
 import { functionOperatorNames } from '@/lib/functionHints';
 import type { Entry } from './Calculator';
 import type { FieldHandle } from '@/types/mathfield';
+
+// The input and its result share a size, so the two sides match.
+const MATH_STYLE = { fontSize: '20px' } as const;
 
 const FIELD_OPTIONS = {
   autoOperatorNames: `sin cos tan ln log ${functionOperatorNames}`,
@@ -37,7 +40,6 @@ export default function HistoryRow({
   registerField,
 }: Props) {
   const mfHandleRef = useRef<FieldHandle | null>(null);
-  const resultRef = useRef<HTMLSpanElement>(null);
   const fieldContainerRef = useRef<HTMLDivElement>(null);
 
   // True only for brand-new empty entries that should grab focus on mount
@@ -71,28 +73,6 @@ export default function HistoryRow({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Render result via KaTeX whenever it changes
-  useEffect(() => {
-    if (!resultRef.current) return;
-    if (!entry.result) {
-      resultRef.current.textContent = '';
-      return;
-    }
-    if (entry.source === 'error' || entry.source === 'undefined') {
-      resultRef.current.textContent = '= ' + entry.result;
-      return;
-    }
-    try {
-      katex.render('= ' + entry.result, resultRef.current, {
-        throwOnError: false,
-        displayMode: false,
-        output: 'html',
-      });
-    } catch {
-      resultRef.current.textContent = '= ' + entry.result;
-    }
-  }, [entry.result, entry.source]);
-
   return (
     <div
       className="flex items-center gap-2 px-4 py-2.5 border-t border-border min-h-[60px] bg-background"
@@ -105,7 +85,7 @@ export default function HistoryRow({
           onMount={handleMount}
           onFocus={() => onFocus(entry.id)}
           className="mq-field"
-          style={{ fontSize: '20px', minHeight: '1.5em', cursor: 'text' }}
+          style={{ ...MATH_STYLE, minHeight: '1.5em', cursor: 'text' }}
         />
         <SignatureHelp containerRef={fieldContainerRef} fieldRef={mfHandleRef} />
       </div>
@@ -119,12 +99,16 @@ export default function HistoryRow({
               W
             </Badge>
           )}
-          <span
-            ref={resultRef}
-            className={`math-font text-lg tabular-nums ${
-              entry.source === 'error' ? 'text-destructive' : 'text-foreground'
-            }`}
-          />
+          {entry.source === 'error' || entry.source === 'undefined' ? (
+            <span
+              className={`math-font ${entry.source === 'error' ? 'text-destructive' : 'text-foreground'}`}
+              style={MATH_STYLE}
+            >
+              = {entry.result}
+            </span>
+          ) : (
+            <StaticMath latex={'= ' + entry.result} className="math-font text-foreground" style={MATH_STYLE} />
+          )}
         </span>
       )}
     </div>
