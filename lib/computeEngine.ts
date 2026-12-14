@@ -17,9 +17,11 @@ function shiftDecimal(value: number, places: number): number {
 }
 
 // Rounds half away from zero, like the built-in Round.
+// Places beyond a double's precision leave the value as it is.
 function roundTo(value: number, places: number): number {
-  const rounded = Math.round(shiftDecimal(Math.abs(value), places));
-  return Math.sign(value) * shiftDecimal(rounded, -places);
+  const shifted = shiftDecimal(Math.abs(value), places);
+  if (!Number.isFinite(shifted)) return value;
+  return Math.sign(value) * shiftDecimal(Math.round(shifted), -places);
 }
 
 function numVal(arg: any): number | null {
@@ -36,8 +38,9 @@ function getCE(): ComputeEngine {
 }
 
 function registerCustomFunctions(ce: ComputeEngine): void {
-  // Use ce.assign() for nCr/nPr: unlike ce.declare(), assign() can overwrite
-  // symbols the CE auto-declares when parsing, so order doesn't matter.
+  // Use ce.assign() for nCr/nPr: they are unknown to the CE, so parsing them
+  // auto-declares them, after which ce.declare() throws; assign() can still
+  // overwrite them, so order doesn't matter.
   // The callback receives an array-like `args` where args[i].valueOf() is numeric.
   (ce as any).assign('nCr', (args: any) => {
     const nv = args[0]?.valueOf?.() as number;
@@ -54,13 +57,16 @@ function registerCustomFunctions(ce: ComputeEngine): void {
   });
 
   // The built-in Round takes one argument; redeclare it so round(value, places)
-  // works as the parameter hint promises. Negative places round to tens, hundreds…
+  // works as the parameter hint promises. Round is a library function, not an
+  // auto-declared symbol, so ce.declare() can replace it whatever the order.
+  // Negative places round to tens, hundreds… A non-numeric argument returns
+  // undefined, which leaves round(x) symbolic like the built-in did.
   ce.declare('Round', {
     signature: '(number, integer?) -> number',
     evaluate: (args: readonly any[]) => {
       const value = numVal(args[0]);
       const places = args[1] === undefined ? 0 : numVal(args[1]);
-      if (value === null || places === null) return ce.symbol('NaN');
+      if (value === null || places === null) return undefined;
       return ce.number(roundTo(value, places));
     },
   });

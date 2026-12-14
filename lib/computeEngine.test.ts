@@ -93,6 +93,19 @@ describe('tryComputeEngine', () => {
       it('accepts the \\left( \\right) form MathQuill emits', () => {
         expect(rad('\\operatorname{round}\\left(3.14159,2\\right)')).toBe('3.14');
       });
+
+      it('stays symbolic for a variable, like floor', () => {
+        expect(rad('\\operatorname{round}(x)')).toBe('\\mathrm{round}(x)');
+        expect(rad('\\operatorname{floor}(x)')).toBe('\\lfloor x\\rfloor');
+      });
+
+      it('leaves the value as it is for places beyond double precision', () => {
+        expect(rad('\\operatorname{round}(1.5,400)')).toBe('1.5');
+      });
+
+      it('rejects non-integer places', () => {
+        expect(rad('\\operatorname{round}(3.14159,2.5)')).toBeNull();
+      });
     });
 
     it('computes the mean', () => {
