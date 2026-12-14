@@ -8,22 +8,27 @@
 // See http://github.com/laughinghan/mathquill/wiki/Transforms
 // for more details.
 
+// Selection colours, overridable with lessc --modify-var (formpad local change).
+@selection-background: #b4d5fe;
+@selection-blur-background: #d4d4d4;
+@selection-blur-color: black;
+
 .mq-math-mode,
 .mq-editable-field {
   .mq-selection {
     &,
     & .mq-non-leaf,
     & .mq-scaled {
-      background: #b4d5fe !important;
+      background: @selection-background !important;
     }
 
     &.mq-blur {
       &,
       & .mq-non-leaf,
       & .mq-scaled {
-        background: #d4d4d4 !important;
-        color: black;
-        border-color: black;
+        background: @selection-blur-background !important;
+        color: @selection-blur-color;
+        border-color: @selection-blur-color;
       }
     }
   }
