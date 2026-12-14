@@ -113,7 +113,14 @@ export default function HistoryRow({
   return (
     <div
       className="flex items-center gap-2 px-4 py-2.5 border-t border-border min-h-[60px] bg-background"
-      onClick={() => mfHandleRef.current?.focus()}
+      onClick={(e) => {
+        // Clicks on the result, or that end a text selection (double-click,
+        // drag), leave the field alone: focusing it would erase the selection.
+        if ((e.target as HTMLElement).closest('[data-result]')) return;
+        const selection = window.getSelection();
+        if (selection && !selection.isCollapsed) return;
+        mfHandleRef.current?.focus();
+      }}
     >
       <div className="flex flex-1 min-w-0 items-center overflow-hidden">
         <MathField
@@ -151,6 +158,7 @@ export default function HistoryRow({
           )}
           <span
             ref={resultRef}
+            data-result
             className={`math-font text-lg tabular-nums ${
               entry.source === 'error' ? 'text-destructive' : 'text-foreground'
             }`}

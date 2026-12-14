@@ -36,3 +36,16 @@ upstream updates can be merged deliberately.
   upstream's values as defaults. Upstream hard-codes them with `!important`, so the app
   can't restyle selections from its own CSS; `scripts/build-mathquill.mjs` points them
   at the app's `--mq-selection-*` CSS custom properties.
+- `src/services/keystroke.ts`: Mac editing shortcuts. Upstream only maps the Windows/Linux
+  `Ctrl-` combos, so on a Mac Cmd/Option-Backspace and Cmd/Option-arrows did nothing.
+  Cmd-Backspace/Delete delete to the start/end of the block (like `Ctrl-Backspace/Del`),
+  Cmd-Left/Right/Up/Down act as Home/End/`Ctrl-Home`/`Ctrl-End` (with Shift to select).
+  Option-Backspace/Delete and Option-Left/Right (with Shift to select) work on words; the
+  previously empty `Ctrl-Left/Right` cases do the same. A word is a run of digits, decimal
+  points, letters and attached sub/superscripts; any other node counts as one word
+  (`isWordNode`, `wordEndInDir`, `moveWordDir`, `selectWordDir`, `deleteWordDir`).
+  `ctrlDeleteDir` now shares `deleteToNodeInDir` with word deletion.
+- `src/services/mouse.ts`: double-click selects the word under the pointer
+  (`selectWordAtCursor` in keystroke.ts), triple-click selects everything. Upstream's
+  mousedown calls `preventDefault`, which turns off the browser's own word selection,
+  and had nothing in its place.
