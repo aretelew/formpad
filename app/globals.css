@@ -106,6 +106,23 @@ body {
   font-family: var(--font-math);
 }
 
+/* The parameter hint continues the MathQuill field it sits beside, so it is
+   laid out like one: same min-height and line box as the field (HistoryRow),
+   and the KaTeX box placed like .mq-root-block (inline-block, middle, 2px
+   padding). KaTeX's own 1.21em scale-up is undone. */
+[data-parameter-hint] {
+  font-family: var(--font-math);
+  line-height: 1;
+  min-height: 1.5em;
+}
+
+[data-parameter-hint] .katex {
+  display: inline-block;
+  font-size: 1em;
+  padding: 2px 0;
+  vertical-align: middle;
+}
+
 /* Backslash command input box (shown while typing e.g. \int) */
 .mq-latex-command-input {
   background: var(--secondary);
