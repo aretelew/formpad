@@ -67,23 +67,6 @@ body {
   width: 100%;
 }
 
-.mq-field.mq-field-with-hint {
-  display: inline-block;
-  flex: 0 1 auto;
-  min-width: 1ch;
-  max-width: 100%;
-  width: auto;
-}
-
-.mq-field.mq-field-with-hint .mq-root-block {
-  min-width: 1ch;
-}
-
-.mq-field.mq-field-with-hint var,
-.mq-field.mq-field-with-hint .mq-operator-name {
-  line-height: 1.2;
-}
-
 /* MathQuill raises the nth-root index 0.8em, above the radical's top, where
    .mq-root-block's overflow: hidden cuts it off. Tuck it into the crook of
    the √ instead, smaller, like typeset math. */
@@ -96,7 +79,7 @@ body {
   text-align: right;
 }
 
-/* KaTeX output (results) in the same font as the input.
+/* KaTeX output (results, parameter hints) in the same font as the input.
    Only KaTeX's text fonts: its big-operator and delimiter fonts are left alone. */
 .math-font .katex,
 .math-font .katex .mathnormal,
@@ -104,55 +87,6 @@ body {
 .math-font .katex .mathrm,
 .math-font .katex .textrm {
   font-family: var(--font-math);
-}
-
-/* The parameter hint (HistoryRow) is a read-only MathQuill render beside the
-   field, so it matches typed text exactly. Field and hint share their size
-   here so the two stay identical boxes. */
-.mq-field.mq-field-with-hint,
-.mq-math-mode.mq-parameter-hint {
-  font-size: 20px;
-  min-height: 1.5em;
-}
-
-.mq-math-mode.mq-parameter-hint {
-  color: var(--muted-foreground);
-}
-
-/* Inside a call the user opened, the field's opening bracket starts the call
-   and the hint carries on from the cursor: "floor(" + "value)". HistoryRow
-   sets data-hint-continues-call only while that call's closing bracket is
-   still MathQuill's faint placeholder. At the join, hide that placeholder and
-   the hint's own opening bracket, and drop the space MathQuill keeps around
-   them: the 11px margins brackets sit in, the root blocks' 2px padding, and
-   the invisible "c" that gives an empty block its width. MathQuill sets the
-   bracket margins inline, hence !important. */
-[data-hint-continues-call] .mq-field-with-hint .mq-root-block {
-  padding-right: 0;
-}
-
-[data-hint-continues-call] .mq-field-with-hint .mq-root-block > .mq-bracket-container:last-child > .mq-bracket-r.mq-ghost {
-  display: none;
-}
-
-[data-hint-continues-call] .mq-field-with-hint .mq-root-block > .mq-bracket-container:last-child > .mq-bracket-middle {
-  margin-right: 0 !important;
-}
-
-[data-hint-continues-call] .mq-field-with-hint .mq-root-block > .mq-bracket-container:last-child > .mq-bracket-middle > .mq-cursor:only-child::after {
-  content: none;
-}
-
-[data-hint-continues-call] .mq-parameter-hint .mq-root-block {
-  padding-left: 0;
-}
-
-[data-hint-continues-call] .mq-parameter-hint .mq-root-block > .mq-bracket-container > .mq-bracket-l {
-  display: none;
-}
-
-[data-hint-continues-call] .mq-parameter-hint .mq-root-block > .mq-bracket-container > .mq-bracket-middle {
-  margin-left: 0 !important;
 }
 
 /* Backslash command input box (shown while typing e.g. \int) */

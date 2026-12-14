@@ -7,7 +7,6 @@
 
 export type MathQuillAPI = MathQuill.v3.API;
 export type MathQuillField = MathQuill.v3.EditableMathQuill;
-export type MathQuillStaticField = MathQuill.v3.BaseMathQuill;
 export type MathQuillConfig = MathQuill.v3.Config;
 export type MathQuillHandlers = MathQuill.v3.HandlerOptions;
 

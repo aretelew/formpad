@@ -1,4 +1,4 @@
-import { ComputeEngine } from '@cortex-js/compute-engine';
+import { ComputeEngine, type Expression } from '@cortex-js/compute-engine';
 
 let _ce: ComputeEngine | null = null;
 
@@ -24,7 +24,7 @@ function roundTo(value: number, places: number): number {
   return Math.sign(value) * shiftDecimal(Math.round(shifted), -places);
 }
 
-function numVal(arg: any): number | null {
+function numVal(arg: Expression): number | null {
   const v = arg.N().valueOf();
   return typeof v === 'number' && isFinite(v) ? v : null;
 }
@@ -38,32 +38,26 @@ function getCE(): ComputeEngine {
 }
 
 function registerCustomFunctions(ce: ComputeEngine): void {
-  // Use ce.assign() for nCr/nPr: they are unknown to the CE, so parsing them
-  // auto-declares them, after which ce.declare() throws; assign() can still
-  // overwrite them, so order doesn't matter.
-  // The callback receives an array-like `args` where args[i].valueOf() is numeric.
-  (ce as any).assign('nCr', (args: any) => {
-    const nv = args[0]?.valueOf?.() as number;
-    const rv = args[1]?.valueOf?.() as number;
-    if (!Number.isFinite(nv) || !Number.isFinite(rv) || rv < 0 || rv > nv) return ce.symbol('NaN');
-    return ce.number(factorial(nv) / (factorial(rv) * factorial(nv - rv)));
-  });
-
-  (ce as any).assign('nPr', (args: any) => {
-    const nv = args[0]?.valueOf?.() as number;
-    const rv = args[1]?.valueOf?.() as number;
-    if (!Number.isFinite(nv) || !Number.isFinite(rv) || rv < 0 || rv > nv) return ce.symbol('NaN');
-    return ce.number(factorial(nv) / factorial(nv - rv));
-  });
+  // nCr and nPr: n! / (n−r)!, also divided by r! for combinations. They are
+  // unknown to the CE, so parsing them auto-declares them, after which
+  // ce.declare() throws; ce.assign() can still overwrite them.
+  const choose = (combinations: boolean) => (args: readonly Expression[]) => {
+    const [n, r] = args.map(numVal);
+    if (n === null || r === null || r < 0 || r > n) return ce.symbol('NaN');
+    const permutations = factorial(n) / factorial(n - r);
+    return ce.number(combinations ? permutations / factorial(r) : permutations);
+  };
+  ce.assign('nCr', choose(true));
+  ce.assign('nPr', choose(false));
 
   // The built-in Round takes one argument; redeclare it so round(value, places)
-  // works as the parameter hint promises. Round is a library function, not an
+  // works as the signature help promises. Round is a library function, not an
   // auto-declared symbol, so ce.declare() can replace it whatever the order.
   // Negative places round to tens, hundreds… A non-numeric argument returns
   // undefined, which leaves round(x) symbolic like the built-in did.
   ce.declare('Round', {
     signature: '(number, integer?) -> number',
-    evaluate: (args: readonly any[]) => {
+    evaluate: (args: readonly Expression[]) => {
       const value = numVal(args[0]);
       const places = args[1] === undefined ? 0 : numVal(args[1]);
       if (value === null || places === null) return undefined;
@@ -71,27 +65,35 @@ function registerCustomFunctions(ce: ComputeEngine): void {
     },
   });
 
-  ce.declare('stdev', {
+  // stdev (sample, divides by n−1) and stdevp (population, divides by n).
+  const standardDeviation = (sample: boolean) => ({
     signature: '(number+) -> number',
-    evaluate: (args: readonly any[]) => {
+    evaluate: (args: readonly Expression[]) => {
       const vals = args.map(numVal).filter((v): v is number => v !== null);
-      if (vals.length < 2) return ce.symbol('NaN');
+      const divisor = sample ? vals.length - 1 : vals.length;
+      if (divisor < 1) return ce.symbol('NaN');
       const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
-      const variance = vals.reduce((s, v) => s + (v - mean) ** 2, 0) / (vals.length - 1);
+      const variance = vals.reduce((s, v) => s + (v - mean) ** 2, 0) / divisor;
       return ce.number(Math.sqrt(variance));
     },
   });
+  ce.declare('stdev', standardDeviation(true));
+  ce.declare('stdevp', standardDeviation(false));
+}
 
-  ce.declare('stdevp', {
-    signature: '(number+) -> number',
-    evaluate: (args: readonly any[]) => {
-      const vals = args.map(numVal).filter((v): v is number => v !== null);
-      if (vals.length < 1) return ce.symbol('NaN');
-      const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
-      const variance = vals.reduce((s, v) => s + (v - mean) ** 2, 0) / vals.length;
-      return ce.number(Math.sqrt(variance));
-    },
-  });
+// Compute Engine serializes some constants with its own commands, which KaTeX
+// rejects. The space keeps a preceding command intact (`\pi e`, not `\pie`).
+const CE_LATEX_COMMANDS: [RegExp, string][] = [
+  [/\\exponentialE(?![a-zA-Z])/g, 'e'],
+  [/\\imaginaryI(?![a-zA-Z])/g, 'i'],
+];
+
+function toKatexLatex(latex: string): string {
+  return CE_LATEX_COMMANDS.reduce(
+    (out, [pattern, symbol]) =>
+      out.replace(pattern, (_, offset: number) => (/[a-zA-Z]$/.test(out.slice(0, offset)) ? ' ' : '') + symbol),
+    latex
+  );
 }
 
 export function tryComputeEngine(
@@ -101,24 +103,26 @@ export function tryComputeEngine(
   try {
     const ce = getCE();
 
-    // Set angle unit
-    (ce as any).angularUnit = angleMode === 'DEG' ? 'deg' : 'rad';
+    ce.angularUnit = angleMode === 'DEG' ? 'deg' : 'rad';
 
     const expr = ce.parse(latex);
     if (!expr.isValid) return null;
 
-    const result = expr.N();
+    // `.N()` is unreliable on symbolic expressions (CE 0.55.6 drops the root
+    // in √(c·x), so `\sqrt{x}` came out as `x`). Keep symbolic results exact
+    // and only approximate closed expressions.
+    const result = expr.unknowns.length ? expr.evaluate() : expr.N();
     const val = result.valueOf();
 
     if (typeof val === 'number') {
-      if (!isFinite(val) || isNaN(val)) return 'Undefined';
+      if (!isFinite(val)) return 'Undefined';
       // Trim floating-point noise: up to 10 significant digits
       const formatted = parseFloat(val.toPrecision(10));
       return String(formatted);
     }
 
     // For non-numeric results (symbolic), return the LaTeX representation
-    const latex_out = result.latex;
+    const latex_out = toKatexLatex(result.latex);
     if (latex_out && latex_out !== 'Undefined' && latex_out !== 'NaN' && !latex_out.includes('infty')) {
       return latex_out;
     }

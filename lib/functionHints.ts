@@ -1,46 +1,46 @@
-type FunctionSignature = {
+import type { FieldHandle } from '@/types/mathfield';
+
+export type FunctionSignature = {
   name: string;
   params: string[];
-  // How many leading params a call needs before it can be evaluated; the rest
-  // are optional (round's places) or extra values (mean's value2).
-  required: number;
+  /** Takes any number of arguments; the last parameter repeats. */
+  variadic?: true;
+  /** Arguments needed before a call can be evaluated; defaults to all params. */
+  required?: number;
 };
 
 const FUNCTION_SIGNATURES: FunctionSignature[] = [
-  { name: 'nCr', params: ['n', 'r'], required: 2 },
-  { name: 'nPr', params: ['n', 'r'], required: 2 },
-  { name: 'mean', params: ['value1', 'value2'], required: 1 },
-  { name: 'stdev', params: ['value1', 'value2'], required: 2 },
-  { name: 'stdevp', params: ['value1', 'value2'], required: 1 },
+  { name: 'nCr', params: ['n', 'r'] },
+  { name: 'nPr', params: ['n', 'r'] },
+  { name: 'mean', params: ['value1', 'value2'], variadic: true, required: 1 },
+  { name: 'stdev', params: ['value1', 'value2'], variadic: true },
+  { name: 'stdevp', params: ['value1', 'value2'], variadic: true, required: 1 },
   { name: 'round', params: ['value', 'places'], required: 1 },
-  { name: 'floor', params: ['value'], required: 1 },
-  { name: 'ceil', params: ['value'], required: 1 },
-  { name: 'solve', params: ['equation', 'variable'], required: 2 },
-  { name: 'simplify', params: ['expression'], required: 1 },
-  { name: 'factor', params: ['expression'], required: 1 },
-  { name: 'expand', params: ['expression'], required: 1 },
+  { name: 'floor', params: ['value'] },
+  { name: 'ceil', params: ['value'] },
+  { name: 'solve', params: ['equation', 'variable'] },
+  { name: 'simplify', params: ['expression'] },
+  { name: 'factor', params: ['expression'] },
+  { name: 'expand', params: ['expression'] },
 ];
 
-export type ParameterHint = {
-  // The parameters still to show, in order.
-  params: string[];
-  // The hint carries on inside a call the user opened ("nCr(" + "n, r)"),
-  // rather than following a bare function name ("nCr" + "(n, r)").
-  continuesCall: boolean;
-  // At least one argument is typed, so the hint starts with a comma.
-  afterArgument: boolean;
-  // Enough arguments are typed to evaluate the call.
-  canEvaluate: boolean;
-};
+export const functionOperatorNames = FUNCTION_SIGNATURES.map((s) => s.name).join(' ');
 
-function compactLatex(latex: string) {
-  return latex.replace(/\s+/g, '');
+// Insert `name(` with the cursor inside, exactly as typing it does: MathQuill
+// adds a faint auto-closed ")" that becomes solid when ")" is typed.
+export function insertFunctionCall(field: Pick<FieldHandle, 'write' | 'typedText'>, name: string) {
+  field.write(`\\operatorname{${name}}`);
+  field.typedText('(');
 }
 
-function endsWithName(text: string, name: string) {
-  const lower = text.toLowerCase();
-  const nameLower = name.toLowerCase();
-  return lower.endsWith(`\\operatorname{${nameLower}}`) || lower.endsWith(nameLower);
+export function findSignature(name: string): FunctionSignature | undefined {
+  const lower = name.toLowerCase();
+  return FUNCTION_SIGNATURES.find((s) => s.name.toLowerCase() === lower);
+}
+
+export function signaturesStartingWith(prefix: string): FunctionSignature[] {
+  const lower = prefix.toLowerCase();
+  return FUNCTION_SIGNATURES.filter((s) => s.name.toLowerCase().startsWith(lower));
 }
 
 // The call the input ends in: the innermost bracket still open at the end
@@ -100,47 +100,27 @@ function countArgumentCommas(args: string) {
   return commas;
 }
 
-export function getParameterHint(latex: string): ParameterHint | null {
-  const compact = compactLatex(latex);
-  if (!compact) return null;
+function endsWithName(text: string, name: string) {
+  const lower = text.toLowerCase();
+  const nameLower = name.toLowerCase();
+  return lower.endsWith(`\\operatorname{${nameLower}}`) || lower.endsWith(nameLower);
+}
+
+// True while the input ends with a function the user hasn't finished calling:
+// its name with no parenthesis yet, or an open call with fewer arguments than
+// it needs (round needs only its value, nCr both n and r). The calculator
+// holds off evaluating until then.
+export function isUnfinishedCall(latex: string): boolean {
+  const compact = latex.replace(/\s+/g, '');
+  if (!compact) return false;
 
   const call = trailingCall(compact);
   if (call) {
     const signature = FUNCTION_SIGNATURES.find((s) => endsWithName(call.before, s.name));
-    if (!signature) return null;
-    if (!call.args) {
-      return { params: signature.params, continuesCall: true, afterArgument: false, canEvaluate: signature.required === 0 };
-    }
-    const commas = countArgumentCommas(call.args);
-    if (commas >= signature.params.length - 1) return null;
-    return {
-      params: signature.params.slice(commas + 1),
-      continuesCall: true,
-      afterArgument: true,
-      canEvaluate: commas + 1 >= signature.required,
-    };
+    if (!signature) return false;
+    const required = signature.required ?? signature.params.length;
+    const typedArgs = call.args ? countArgumentCommas(call.args) + 1 : 0;
+    return typedArgs < required;
   }
-
-  const signature = FUNCTION_SIGNATURES.find((s) => endsWithName(compact, s.name));
-  if (!signature) return null;
-  return { params: signature.params, continuesCall: false, afterArgument: false, canEvaluate: false };
+  return FUNCTION_SIGNATURES.some((s) => endsWithName(compact, s.name));
 }
-
-// The hint as text: "(n, r)" after a name, "n, r)" or ", r)" inside a call.
-export function getFunctionParameterHint(latex: string) {
-  const hint = getParameterHint(latex);
-  if (!hint) return null;
-  const params = hint.params.join(', ');
-  if (!hint.continuesCall) return `(${params})`;
-  return hint.afterArgument ? `, ${params})` : `${params})`;
-}
-
-// LaTeX for rendering a hint with MathQuill, so it looks exactly like the same
-// characters typed into the field. The parameters always sit in \left( \right)
-// so the brackets are MathQuill's drawn ones; when the hint continues a call,
-// the opening bracket belongs to the field and the hint's own is hidden.
-export function parameterHintLatex(hint: ParameterHint) {
-  return `\\left(${hint.afterArgument ? ',' : ''}${hint.params.join(',')}\\right)`;
-}
-
-export const functionOperatorNames = FUNCTION_SIGNATURES.map((signature) => signature.name).join(' ');
