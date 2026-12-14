@@ -9,6 +9,19 @@ function factorial(n: number): number {
   return r;
 }
 
+// Multiplies by 10^places exactly by editing the exponent of the number's
+// string form, so 1.005 shifts to 100.5 rather than 100.49999999999999.
+function shiftDecimal(value: number, places: number): number {
+  const [mantissa, exponent = '0'] = String(value).split('e');
+  return Number(`${mantissa}e${Number(exponent) + places}`);
+}
+
+// Rounds half away from zero, like the built-in Round.
+function roundTo(value: number, places: number): number {
+  const rounded = Math.round(shiftDecimal(Math.abs(value), places));
+  return Math.sign(value) * shiftDecimal(rounded, -places);
+}
+
 function numVal(arg: any): number | null {
   const v = arg.N().valueOf();
   return typeof v === 'number' && isFinite(v) ? v : null;
@@ -38,6 +51,18 @@ function registerCustomFunctions(ce: ComputeEngine): void {
     const rv = args[1]?.valueOf?.() as number;
     if (!Number.isFinite(nv) || !Number.isFinite(rv) || rv < 0 || rv > nv) return ce.symbol('NaN');
     return ce.number(factorial(nv) / factorial(nv - rv));
+  });
+
+  // The built-in Round takes one argument; redeclare it so round(value, places)
+  // works as the parameter hint promises. Negative places round to tens, hundreds…
+  ce.declare('Round', {
+    signature: '(number, integer?) -> number',
+    evaluate: (args: readonly any[]) => {
+      const value = numVal(args[0]);
+      const places = args[1] === undefined ? 0 : numVal(args[1]);
+      if (value === null || places === null) return ce.symbol('NaN');
+      return ce.number(roundTo(value, places));
+    },
   });
 
   ce.declare('stdev', {

@@ -35,6 +35,17 @@ describe('getFunctionParameterHint', () => {
       expect(hint('\\operatorname{nCr}\\left(\\right)')).toBe('n, r)');
     });
 
+    it('hints a one-parameter function while its parentheses are empty', () => {
+      expect(hint('floor(')).toBe('value)');
+      expect(hint('\\operatorname{floor}\\left(\\right)')).toBe('value)');
+      expect(hint('2+\\operatorname{ceil}\\left(\\right)')).toBe('value)');
+    });
+
+    it('stops hinting a one-parameter function once its argument is typed', () => {
+      expect(hint('\\operatorname{floor}\\left(2\\right)')).toBeNull();
+      expect(hint('floor(2.7)')).toBeNull();
+    });
+
     it('hints the remaining parameters once the first is typed', () => {
       expect(hint('nCr(5')).toBe(', r)');
       expect(hint('\\operatorname{nCr}\\left(5\\right)')).toBe(', r)');

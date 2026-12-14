@@ -70,6 +70,31 @@ describe('tryComputeEngine', () => {
       expect(rad('\\operatorname{stdev}(3)')).toBe('Undefined');
     });
 
+    describe('round', () => {
+      it.each([
+        ['3.7', '4'],
+        ['2.5', '3'],
+        ['-2.5', '-3'],
+      ])('rounds %s to the nearest integer, halves away from zero', (value, expected) => {
+        expect(rad(`\\operatorname{round}(${value})`)).toBe(expected);
+      });
+
+      it.each([
+        ['3.14159', '2', '3.14'],
+        ['2.675', '2', '2.68'],
+        ['1.005', '2', '1.01'],
+        ['-1.005', '2', '-1.01'],
+        ['1234.5', '-2', '1200'],
+        ['3.7', '0', '4'],
+      ])('rounds %s to %s places as %s', (value, places, expected) => {
+        expect(rad(`\\operatorname{round}(${value},${places})`)).toBe(expected);
+      });
+
+      it('accepts the \\left( \\right) form MathQuill emits', () => {
+        expect(rad('\\operatorname{round}\\left(3.14159,2\\right)')).toBe('3.14');
+      });
+    });
+
     it('computes the mean', () => {
       expect(rad('\\operatorname{mean}(1,2,3)')).toBe('2');
     });

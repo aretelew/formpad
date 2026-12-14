@@ -56,11 +56,11 @@ function formatRemainingCall(signature: FunctionSignature, argsText: string) {
   const hasStartedFirstArg = argsWithoutRightParen.length > 0;
   const commaCount = (argsWithoutRightParen.match(/,/g) ?? []).length;
 
-  if (commaCount >= signature.params.length - 1) return null;
-
   if (!hasStartedFirstArg) {
     return `${signature.params.join(', ')})`;
   }
+
+  if (commaCount >= signature.params.length - 1) return null;
 
   return `, ${signature.params.slice(commaCount + 1).join(', ')})`;
 }
