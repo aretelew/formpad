@@ -176,6 +176,10 @@
       display: inline-block;
       .transform(scaleX(0.7));
       vertical-align: -0.16em;
+      // formpad: the transform narrows the ink but not the box, so the limits would sit
+      // ~0.135em past it (JetBrains Mono: 0.6em advance, ink to 0.535em,
+      // scaled about the centre). Pull them back in to the ink.
+      margin-right: -0.135em;
     }
 
     > .mq-supsub {
@@ -183,12 +187,16 @@
       vertical-align: -1.1em;
       padding-right: 0.2em;
 
+      // formpad: each limit the same distance (about 0.17em of the field font)
+      // from the JetBrains Mono ∫, the upper one from the top hook and the
+      // lower one from the stem. Upstream: no sup margin, sub -0.35em.
       > .mq-sup > .mq-sup-inner {
         vertical-align: 1.3em;
+        margin-left: 0.18em;
       }
 
       > .mq-sub {
-        margin-left: -0.35em;
+        margin-left: -0.21em;
       }
     }
   }
@@ -265,17 +273,34 @@
     }
   }
 
+  // formpad: an nth root's index sits at a fixed fraction of the root's
+  // height, as TeX raises it, tucked into the crook of the √. The √'s rising
+  // stroke is straight from its foot to the overbar, so at that fraction of
+  // its height it is the same distance in at any height, and the tuck can be
+  // a fixed amount. The container is a grid so the index's offset can be a
+  // percentage of the row (the root's height); its baseline is the root's.
+  .mq-nthroot-container {
+    display: inline-grid;
+    grid-auto-flow: column;
+    align-items: baseline;
+  }
   sup.mq-nthroot {
-    font-size: 80%;
-    vertical-align: 0.8em;
-    margin-right: -0.6em;
-    margin-left: 0.2em;
+    font-size: 60%;
+    align-self: end;
+    position: relative;
+    top: auto; // MathQuill's sup rule sets top, which would win over bottom
+    bottom: 59%;
+    vertical-align: baseline;
+    margin-left: 0.083em;
+    margin-right: -0.94em;
     min-width: 0.5em;
+    text-align: right;
   }
 
   ////
   // parentheses
-  .mq-ghost svg {
+  .mq-ghost .mq-delim {
+    // on the whole delimiter, so its overlapping pieces fade as one
     opacity: 0.2;
   }
   .mq-bracket-middle {
@@ -286,7 +311,7 @@
   .mq-bracket-r {
     position: absolute;
     top: 0;
-    bottom: 2px;
+    bottom: 0; // formpad: was 2px; DELIM_BOX_DEPTH in commands.ts assumes 0
   }
   .mq-bracket-l {
     left: 0;
@@ -396,6 +421,69 @@
     padding-right: 0.2em;
     margin-right: 0.1em;
     padding-top: 1px;
+  }
+
+  ////
+  // formpad: the stretchy symbols' pieces (SVG_SYMBOLS in commands/math/commands.ts)
+  .mq-delim {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    // padding-top/bottom are set on the element, per glyph
+    padding-left: 0;
+    padding-right: 0;
+
+    svg {
+      position: static;
+      display: block;
+      flex: none;
+      width: 100%;
+      padding: 0;
+    }
+    .mq-delim-stretch {
+      flex: 1 1 0;
+      min-height: 0;
+    }
+  }
+
+  .mq-sqrt-shape {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 0;
+
+    svg {
+      padding: 0;
+      overflow: visible;
+      // cut the strokes off at the bottom edge only: the √'s flat foot
+      clip-path: polygon(-1em -1em, calc(100% + 1em) -1em, calc(100% + 1em) 100%, -1em 100%);
+      fill: none;
+      stroke: currentColor;
+      stroke-width: var(--mq-stroke-width, 1px);
+      stroke-linejoin: miter;
+      stroke-miterlimit: 8;
+    }
+    path {
+      vector-effect: non-scaling-stroke;
+    }
+    .mq-sqrt-tick {
+      top: auto;
+      bottom: 0;
+      height: 0.6em;
+    }
+    .mq-sqrt-rise {
+      // the overbar (.mq-sqrt-stem's border-top) spans 0..stroke width from
+      // the top: the stroke's centre line ends halfway down it
+      // (an explicit height: an SVG's own aspect ratio would set it otherwise)
+      top: calc(var(--mq-stroke-width, 1px) / 2);
+      height: calc(100% - var(--mq-stroke-width, 1px) / 2);
+    }
   }
 
   .mq-diacritic-above {

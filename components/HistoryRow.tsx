@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import MathField from './MathField';
-import SignatureHelp from './SignatureHelp';
+import { useSignatureHelp } from './SignatureHelp';
 import type { MathQuillHandlers } from '@/lib/loadMathQuill';
 import StaticMath from './StaticMath';
 import { Badge } from '@/components/ui/badge';
@@ -41,6 +41,7 @@ export default function HistoryRow({
 }: Props) {
   const mfHandleRef = useRef<FieldHandle | null>(null);
   const fieldContainerRef = useRef<HTMLDivElement>(null);
+  const signatureHelp = useSignatureHelp(fieldContainerRef, mfHandleRef);
 
   // True only for brand-new empty entries that should grab focus on mount
   const shouldFocusOnMountRef = useRef(!entry.result && !entry.latex);
@@ -54,6 +55,7 @@ export default function HistoryRow({
     },
     upOutOf: () => onNavigate(entry.id, 'up'),
     downOutOf: () => onNavigate(entry.id, 'down'),
+    cursorMove: signatureHelp.onCursorMove,
   };
 
   const handleMount = (field: FieldHandle) => {
@@ -97,7 +99,7 @@ export default function HistoryRow({
           // above the row's center.
           style={{ ...MATH_STYLE, cursor: 'text' }}
         />
-        <SignatureHelp containerRef={fieldContainerRef} fieldRef={mfHandleRef} />
+        {signatureHelp.popup}
       </div>
       {entry.result && (
         <span data-result className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
