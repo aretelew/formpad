@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import HistoryArea from './HistoryArea';
 import Keypad from './Keypad';
 import { tryComputeEngine } from '@/lib/computeEngine';
-import { getFunctionParameterHint } from '@/lib/functionHints';
+import { getParameterHint } from '@/lib/functionHints';
 import { isKnownHard } from '@/lib/hardPatterns';
 import type { FieldHandle } from '@/types/mathfield';
 
@@ -80,7 +80,7 @@ export default function Calculator() {
         let result = 'error';
         let source: Entry['source'] = 'error';
 
-        if (getFunctionParameterHint(latex)) {
+        if (getParameterHint(latex)?.canEvaluate === false) {
           result = '';
           source = '';
         } else if (!isKnownHard(processed)) {
@@ -141,7 +141,7 @@ export default function Calculator() {
       let result = '';
       let source: Entry['source'] = '';
 
-      if (!getFunctionParameterHint(latex) && !isKnownHard(processed)) {
+      if (getParameterHint(latex)?.canEvaluate !== false && !isKnownHard(processed)) {
         const ceResult = tryComputeEngine(processed, angleModeRef.current);
         if (ceResult === 'Undefined') {
           result = 'undefined';
