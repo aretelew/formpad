@@ -1,6 +1,4 @@
 import type { Metadata } from 'next';
-// MathQuill's stylesheet first, so the app's own rules in globals.css come after it.
-import '@/lib/mathquill/mathquill.css';
 import './globals.css';
 import { Geist } from "next/font/google";
 import { cn } from "@/lib/utils";

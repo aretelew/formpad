@@ -2,7 +2,7 @@
 
 ## mathquill/
 
-Source of the Desmos MathQuill fork, copied in unmodified.
+Source of the Desmos MathQuill fork, with the local changes listed below.
 
 - Upstream: https://github.com/desmosinc/mathquill (branch `main`)
 - Commit: `bb9974ab637e1dd57673fe8c96a00c85cfc3da37` (2026-08-07)
@@ -18,8 +18,11 @@ How the app uses it:
 
 - `lib/loadMathQuill.ts` imports the build on the client and returns `MathQuill.getInterface(3)`.
 - `components/MathField.tsx` is the editable field component (replaces react-mathquill).
-- `app/layout.tsx` imports `lib/mathquill/mathquill.css` before `globals.css`, so the
-  app's own MathQuill rules in `globals.css` come after it and win on equal specificity.
+- `app/globals.css` imports `lib/mathquill/mathquill.css` into a `mathquill` cascade
+  layer, so the app's own (unlayered) MathQuill rules always win without `!important`.
+  MathQuill's own `!important` rules still beat ours, so its selection colours are
+  wired to CSS custom properties (`--mq-selection-*`) that `globals.css` sets instead
+  (see Local changes).
 - Types come from `mathquill/src/mathquill.d.ts`, referenced in `types/mathquill.d.ts`.
   `vendor/` is excluded from the app's `tsconfig.json`.
 
@@ -28,4 +31,8 @@ How the app uses it:
 Keep a list here of every change made to files under `mathquill/`, with the reason, so
 upstream updates can be merged deliberately.
 
-- (none yet)
+- `src/css/selections.less`: the selection colours are LESS variables
+  (`@selection-background`, `@selection-blur-background`, `@selection-blur-color`), with
+  upstream's values as defaults. Upstream hard-codes them with `!important`, so the app
+  can't restyle selections from its own CSS; `scripts/build-mathquill.mjs` points them
+  at the app's `--mq-selection-*` CSS custom properties.

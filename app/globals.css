@@ -1,5 +1,11 @@
 @import 'tailwindcss';
 @import 'katex/dist/katex.min.css';
+/* MathQuill's stylesheet in its own cascade layer: the app's (unlayered) rules
+   below always win over it, whatever the specificity of MathQuill's selectors.
+   Keep it after the tailwindcss import: a layer ranks by where it is first
+   declared, so this one must come after Tailwind's or Tailwind's base resets
+   (border: 0, margin: 0, ...) would override MathQuill's own styles. */
+@import '../lib/mathquill/mathquill.css' layer(mathquill);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
@@ -33,21 +39,26 @@ body {
 /* MathQuill field overrides */
 .mq-editable-field,
 .mq-math-mode {
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
+  border: none;
+  box-shadow: none;
   color: var(--foreground);
   outline: none;
 }
 
-.mq-editable-field .mq-cursor {
-  border-left-color: var(--primary) !important;
+/* Selection colours, used by MathQuill's own stylesheet (scripts/build-mathquill.mjs).
+   Mixed to opaque colours on purpose: MathQuill paints every nested element in a
+   selection, so translucent ones would stack up. A blurred selection (window
+   unfocused, or text replaced by a \command) keeps the text colour so fraction
+   bars and radicals stay visible. */
+.mq-editable-field,
+.mq-math-mode {
+  --mq-selection-background: color-mix(in srgb, var(--primary) 27%, var(--background));
+  --mq-selection-blur-background: color-mix(in srgb, var(--foreground) 12%, var(--background));
+  --mq-selection-blur-color: currentColor;
 }
 
-.mq-editable-field .mq-selection,
-.mq-editable-field .mq-selection .mq-non-leaf {
-  background: #2b7fff44;
-  color: inherit;
+.mq-editable-field .mq-cursor {
+  border-left-color: var(--primary);
 }
 
 /* Stretch the field span to fill its flex container */
@@ -70,7 +81,7 @@ body {
 
 .mq-field.mq-field-with-hint var,
 .mq-field.mq-field-with-hint .mq-operator-name {
-  line-height: 1.2 !important;
+  line-height: 1.2;
 }
 
 /* MathQuill raises the nth-root index 0.8em, above the radical's top, where
@@ -97,23 +108,23 @@ body {
 
 /* Backslash command input box (shown while typing e.g. \int) */
 .mq-latex-command-input {
-  background: var(--secondary) !important;
-  color: var(--foreground) !important;
-  border-color: var(--border) !important;
+  background: var(--secondary);
+  color: var(--foreground);
+  border-color: var(--border);
 }
 
-/* Empty block placeholders — MathQuill defaults to lightgray.
+/* Empty block placeholders — MathQuill defaults to a translucent black.
    Only style nested empty slots (e.g. fraction denominator), not the root block. */
 .mq-math-mode .mq-empty:not(.mq-root-block) {
-  background: var(--secondary) !important;
+  background: var(--secondary);
 }
 
 .mq-math-mode .mq-int > .mq-supsub > .mq-sub {
-  margin-left: 0 !important;
+  margin-left: 0;
 }
 
 .mq-math-mode .mq-int > .mq-supsub > .mq-sup > .mq-sup-inner {
-  margin-left: 0.1em !important;
+  margin-left: 0.1em;
 }
 
 @theme inline {

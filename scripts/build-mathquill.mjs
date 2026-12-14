@@ -56,7 +56,16 @@ const js = ts
 const mainLess = path.join(src, 'src/css/main.less');
 const { css } = await less.render(fs.readFileSync(mainLess, 'utf8'), {
   filename: mainLess,
-  modifyVars: { 'omit-font-face': 'true' },
+  modifyVars: {
+    // No Symbola @font-face: we don't ship the font (see the header comment).
+    'omit-font-face': 'true',
+    // Selection colours (variables added to src/css/selections.less, see
+    // vendor/README.md) come from CSS custom properties the app sets in
+    // app/globals.css, so they follow its theme without rebuilding.
+    'selection-background': 'var(--mq-selection-background)',
+    'selection-blur-background': 'var(--mq-selection-blur-background)',
+    'selection-blur-color': 'var(--mq-selection-blur-color)',
+  },
 });
 
 fs.rmSync(out, { recursive: true, force: true });

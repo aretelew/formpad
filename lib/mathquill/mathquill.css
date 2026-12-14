@@ -492,7 +492,7 @@
 .mq-editable-field .mq-selection .mq-non-leaf,
 .mq-math-mode .mq-selection .mq-scaled,
 .mq-editable-field .mq-selection .mq-scaled {
-  background: #b4d5fe !important;
+  background: var(--mq-selection-background) !important;
 }
 .mq-math-mode .mq-selection.mq-blur,
 .mq-editable-field .mq-selection.mq-blur,
@@ -500,9 +500,9 @@
 .mq-editable-field .mq-selection.mq-blur .mq-non-leaf,
 .mq-math-mode .mq-selection.mq-blur .mq-scaled,
 .mq-editable-field .mq-selection.mq-blur .mq-scaled {
-  background: #d4d4d4 !important;
-  color: black;
-  border-color: black;
+  background: var(--mq-selection-blur-background) !important;
+  color: var(--mq-selection-blur-color);
+  border-color: var(--mq-selection-blur-color);
 }
 html body .mq-math-mode .mq-selection .mq-nthroot-container *,
 html body .mq-editable-field .mq-selection .mq-nthroot-container * {
