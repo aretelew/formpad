@@ -105,8 +105,9 @@ export default function HistoryRow({
           onMount={handleMount}
           onFocus={() => onFocus(entry.id)}
           className="mq-field"
-          // No min-height: the field's text sits at the top of its box, so any
-          // height above its content puts the text above the row's center.
+          // No min-height: the text sits at the top of the field, so a box taller
+          // than the text leaves the extra space below it and lifts the text
+          // above the row's center.
           style={{ fontSize: '20px', cursor: 'text' }}
         />
         <SignatureHelp containerRef={fieldContainerRef} fieldRef={mfHandleRef} />
