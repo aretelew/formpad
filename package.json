@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "build:mathquill": "node scripts/build-mathquill.mjs"
+    "build:mathquill": "node scripts/build-mathquill.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "prepare": "git config core.hooksPath .githooks || echo \"prepare: could not set up the git hooks in .githooks (not a git checkout?)\""
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.88.0",
@@ -30,6 +34,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "less": "^4.9.1",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.12"
   }
 }

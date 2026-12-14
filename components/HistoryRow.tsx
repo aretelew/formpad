@@ -76,7 +76,14 @@ export default function HistoryRow({
   return (
     <div
       className="flex items-center gap-2 px-4 py-2.5 border-t border-border min-h-[60px] bg-background"
-      onClick={() => mfHandleRef.current?.focus()}
+      onClick={(e) => {
+        // Clicks on the result, or that end a text selection (double-click,
+        // drag), leave the field alone: focusing it would erase the selection.
+        if ((e.target as HTMLElement).closest('[data-result]')) return;
+        const selection = window.getSelection();
+        if (selection && !selection.isCollapsed) return;
+        mfHandleRef.current?.focus();
+      }}
     >
       <div ref={fieldContainerRef} className="flex flex-1 min-w-0 items-center overflow-hidden">
         <MathField
@@ -85,12 +92,15 @@ export default function HistoryRow({
           onMount={handleMount}
           onFocus={() => onFocus(entry.id)}
           className="mq-field"
-          style={{ ...MATH_STYLE, minHeight: '1.5em', cursor: 'text' }}
+          // No min-height: the text sits at the top of the field, so a box taller
+          // than the text leaves the extra space below it and lifts the text
+          // above the row's center.
+          style={{ ...MATH_STYLE, cursor: 'text' }}
         />
         <SignatureHelp containerRef={fieldContainerRef} fieldRef={mfHandleRef} />
       </div>
       {entry.result && (
-        <span className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+        <span data-result className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
           {entry.source === 'wolfram' && (
             <Badge
               variant="secondary"
