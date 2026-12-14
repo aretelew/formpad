@@ -23,44 +23,31 @@ function getCE(): ComputeEngine {
 }
 
 function registerCustomFunctions(ce: ComputeEngine): void {
-  // Use ce.assign() for nCr/nPr: unlike ce.declare(), assign() can overwrite
-  // symbols the CE auto-declares when parsing, so order doesn't matter.
-  // The callback receives an array-like `args` where args[i].valueOf() is numeric.
-  (ce as any).assign('nCr', (args: any) => {
-    const nv = args[0]?.valueOf?.() as number;
-    const rv = args[1]?.valueOf?.() as number;
-    if (!Number.isFinite(nv) || !Number.isFinite(rv) || rv < 0 || rv > nv) return ce.symbol('NaN');
-    return ce.number(factorial(nv) / (factorial(rv) * factorial(nv - rv)));
-  });
+  // nCr and nPr: n! / (n−r)!, also divided by r! for combinations. assign(),
+  // unlike declare(), can overwrite the symbols CE auto-declares when parsing.
+  const choose = (combinations: boolean) => (args: readonly Expression[]) => {
+    const [n, r] = args.map(numVal);
+    if (n === null || r === null || r < 0 || r > n) return ce.symbol('NaN');
+    const permutations = factorial(n) / factorial(n - r);
+    return ce.number(combinations ? permutations / factorial(r) : permutations);
+  };
+  ce.assign('nCr', choose(true));
+  ce.assign('nPr', choose(false));
 
-  (ce as any).assign('nPr', (args: any) => {
-    const nv = args[0]?.valueOf?.() as number;
-    const rv = args[1]?.valueOf?.() as number;
-    if (!Number.isFinite(nv) || !Number.isFinite(rv) || rv < 0 || rv > nv) return ce.symbol('NaN');
-    return ce.number(factorial(nv) / factorial(nv - rv));
-  });
-
-  ce.declare('stdev', {
+  // stdev (sample, divides by n−1) and stdevp (population, divides by n).
+  const standardDeviation = (sample: boolean) => ({
     signature: '(number+) -> number',
     evaluate: (args: readonly Expression[]) => {
       const vals = args.map(numVal).filter((v): v is number => v !== null);
-      if (vals.length < 2) return ce.symbol('NaN');
+      const divisor = sample ? vals.length - 1 : vals.length;
+      if (divisor < 1) return ce.symbol('NaN');
       const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
-      const variance = vals.reduce((s, v) => s + (v - mean) ** 2, 0) / (vals.length - 1);
+      const variance = vals.reduce((s, v) => s + (v - mean) ** 2, 0) / divisor;
       return ce.number(Math.sqrt(variance));
     },
   });
-
-  ce.declare('stdevp', {
-    signature: '(number+) -> number',
-    evaluate: (args: readonly Expression[]) => {
-      const vals = args.map(numVal).filter((v): v is number => v !== null);
-      if (vals.length < 1) return ce.symbol('NaN');
-      const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
-      const variance = vals.reduce((s, v) => s + (v - mean) ** 2, 0) / vals.length;
-      return ce.number(Math.sqrt(variance));
-    },
-  });
+  ce.declare('stdev', standardDeviation(true));
+  ce.declare('stdevp', standardDeviation(false));
 }
 
 // Compute Engine serializes some constants with its own commands, which KaTeX
@@ -85,8 +72,7 @@ export function tryComputeEngine(
   try {
     const ce = getCE();
 
-    // Set angle unit
-    (ce as any).angularUnit = angleMode === 'DEG' ? 'deg' : 'rad';
+    ce.angularUnit = angleMode === 'DEG' ? 'deg' : 'rad';
 
     const expr = ce.parse(latex);
     if (!expr.isValid) return null;
@@ -98,7 +84,7 @@ export function tryComputeEngine(
     const val = result.valueOf();
 
     if (typeof val === 'number') {
-      if (!isFinite(val) || isNaN(val)) return 'Undefined';
+      if (!isFinite(val)) return 'Undefined';
       // Trim floating-point noise: up to 10 significant digits
       const formatted = parseFloat(val.toPrecision(10));
       return String(formatted);
