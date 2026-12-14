@@ -40,7 +40,7 @@ export default function SignatureHelp({ containerRef, fieldRef }: Props) {
       frame = requestAnimationFrame(() => {
         const field = container.querySelector('.mq-editable-field');
         const help =
-          field && !dismissed && field.contains(document.activeElement) ? readSignatureHelp(field, typing) : null;
+          field && !dismissed && field.contains(document.activeElement) ? readSignatureHelp(field, { suggestNames: typing }) : null;
         current = help;
         if (!field || !help) return setShown(null);
         const anchor = help.anchor.getBoundingClientRect();

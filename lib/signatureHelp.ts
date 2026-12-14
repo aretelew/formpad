@@ -16,7 +16,7 @@ export type SignatureContext =
 // variables like `x` or `r` don't keep opening the popup.
 const MIN_TYPED_NAME = 2;
 
-export function readSignatureHelp(field: Element, suggestNames: boolean): SignatureContext | null {
+export function readSignatureHelp(field: Element, { suggestNames }: { suggestNames: boolean }): SignatureContext | null {
   const cursor = field.querySelector('.mq-cursor');
   if (!cursor) return null;
   return enclosingCall(cursor) ?? (suggestNames ? partialName(cursor) : null);
