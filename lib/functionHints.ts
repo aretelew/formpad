@@ -5,15 +5,17 @@ export type FunctionSignature = {
   params: string[];
   /** Takes any number of arguments; the last parameter repeats. */
   variadic?: true;
+  /** Arguments needed before a call can be evaluated; defaults to all params. */
+  required?: number;
 };
 
 const FUNCTION_SIGNATURES: FunctionSignature[] = [
   { name: 'nCr', params: ['n', 'r'] },
   { name: 'nPr', params: ['n', 'r'] },
-  { name: 'mean', params: ['value1', 'value2'], variadic: true },
+  { name: 'mean', params: ['value1', 'value2'], variadic: true, required: 1 },
   { name: 'stdev', params: ['value1', 'value2'], variadic: true },
-  { name: 'stdevp', params: ['value1', 'value2'], variadic: true },
-  { name: 'round', params: ['value', 'places'] },
+  { name: 'stdevp', params: ['value1', 'value2'], variadic: true, required: 1 },
+  { name: 'round', params: ['value', 'places'], required: 1 },
   { name: 'floor', params: ['value'] },
   { name: 'ceil', params: ['value'] },
   { name: 'solve', params: ['equation', 'variable'] },
@@ -41,25 +43,84 @@ export function signaturesStartingWith(prefix: string): FunctionSignature[] {
   return FUNCTION_SIGNATURES.filter((s) => s.name.toLowerCase().startsWith(lower));
 }
 
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// The call the input ends in: the innermost bracket still open at the end
+// ("nCr(5"), or else a bracket pair that closes at the very end ("nCr\left(5\right)",
+// MathQuill's form, whose closing bracket may only be a placeholder). Brackets
+// are matched, so "x(round(" ends in x's call and "round(3)+1" in none.
+function trailingCall(compact: string) {
+  type Open = { start: number; contentStart: number };
+  const stack: Open[] = [];
+  let lastPair: { start: number; args: string; end: number } | null = null;
+
+  for (let i = 0; i < compact.length; ) {
+    const open = compact.startsWith('\\left(', i) ? 6 : compact[i] === '(' ? 1 : 0;
+    const close = compact.startsWith('\\right)', i) ? 7 : compact[i] === ')' ? 1 : 0;
+    if (open) {
+      stack.push({ start: i, contentStart: i + open });
+      i += open;
+    } else if (close) {
+      const opened = stack.pop();
+      if (opened) lastPair = { start: opened.start, args: compact.slice(opened.contentStart, i), end: i + close };
+      i += close;
+    } else {
+      i++;
+    }
+  }
+
+  const innermostOpen = stack.at(-1);
+  if (innermostOpen) {
+    return { before: compact.slice(0, innermostOpen.start), args: compact.slice(innermostOpen.contentStart) };
+  }
+  if (lastPair && lastPair.end === compact.length) {
+    return { before: compact.slice(0, lastPair.start), args: lastPair.args };
+  }
+  return null;
+}
+
+// Commas that separate this call's arguments, not ones inside nested brackets.
+function countArgumentCommas(args: string) {
+  let depth = 0;
+  let commas = 0;
+  for (let i = 0; i < args.length; ) {
+    for (const [command, step] of [['\\left', 1], ['\\right', -1]] as const) {
+      if (args.startsWith(command, i)) {
+        depth += step;
+        i += command.length;
+        // Skip the delimiter after \left or \right: "(", or a command like "\{"
+        i += args[i] === '\\' ? 2 : 1;
+      }
+    }
+    const char = args[i];
+    if (char === undefined) break;
+    if ('({['.includes(char)) depth++;
+    else if (')}]'.includes(char)) depth--;
+    else if (char === ',' && depth === 0) commas++;
+    i++;
+  }
+  return commas;
+}
+
+function endsWithName(text: string, name: string) {
+  const lower = text.toLowerCase();
+  const nameLower = name.toLowerCase();
+  return lower.endsWith(`\\operatorname{${nameLower}}`) || lower.endsWith(nameLower);
 }
 
 // True while the input ends with a function the user hasn't finished calling:
-// its name with no parenthesis yet, or an open call before its last argument
-// has started. The calculator holds off evaluating until then.
+// its name with no parenthesis yet, or an open call with fewer arguments than
+// it needs (round needs only its value, nCr both n and r). The calculator
+// holds off evaluating until then.
 export function isUnfinishedCall(latex: string): boolean {
   const compact = latex.replace(/\s+/g, '');
   if (!compact) return false;
 
-  for (const { name, params } of FUNCTION_SIGNATURES) {
-    const fn = `(?:\\\\operatorname\\{${escapeRegExp(name)}\\}|${escapeRegExp(name)})`;
-    const call = compact.match(new RegExp(`${fn}(?:\\\\left)?\\((.*?)(?:\\\\right)?\\)?$`, 'i'));
-    if (call) {
-      const commas = (call[1].replace(/\\right$/, '').match(/,/g) ?? []).length;
-      return commas < params.length - 1;
-    }
-    if (new RegExp(`${fn}$`, 'i').test(compact)) return true;
+  const call = trailingCall(compact);
+  if (call) {
+    const signature = FUNCTION_SIGNATURES.find((s) => endsWithName(call.before, s.name));
+    if (!signature) return false;
+    const required = signature.required ?? signature.params.length;
+    const typedArgs = call.args ? countArgumentCommas(call.args) + 1 : 0;
+    return typedArgs < required;
   }
-  return false;
+  return FUNCTION_SIGNATURES.some((s) => endsWithName(compact, s.name));
 }

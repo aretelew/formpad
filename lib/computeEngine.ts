@@ -9,6 +9,21 @@ function factorial(n: number): number {
   return r;
 }
 
+// Multiplies by 10^places exactly by editing the exponent of the number's
+// string form, so 1.005 shifts to 100.5 rather than 100.49999999999999.
+function shiftDecimal(value: number, places: number): number {
+  const [mantissa, exponent = '0'] = String(value).split('e');
+  return Number(`${mantissa}e${Number(exponent) + places}`);
+}
+
+// Rounds half away from zero, like the built-in Round.
+// Places beyond a double's precision leave the value as it is.
+function roundTo(value: number, places: number): number {
+  const shifted = shiftDecimal(Math.abs(value), places);
+  if (!Number.isFinite(shifted)) return value;
+  return Math.sign(value) * shiftDecimal(Math.round(shifted), -places);
+}
+
 function numVal(arg: Expression): number | null {
   const v = arg.N().valueOf();
   return typeof v === 'number' && isFinite(v) ? v : null;
@@ -23,8 +38,9 @@ function getCE(): ComputeEngine {
 }
 
 function registerCustomFunctions(ce: ComputeEngine): void {
-  // nCr and nPr: n! / (n−r)!, also divided by r! for combinations. assign(),
-  // unlike declare(), can overwrite the symbols CE auto-declares when parsing.
+  // nCr and nPr: n! / (n−r)!, also divided by r! for combinations. They are
+  // unknown to the CE, so parsing them auto-declares them, after which
+  // ce.declare() throws; ce.assign() can still overwrite them.
   const choose = (combinations: boolean) => (args: readonly Expression[]) => {
     const [n, r] = args.map(numVal);
     if (n === null || r === null || r < 0 || r > n) return ce.symbol('NaN');
@@ -33,6 +49,21 @@ function registerCustomFunctions(ce: ComputeEngine): void {
   };
   ce.assign('nCr', choose(true));
   ce.assign('nPr', choose(false));
+
+  // The built-in Round takes one argument; redeclare it so round(value, places)
+  // works as the signature help promises. Round is a library function, not an
+  // auto-declared symbol, so ce.declare() can replace it whatever the order.
+  // Negative places round to tens, hundreds… A non-numeric argument returns
+  // undefined, which leaves round(x) symbolic like the built-in did.
+  ce.declare('Round', {
+    signature: '(number, integer?) -> number',
+    evaluate: (args: readonly Expression[]) => {
+      const value = numVal(args[0]);
+      const places = args[1] === undefined ? 0 : numVal(args[1]);
+      if (value === null || places === null) return undefined;
+      return ce.number(roundTo(value, places));
+    },
+  });
 
   // stdev (sample, divides by n−1) and stdevp (population, divides by n).
   const standardDeviation = (sample: boolean) => ({
