@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { insertFunctionCall, type FunctionSignature } from '@/lib/functionHints';
+import { insertFunctionCall, operatorName, type FunctionSignature } from '@/lib/functionHints';
 import type { SignatureContext } from '@/lib/signatureHelp';
 import { createSignatureHelpStore, type Completion } from '@/lib/signatureHelpStore';
 import type { FieldHandle } from '@/types/mathfield';
@@ -32,7 +32,7 @@ export function useSignatureHelp(
       const field = fieldRef.current;
       if (!field) return;
       for (let i = 0; i < typed.length; i++) field.keystroke('Backspace');
-      insertFunctionCall(field, signature.name);
+      insertFunctionCall(field, operatorName(signature.name));
     },
     [fieldRef],
   );
