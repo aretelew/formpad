@@ -8,7 +8,7 @@ import { insertFunctionCall, operatorName } from '@/lib/functionHints';
 import StaticMath from './StaticMath';
 
 type Tab = 'main' | 'abc' | 'advanced';
-type Variant = 'fn' | 'num' | 'op' | 'dark' | 'blue';
+type Variant = 'fn' | 'op' | 'dark' | 'blue';
 
 interface Props {
   mathfieldRef: React.RefObject<FieldHandle | null>;
@@ -76,7 +76,6 @@ function Key({
 }) {
   const styles: Record<Variant, string> = {
     fn:   'bg-secondary text-foreground hover:bg-secondary/70',
-    num:  'bg-background text-foreground hover:bg-secondary/50 border border-border/60',
     op:   'bg-secondary text-foreground hover:bg-secondary/70',
     dark: 'bg-muted-foreground/15 text-foreground hover:bg-muted-foreground/25',
     blue: 'bg-primary text-primary-foreground hover:bg-primary/85 font-semibold',
@@ -301,7 +300,7 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
       {/* Number row: 1–9, 0 */}
       <div className="flex gap-1">
         {'1234567890'.split('').map((c) => (
-          <Key key={c} className="flex-1" variant="num" label={c}
+          <Key key={c} className="flex-1" variant="fn" label={c}
             onPress={() => typedText(mf(), c)} />
         ))}
       </div>
@@ -338,20 +337,21 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
           onPress={() => keystroke(mf(), 'Backspace')} />
       </div>
 
-      {/* Row 4: ⇧ { } < > * ' ↵ */}
-      <div className="flex gap-1">
+      {/* Row 4: ⇧ { } < > * ' ↵ — six columns, like the other tabs' last
+          rows, so ⇧ and ↵ match their keys; the symbols share the middle four. */}
+      <div className="grid grid-cols-6 gap-1">
         <Key
-          className="flex-[1.4]"
           variant={shifted ? 'blue' : 'dark'}
           label={<ChevronUp size={14} />}
           onPress={() => setShifted((s) => !s)}
         />
-        {(['{', '}', '<', '>', '*'] as const).map((c) => (
-          <Key key={c} className="flex-1" variant="fn" label={c}
-            onPress={() => typedText(mf(), c)} />
-        ))}
-        <Key className="flex-1" variant="fn" label="'" onPress={() => typedText(mf(), "'")} />
-        <Key className="flex-[1.4]" variant="blue" label="↵"
+        <div className="col-span-4 flex gap-1">
+          {(['{', '}', '<', '>', '*', "'"] as const).map((c) => (
+            <Key key={c} className="flex-1" variant="fn" label={c}
+              onPress={() => typedText(mf(), c)} />
+          ))}
+        </div>
+        <Key variant="blue" label="↵"
           onPress={() => commitRef.current?.()} />
       </div>
     </div>
