@@ -10,7 +10,7 @@ import type { Entry } from './Calculator';
 import type { FieldHandle } from '@/types/mathfield';
 
 // The input and its result share a size, so the two sides match.
-const MATH_STYLE = { fontSize: '20px' } as const;
+const MATH_STYLE = { fontSize: '17px' } as const;
 
 const FIELD_OPTIONS = {
   autoOperatorNames: AUTO_OPERATOR_NAMES,

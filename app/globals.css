@@ -68,7 +68,7 @@ body {
 }
 
 /* MathQuill's stylesheet sizes math at 115% of its container. Math is sized
-   where it's placed (e.g. HistoryRow's 20px, for both the input and its
+   where it's placed (e.g. HistoryRow's 17px, for both the input and its
    result), so keep it at the container's size. */
 .mq-math-mode {
   font-size: 100%;
