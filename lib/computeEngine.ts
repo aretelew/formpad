@@ -1,6 +1,7 @@
 import { ComputeEngine, isSymbol, type Expression } from '@cortex-js/compute-engine';
 import { scanParens } from './brackets';
 import { DESMOS_FUNCTIONS } from './desmosFunctions';
+import { isUnfinishedCall } from './functionHints';
 
 let _ce: ComputeEngine | null = null;
 
@@ -113,43 +114,41 @@ function toKatexLatex(latex: string): string {
   );
 }
 
+// Every read of the user's LaTeX goes through the same rewrites.
+function parse(latex: string): Expression {
+  return getCE().parse(rewritePercentOf(rewriteFactorials(latex)));
+}
+
 // Empty slots MathQuill leaves while typing: `\frac{1}{}`, `\sqrt{}`, `\left(\right)`.
 const EMPTY_GROUP = /\{\s*\}/g;
 const EMPTY_BRACKETS = /\\left(\(|\[|\|)\s*\\right(\)|\]|\|)/g;
 
-/**
- * Whether `latex` can't be read only because it isn't finished: filling its
- * empty slots, or adding a number at the end, would make it valid. `2+`,
- * `\frac{1}{}` and `x=` are unfinished; `2+*3` and `2)` are errors.
- */
-export function isIncomplete(latex: string): boolean {
-  try {
-    const ce = getCE();
-    const read = (l: string) => ce.parse(rewritePercentOf(rewriteFactorials(l))).isValid;
-    if (read(latex)) return false;
-    const filled = latex.replace(EMPTY_GROUP, '{1}').replace(EMPTY_BRACKETS, '\\left$1 1\\right$2');
-    return read(filled) || read(`${filled}1`);
-  } catch {
-    return false;
-  }
+// Whether unreadable `latex` fails only because it isn't finished: filling
+// its empty slots, or adding a number at the end, makes it valid.
+function readableOnceFinished(latex: string): boolean {
+  const filled = latex.replace(EMPTY_GROUP, '{1}').replace(EMPTY_BRACKETS, '\\left$1 1\\right$2');
+  return parse(filled).isValid || parse(`${filled}1`).isValid;
 }
 
 /**
  * Evaluates `latex`. Returns 'Undefined' for a valid expression with no
- * value (1/0), and null for one the CE can't read (`1+`).
+ * value (1/0); 'Unfinished' for one still being typed (`2+`, `\frac{1}{}`,
+ * `\operatorname{nCr}` without its arguments); and null for one no further
+ * typing could make readable (`2+*3`, `2)`).
  */
 export function evaluateLatex(
   latex: string,
   angleMode: 'RAD' | 'DEG',
   variables: Variables = {},
-): Evaluation | 'Undefined' | null {
+): Evaluation | 'Undefined' | 'Unfinished' | null {
   try {
+    if (isUnfinishedCall(latex)) return 'Unfinished';
     const ce = getCE();
 
     ce.angularUnit = angleMode === 'DEG' ? 'deg' : 'rad';
 
-    let expr = ce.parse(rewritePercentOf(rewriteFactorials(latex)));
-    if (!expr.isValid) return null;
+    let expr = parse(latex);
+    if (!expr.isValid) return readableOnceFinished(latex) ? 'Unfinished' : null;
     const known = Object.keys(variables).filter((name) => expr.unknowns.includes(name));
     if (known.length) expr = expr.subs(Object.fromEntries(known.map((name) => [name, ce.number(variables[name])])));
 

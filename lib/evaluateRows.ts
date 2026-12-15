@@ -1,5 +1,4 @@
-import { evaluateLatex, isIncomplete, symbolName, type Variables } from './computeEngine';
-import { isUnfinishedCall } from './functionHints';
+import { evaluateLatex, symbolName, type Variables } from './computeEngine';
 import { isKnownHard } from './hardPatterns';
 
 /** A row of the calculator: what the user typed. */
@@ -27,6 +26,7 @@ const DEFINITION = /^\s*([a-zA-Z](?:_\{[a-zA-Z0-9]+\}|_[a-zA-Z0-9])?)\s*=([^=]+)
 type Outcome = { result: RowResult; value: number | null; defines?: string };
 
 const blank: RowResult = { result: '', source: '' };
+const nothing: Outcome = { result: blank, value: null };
 const failure = (row: Row): Outcome => ({
   result: row.committed ? { result: 'error', source: 'error' } : blank,
   value: null,
@@ -66,8 +66,7 @@ function evaluateInOrder(rows: Row[], angleMode: 'RAD' | 'DEG', variables: Varia
 
 function evaluateRow(row: Row, angleMode: 'RAD' | 'DEG', variables: Variables): Outcome {
   const latex = row.latex.trim();
-  if (!latex) return { result: blank, value: null };
-  if (isUnfinishedCall(latex)) return { result: blank, value: null };
+  if (!latex) return nothing;
   if (isKnownHard(latex)) return failure(row);
   if (latex.includes(ANS_LATEX) && !('ans' in variables)) return failure(row);
 
@@ -77,7 +76,8 @@ function evaluateRow(row: Row, angleMode: 'RAD' | 'DEG', variables: Variables): 
   const [expression, scope] = match && defines ? [match[2], without(variables, defines)] : [latex, variables];
   const evaluation = evaluateLatex(expression, angleMode, scope);
 
-  if (evaluation === null) return isIncomplete(latex) ? { result: blank, value: null } : failure(row);
+  if (evaluation === 'Unfinished') return nothing;
+  if (evaluation === null) return failure(row);
   if (evaluation === 'Undefined') return { result: { result: 'undefined', source: 'undefined' }, value: null };
   return {
     // Desmos shows nothing after a row that is already its own value (42, −5).
