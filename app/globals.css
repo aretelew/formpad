@@ -211,6 +211,8 @@ body {
 }
 
 .dark {
+  /* Native controls, such as scrollbars, draw dark too. */
+  color-scheme: dark;
   /* Calculator palette mapped onto shadcn tokens */
   --background: #1a1a1a;
   --foreground: #eeeeee;
@@ -250,11 +252,14 @@ body {
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    scrollbar-width: thin;
   }
   body {
     @apply bg-background text-foreground;
   }
   html {
     @apply font-sans;
+    /* A faint thumb on no track. Inherited, so every scroller gets it. */
+    scrollbar-color: color-mix(in srgb, var(--foreground) 20%, transparent) transparent;
   }
 }
