@@ -1,6 +1,6 @@
 import { ComputeEngine, isFunction, isSymbol } from '@cortex-js/compute-engine';
 import { extendEngine } from './engineFunctions';
-import { toComputeEngineLatex } from './keypadLatex';
+import { toComputeEngineLatex } from './inputLatex';
 
 let _ce: ComputeEngine | null = null;
 

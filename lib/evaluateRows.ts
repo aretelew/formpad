@@ -1,5 +1,5 @@
 import { evaluateLatex, symbolName, type Variables } from './computeEngine';
-import { isStillTyping } from './keypadLatex';
+import { isStillTyping } from './inputLatex';
 
 /** A row of the calculator: what the user typed. */
 export type Row = {

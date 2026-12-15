@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isStillTyping, toComputeEngineLatex } from './keypadLatex';
+import { isStillTyping, toComputeEngineLatex } from './inputLatex';
 
 describe('isStillTyping', () => {
   it.each([

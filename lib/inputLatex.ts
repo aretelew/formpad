@@ -1,5 +1,6 @@
-// The calculator's LaTeX, as MathQuill and the keypad write it: whether the
-// row is still being typed, and the LaTeX the Compute Engine reads for it.
+// A row's LaTeX, as MathQuill writes it whether typed or from the keypad:
+// whether the row is still being typed, and the LaTeX the Compute Engine
+// reads for it.
 
 import { isUnfinishedCall } from './functionHints';
 
