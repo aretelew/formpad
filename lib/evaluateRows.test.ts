@@ -20,7 +20,7 @@ describe('evaluateRows', () => {
 
   it('is an error when the row above has no value, or there is none', () => {
     expect(results('\\operatorname{ans}+1')).toEqual(['error']);
-    expect(results('1+', '\\operatorname{ans}+1')).toEqual(['error', 'error']);
+    expect(results('1+', '\\operatorname{ans}+1')).toEqual(['', 'error']);
   });
 
   it('defines variables for every row', () => {
@@ -44,5 +44,15 @@ describe('evaluateRows', () => {
 
   it('shows no error while a row is still being typed', () => {
     expect(evaluateRows([{ id: 0, latex: '1+', committed: false }], 'RAD')).toEqual([{ result: '', source: '' }]);
+  });
+
+  it('shows no error for an unfinished row, even one entered before', () => {
+    expect(results('2+', '2\\cdot', '-', 'a=', '\\frac{1}{}', '\\sqrt{}', '\\sin\\left(\\right)', 'nCr')).toEqual(
+      ['', '', '', '', '', '', '', '']
+    );
+  });
+
+  it('is an error when no more typing could make the row valid', () => {
+    expect(results('2+*3', '2)', '2+\\cdot3')).toEqual(['error', 'error', 'error']);
   });
 });

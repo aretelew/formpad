@@ -68,7 +68,7 @@ body {
 }
 
 /* MathQuill's stylesheet sizes math at 115% of its container. Math is sized
-   where it's placed (e.g. HistoryRow's 20px, for both the input and its
+   where it's placed (e.g. HistoryRow's 17px, for both the input and its
    result), so keep it at the container's size. */
 .mq-math-mode {
   font-size: 100%;
@@ -178,10 +178,8 @@ body {
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  /* Signature help (components/SignatureHelp.tsx): its card, and the edge of
-     its selected row, a shade apart from the other rows' --primary edge. */
+  /* Signature help (components/SignatureHelp.tsx): its card. */
   --hint: oklch(0.97 0 0);
-  --hint-selected-edge: oklch(0.45 0.2 260);
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
@@ -211,6 +209,8 @@ body {
 }
 
 .dark {
+  /* Native controls, such as scrollbars, draw dark too. */
+  color-scheme: dark;
   /* Calculator palette mapped onto shadcn tokens */
   --background: #1a1a1a;
   --foreground: #eeeeee;
@@ -219,7 +219,6 @@ body {
   --popover: #252525;
   --popover-foreground: #eeeeee;
   --hint: #222222;
-  --hint-selected-edge: #9cc3ff;
   --primary: #2b7fff;
   --primary-foreground: #ffffff;
   --secondary: #2f2f2f;
@@ -250,11 +249,14 @@ body {
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    scrollbar-width: thin;
   }
   body {
     @apply bg-background text-foreground;
   }
   html {
     @apply font-sans;
+    /* A faint thumb on no track. Inherited, so every scroller gets it. */
+    scrollbar-color: color-mix(in srgb, var(--foreground) 20%, transparent) transparent;
   }
 }

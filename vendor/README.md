@@ -67,6 +67,16 @@ upstream updates can be merged deliberately.
     crook (a grid on `.mq-nthroot-container`), at 60% size.
 - Integral limits placed for the math font (`.mq-int` in `src/css/math.less`): the
   ∫'s box is trimmed to its scaled ink, and each limit sits the same distance from it.
+- An indefinite integral (`src/commands/math/commands.ts`): the integral's `parser()`
+  reads `\int` with no `_` or `^` after it as `IndefiniteIntegral`, a ∫ with no limit
+  slots whose LaTeX is a bare `\int `, so the keypad's ∫ dx key has no empty limits to
+  skip. Typing `\int` as a backslash command still makes the one with limits. Its
+  `.mq-int-indefinite` box keeps its right margin (`src/css/math.less`), as there are
+  no limits to pull in. Recheck the override when upstream changes `Integral`.
+- ∑ and ∏ for the math font (`.mq-large-operator` in `src/css/math.less`): the
+  operator, drawn at 200%, is set in weight 200 (JetBrains Mono ExtraLight, loaded by
+  `app/layout.tsx`) so its strokes come out near the text's, and the lower limit gets
+  `margin-top: 0.36em`, as its ink touched the operator's.
 - What surrounds the cursor, for formpad's signature help (`src/services/cursorContext.ts`,
   new, added to the Makefile's source lists; exposed by `src/publicapi.ts` and
   declared in `src/mathquill.d.ts`):

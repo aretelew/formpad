@@ -1,70 +1,15 @@
-import { ComputeEngine, isSymbol, type Expression } from '@cortex-js/compute-engine';
-import { scanParens } from './brackets';
-import { DESMOS_FUNCTIONS } from './desmosFunctions';
+import { ComputeEngine, isFunction, isSymbol, type Expression } from '@cortex-js/compute-engine';
+import { extendEngine } from './engineFunctions';
+import { isStillTyping, toComputeEngineLatex } from './inputLatex';
 
 let _ce: ComputeEngine | null = null;
-
-function numVal(arg: Expression): number | null {
-  const v = arg.N().valueOf();
-  return typeof v === 'number' && isFinite(v) ? v : null;
-}
 
 function getCE(): ComputeEngine {
   if (!_ce) {
     _ce = new ComputeEngine();
-    registerCustomFunctions(_ce);
+    extendEngine(_ce);
   }
   return _ce;
-}
-
-// Results in radians, shown in the current angle unit.
-function toAngleUnit(ce: ComputeEngine, radians: number): number {
-  return ce.angularUnit === 'deg' ? (radians * 180) / Math.PI : radians;
-}
-
-function registerCustomFunctions(ce: ComputeEngine): void {
-  for (const [name, fn] of Object.entries(DESMOS_FUNCTIONS)) {
-    ce.declare(name, {
-      signature: `(${fn.params}) -> number`,
-      evaluate: (args: readonly Expression[]) => {
-        const values = args.map(numVal);
-        // undefined leaves the call symbolic: round(x) stays round(x).
-        if (!values.every((v): v is number => v !== null)) return undefined;
-        const result = fn.evaluate(...values);
-        return ce.number(fn.returnsAngle ? toAngleUnit(ce, result) : result);
-      },
-    });
-  }
-
-  // τ = 2π.
-  ce.assign('tau', ce.box(['Multiply', 2, 'Pi']).N());
-
-  // Symbolic helpers offered by the signature help. Undeclared, the CE reads
-  // `simplify(x+x)` as the product simplify·(x+x).
-  const symbolic = (op: (arg: Expression) => Expression) => ({
-    signature: '(any) -> any',
-    lazy: true,
-    evaluate: (args: readonly Expression[]) => op(args[0].canonical),
-  });
-  ce.declare('simplify', symbolic((arg) => arg.simplify()));
-  ce.declare('expand', symbolic((arg) => ce.box(['Expand', arg]).evaluate()));
-  ce.declare('factor', symbolic((arg) => ce.box(['Factor', arg]).evaluate()));
-}
-
-// The CE parses `(-1)!` as −(1!), so a bracketed group followed by "!" is
-// rewritten as a call, `\operatorname{fact}\left(-1\right)`, before parsing.
-function rewriteFactorials(latex: string): string {
-  let out = latex;
-  for (;;) {
-    const pair = scanParens(out).pairs.find((p) => out[p.end] === '!');
-    if (!pair) return out;
-    out = `${out.slice(0, pair.open)}\\operatorname{fact}${out.slice(pair.open, pair.end)}${out.slice(pair.end + 1)}`;
-  }
-}
-
-// Desmos's "a % of b" is a/100 · b.
-function rewritePercentOf(latex: string): string {
-  return latex.replace(/\\%\s*(?:\\operatorname\{of\}|of)/g, '\\%\\cdot ');
 }
 
 // Numbers are shown as Desmos shows them: up to 10 significant digits, and
@@ -113,35 +58,56 @@ function toKatexLatex(latex: string): string {
   );
 }
 
+// Every read of the user's LaTeX goes through the same rewrites.
+function parse(latex: string): Expression {
+  return getCE().parse(toComputeEngineLatex(latex));
+}
+
+// Unreadable `latex` that a number at the end would make readable is only
+// unfinished: `2+`, `x=`. Empty slots are isStillTyping's to catch.
+function readableOnceFinished(latex: string): boolean {
+  return parse(`${latex}1`).isValid;
+}
+
 /**
  * Evaluates `latex`. Returns 'Undefined' for a valid expression with no
- * value (1/0), and null for one the CE can't read (`1+`).
+ * value (1/0); 'Unfinished' for one still being typed (`2+`, `x^{ }`,
+ * `\operatorname{nCr}` without its arguments: see isStillTyping); and null
+ * for one no further typing could make readable (`2+*3`, `2)`) or a function
+ * that failed (a solve with no roots found).
  */
 export function evaluateLatex(
   latex: string,
   angleMode: 'RAD' | 'DEG',
   variables: Variables = {},
-): Evaluation | 'Undefined' | null {
+): Evaluation | 'Undefined' | 'Unfinished' | null {
   try {
+    if (isStillTyping(latex)) return 'Unfinished';
     const ce = getCE();
 
     ce.angularUnit = angleMode === 'DEG' ? 'deg' : 'rad';
 
-    let expr = ce.parse(rewritePercentOf(rewriteFactorials(latex)));
-    if (!expr.isValid) return null;
+    let expr = parse(latex);
+    if (!expr.isValid) return readableOnceFinished(latex) ? 'Unfinished' : null;
     const known = Object.keys(variables).filter((name) => expr.unknowns.includes(name));
     if (known.length) expr = expr.subs(Object.fromEntries(known.map((name) => [name, ce.number(variables[name])])));
 
-    // `.N()` is unreliable on symbolic expressions (CE 0.55.6 drops the root
-    // in √(c·x), so `\sqrt{x}` came out as `x`), and on its own it turns
-    // 10^{-10} into 0. Keep symbolic results exact; evaluate closed
-    // expressions first, then approximate.
+    // Keep symbolic results exact: N() would show √(2x) as 1.414√x. Closed
+    // expressions are evaluated first, then approximated.
     const result = expr.unknowns.length ? expr.evaluate() : expr.evaluate().N();
+    // A function that failed, such as a solve the CE couldn't do.
+    if (!result.isValid) return null;
     const val = result.valueOf();
 
     if (typeof val === 'number') {
       if (!isFinite(val)) return 'Undefined';
       return { display: formatNumber(val), value: val };
+    }
+
+    // A list of numbers, such as solve's roots: [2, −2].
+    const items = isFunction(result) && result.operator === 'List' ? result.ops.map((item) => item.valueOf()) : null;
+    if (items?.every((item): item is number => typeof item === 'number' && isFinite(item))) {
+      return { display: `\\left[${items.map(formatNumber).join(',\\ ')}\\right]`, value: null };
     }
 
     // Like Desmos with complex mode off (its default): no real value, no result.

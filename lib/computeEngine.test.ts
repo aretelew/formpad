@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateLatex } from './computeEngine';
 
-// The displayed result, 'Undefined', or null when the CE can't read the input.
+// The displayed result, 'Undefined', 'Unfinished', or null when the CE can't read the input.
 const display = (latex: string, angleMode: 'RAD' | 'DEG') => {
   const evaluation = evaluateLatex(latex, angleMode);
-  return evaluation === null || evaluation === 'Undefined' ? evaluation : evaluation.display;
+  return evaluation === null || typeof evaluation === 'string' ? evaluation : evaluation.display;
 };
 const rad = (latex: string) => display(latex, 'RAD');
 const deg = (latex: string) => display(latex, 'DEG');
@@ -61,8 +61,9 @@ describe('evaluateLatex', () => {
       expect(rad('\\operatorname{nPr}(5,2)')).toBe('20');
     });
 
-    it('is undefined for nCr when r > n', () => {
-      expect(rad('\\operatorname{nCr}(2,5)')).toBe('Undefined');
+    it('is 0 for nCr and nPr when r > n, as on Desmos', () => {
+      expect(rad('\\operatorname{nCr}(2,5)')).toBe('0');
+      expect(rad('\\operatorname{nPr}(2,5)')).toBe('0');
     });
 
     it('computes sample and population standard deviation', () => {
@@ -71,8 +72,8 @@ describe('evaluateLatex', () => {
       expect(rad(`\\operatorname{stdevp}(${data})`)).toBe('2');
     });
 
-    it('is undefined for sample stdev of a single value', () => {
-      expect(rad('\\operatorname{stdev}(3)')).toBe('Undefined');
+    it('waits for a second value for sample stdev', () => {
+      expect(rad('\\operatorname{stdev}(3)')).toBe('Unfinished');
     });
 
     describe('round', () => {
@@ -100,7 +101,7 @@ describe('evaluateLatex', () => {
       });
 
       it('stays symbolic for a variable, like floor', () => {
-        expect(rad('\\operatorname{round}(x)')).toBe('\\mathrm{round}(x)');
+        expect(rad('\\operatorname{round}(x)')).toBe('\\operatorname{round}(x)');
         expect(rad('\\operatorname{floor}(x)')).toBe('\\lfloor x\\rfloor');
       });
 
@@ -124,9 +125,15 @@ describe('evaluateLatex', () => {
       expect(rad('\\ln(0)')).toBe('Undefined');
     });
 
-    it('returns null for incomplete expressions', () => {
-      expect(rad('1+')).toBeNull();
-      expect(rad('\\frac{')).toBeNull();
+    it.each(['1+', '2\\cdot', '-', 'x=', '\\frac{1}{}', '\\sqrt{}', '\\sin\\left(\\right)', '\\operatorname{nCr}'])(
+      'returns Unfinished for %s, which more typing would complete',
+      (latex) => {
+        expect(rad(latex)).toBe('Unfinished');
+      }
+    );
+
+    it.each(['2+*3', '2)', '2+\\cdot3'])('returns null for %s, which no more typing could fix', (latex) => {
+      expect(rad(latex)).toBeNull();
     });
   });
 
@@ -146,6 +153,8 @@ describe('evaluateLatex', () => {
       ['0.00123', '0.00123'],
       ['\\frac{2}{3}\\cdot10^{8}', '66666666.67'],
       ['999999999.99', '1\\times10^{9}'],
+      // Not rounded to 0, as CE 0.55 did.
+      ['e^{-25}', '1.38879439\\times10^{-11}'],
     ])('%s = %s', (latex, expected) => {
       expect(rad(latex)).toBe(expected);
     });
@@ -185,6 +194,102 @@ describe('evaluateLatex', () => {
   ])('runs %s', (latex, expected) => {
     expect(rad(latex)).toBe(expected);
   });
+
+  it('shows a list of numbers', () => {
+    expect(rad('\\left[1,2,3\\right]')).toBe('\\left[1,\\ 2,\\ 3\\right]');
+  });
+});
+
+// Each as the advanced keypad writes it.
+describe('calculus', () => {
+  it.each([
+    ['\\int_{0}^{1}x^{2}dx', '0.3333333333'],
+    ['\\int_{0}^{\\pi}\\sin\\left(x\\right)dx', '2'],
+    ['\\int_{0}^{1}e^{x^{2}}dx', '1.462651746'],
+    ['\\int_{0}^{\\infty}e^{-x}dx', '1'],
+    ['\\int_{-\\infty}^{\\infty}e^{-x^{2}}dx', '1.772453851'],
+    ['2\\int_{0}^{1}x\\,dx+1', '2'],
+  ])('integrates %s numerically', (latex, expected) => {
+    expect(rad(latex)).toBe(expected);
+  });
+
+  it('integrates in the current angle unit', () => {
+    expect(deg('\\int_{0}^{180}\\sin\\left(x\\right)dx')).toBe('114.591559');
+  });
+
+  it.each([
+    ['\\int_{ }^{ }x^{2}dx', '\\frac{x^3}{3}'],
+    ['\\frac{d}{dx}\\left(x^{3}+2x\\right)', '3x^2+2'],
+    ['\\frac{\\partial}{\\partial x}x^{2}y', '2xy'],
+    ['\\frac{d^{2}}{dx^{2}}x^{3}', '6x'],
+  ])('works out %s symbolically', (latex, expected) => {
+    expect(rad(latex)).toBe(expected);
+  });
+
+  it.each([
+    ['lim_{x\\to0}\\frac{\\sin\\left(x\\right)}{x}', '1'],
+    ['lim_{x\\to\\infty}\\frac{1}{x}', '0'],
+    ['lim_{x\\to\\infty}\\left(1+\\frac{1}{x}\\right)^{x}', '2.718281828'],
+  ])('takes the limit %s', (latex, expected) => {
+    expect(rad(latex)).toBe(expected);
+  });
+
+  it('takes limits in the current angle unit', () => {
+    expect(deg('lim_{x\\to90}\\sin\\left(x\\right)')).toBe('1');
+    expect(deg('lim_{x\\to0}\\frac{\\sin\\left(x\\right)}{x}')).toBe('0.01745329252');
+  });
+
+  it('is undefined where a limit has different sides', () => {
+    expect(rad('lim_{x\\to0}\\frac{\\left|x\\right|}{x}')).toBe('Undefined');
+  });
+
+  it('sums and multiplies finite series', () => {
+    expect(rad('\\sum_{n=1}^{10}n^{2}')).toBe('385');
+    expect(rad('\\prod_{n=1}^{5}n')).toBe('120');
+  });
+
+  it.each([
+    ['\\sum_{n=1}^{\\infty}\\frac{1}{n^{2}}', '1.644934067'],
+    ['\\prod_{n=1}^{\\infty}\\left(1+\\frac{1}{n^{2}}\\right)', '3.67607791'],
+    ['\\sum_{n=1}^{\\infty}\\frac{1}{n}', 'Undefined'],
+  ])('sums the infinite series %s', (latex, expected) => {
+    expect(rad(latex)).toBe(expected);
+  });
+
+  it('evaluates piecewise expressions', () => {
+    expect(rad('\\begin{cases}3&3>0\\\\0&3\\le0\\end{cases}')).toBe('3');
+  });
+
+  it('works with ∞ inside an expression', () => {
+    expect(rad('\\frac{1}{\\infty}')).toBe('0');
+  });
+});
+
+describe('solve', () => {
+  const solve = (equation: string) => rad(`\\operatorname{solve}\\left(${equation},x\\right)`);
+
+  it('lists the real roots', () => {
+    expect(solve('x^{2}-5x+6=0')).toBe('\\left[3,\\ 2\\right]');
+    expect(solve('2x+3=7')).toBe('\\left[2\\right]');
+  });
+
+  it('gives an empty list when no root is real', () => {
+    expect(solve('x^{2}=-1')).toBe('\\left[\\right]');
+  });
+
+  it('solves cubics, exponentials and logarithms', () => {
+    expect(solve('x^{3}-x=0')).toBe('\\left[-1,\\ 0,\\ 1\\right]');
+    expect(solve('e^{x}=2')).toBe('\\left[0.6931471806\\right]');
+    expect(solve('\\ln\\left(x\\right)=3')).toBe('\\left[20.08553692\\right]');
+  });
+
+  it('gives each root in a period, in the current angle unit', () => {
+    expect(deg('\\operatorname{solve}\\left(\\sin\\left(x\\right)=0.5,x\\right)')).toBe('\\left[30,\\ 150\\right]');
+  });
+
+  it('fails where the CE finds no roots, rather than claiming there are none', () => {
+    expect(solve('\\cos\\left(x\\right)=x')).toBeNull();
+  });
 });
 
 describe('typed functions', () => {
@@ -202,6 +307,10 @@ describe('typed functions', () => {
     [call('\\operatorname{arccot}', '-1'), '135'],
     [call('\\operatorname{sign}', '-3'), '-1'],
     [call('\\operatorname{mod}', '-7,3'), '2'],
+    [call('\\operatorname{gcd}', '12,18'), '6'],
+    [call('\\operatorname{lcm}', '4,6'), '12'],
+    [call('\\operatorname{min}', '4,-2,7'), '-2'],
+    [call('\\operatorname{max}', '4,-2,7'), '7'],
     [call('\\operatorname{total}', '1,5,3'), '9'],
     [call('\\operatorname{var}', '1,2,3,4'), '1.666666667'],
     ['\\tau', '6.283185307'],
