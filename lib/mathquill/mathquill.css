@@ -245,6 +245,9 @@
   vertical-align: -0.16em;
   margin-right: -0.135em;
 }
+.mq-math-mode .mq-int.mq-int-indefinite > big {
+  margin-right: 0;
+}
 .mq-math-mode .mq-int > .mq-supsub {
   font-size: 80%;
   vertical-align: -1.1em;

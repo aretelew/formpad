@@ -795,7 +795,31 @@ LatexCmds['∫'] =
         // FIXME: refactor rather than overriding
         MathCommand.prototype.createLeftOf.call(this, cursor);
       }
+
+      // formpad: `\int` with no `_` or `^` after it is an indefinite integral,
+      // drawn without limit slots. Entering `\int` by its backslash command
+      // still makes the one with limits.
+      parser() {
+        return Parser.regex(/^\s*(?=[_^])/)
+          .then(super.parser())
+          .or(Parser.succeed(new IndefiniteIntegral()));
+      }
     };
+
+// formpad: ∫ with no limits. Its LaTeX is a bare `\int `, which reads back
+// as this through the integral's parser above.
+class IndefiniteIntegral extends MQSymbol {
+  constructor() {
+    super(
+      '\\int ',
+      h('span', { class: 'mq-int mq-int-indefinite' }, [
+        h('big', {}, [h.text(U_INTEGRAL)])
+      ]),
+      U_INTEGRAL,
+      'integral'
+    );
+  }
+}
 var Fraction =
   (LatexCmds.frac =
   LatexCmds.dfrac =

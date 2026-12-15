@@ -383,9 +383,13 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
           onPress={() => write(mf(), '\\frac{\\partial}{\\partial}')}
         />
         <Key className="flex-1" variant="fn"
-          ariaLabel="second derivative"
-          latex={String.raw`\frac{d^2}{dx^2}`}
-          onPress={() => write(mf(), '\\frac{d^{2}}{d^{2}}')}
+          ariaLabel="nth derivative"
+          latex={String.raw`\frac{d^n}{dx^n}`}
+          onPress={() => {
+            write(mf(), '\\frac{d^{}}{d^{}}');
+            // Into the denominator, out of its exponent, up to the numerator's.
+            keystroke(mf(), 'Left Left Up');
+          }}
         />
         <Key className="flex-1" variant="fn"
           label="lim"

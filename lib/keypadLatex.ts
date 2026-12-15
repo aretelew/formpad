@@ -6,7 +6,7 @@ import { isUnfinishedCall } from './functionHints';
 const REWRITES: [RegExp, string][] = [
   // Desmos's "a % of b" is a/100 · b.
   [/\\%\s*(?:\\operatorname\{of\}|of)/g, '\\%\\cdot '],
-  // MathQuill writes ∫ with empty bounds even when it has none.
+  // A ∫ whose bounds were left empty is indefinite.
   [/\\int_\{\s*\}\^\{\s*\}/g, '\\int '],
   // The keypad writes lim as the letters "lim".
   [/(^|[^\\a-zA-Z])lim_/g, '$1\\lim_'],
@@ -18,12 +18,13 @@ export function toComputeEngineLatex(latex: string): string {
 }
 
 // Input the CE would accept, wrongly: an empty placeholder (`x^{ }` reads as
-// x), a derivative with no variable yet (d/d reads as 1), or an integral whose
-// differential has no variable yet (`\int x\,d` integrates over d). Checked
-// after the rewrites, which drop ∫'s empty bounds.
+// x), a derivative of any order with no variable yet (d/d reads as 1), or an
+// integral whose differential has no variable yet (`\int x\,d` integrates over
+// d). Checked after the rewrites, which drop ∫'s empty bounds.
+const BARE_DIFFERENTIAL = String.raw`(?:d|\\partial)(?:\^\{[^{}]*\})?`; // d, ∂ or dⁿ
 const UNFINISHED = [
   /\{\s*\}/,
-  /\\frac\{(?:d|\\partial|d\^\{2\})\}\{(?:d|\\partial|d\^\{2\})\}/,
+  new RegExp(String.raw`\\frac\{${BARE_DIFFERENTIAL}\}\{${BARE_DIFFERENTIAL}\}`),
   /\\int.*(?<![a-zA-Z\\])d\s*$/,
 ];
 
