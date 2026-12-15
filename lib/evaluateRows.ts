@@ -1,5 +1,5 @@
 import { evaluateLatex, symbolName, type Variables } from './computeEngine';
-import { isUnfinishedCall } from './functionHints';
+import { isStillTyping } from './keypadLatex';
 
 /** A row of the calculator: what the user typed. */
 export type Row = {
@@ -63,7 +63,7 @@ function evaluateInOrder(rows: Row[], angleMode: 'RAD' | 'DEG', variables: Varia
 function evaluateRow(row: Row, angleMode: 'RAD' | 'DEG', variables: Variables): Outcome {
   const latex = row.latex.trim();
   if (!latex) return { result: blank, value: null };
-  if (isUnfinishedCall(latex)) return failure(row);
+  if (isStillTyping(latex)) return failure(row);
   if (latex.includes(ANS_LATEX) && !('ans' in variables)) return failure(row);
 
   const match = DEFINITION.exec(latex);

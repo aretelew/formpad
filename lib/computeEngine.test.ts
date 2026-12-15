@@ -257,18 +257,6 @@ describe('calculus', () => {
   it('works with ∞ inside an expression', () => {
     expect(rad('\\frac{1}{\\infty}')).toBe('0');
   });
-
-  it.each([
-    ['\\int_{ }^{ }d'],
-    ['\\int_{0}^{ }x\\,dx'],
-    ['\\int_{0}^{1}x\\,d'],
-    ['\\frac{d}{d}'],
-    ['\\frac{\\partial}{\\partial}'],
-    ['lim_{ }'],
-    ['\\sum_{ }^{ }'],
-  ])('treats %s as unfinished', (latex) => {
-    expect(rad(latex)).toBeNull();
-  });
 });
 
 describe('solve', () => {

@@ -6,6 +6,8 @@
 export type DesmosFunction = {
   /** Parameter types in the Compute Engine's signature syntax: `number, integer?`, `number+`. */
   params: string;
+  /** LaTeX that calls it, where the CE reads that LaTeX as something else. */
+  latex?: string;
   evaluate: (...args: number[]) => number;
 };
 
@@ -48,5 +50,6 @@ export const DESMOS_FUNCTIONS: Record<string, DesmosFunction> = {
 
   stdev: list((...values) => Math.sqrt(sampleVariance(...values))),
   stdevp: list((...values) => Math.sqrt(populationVariance(...values))),
-  total: list((...values) => values.reduce((s, v) => s + v, 0)),
+  // The CE reads \operatorname{total} as Σ.
+  total: { ...list((...values) => values.reduce((s, v) => s + v, 0)), latex: '\\operatorname{total}' },
 };

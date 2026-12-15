@@ -1,5 +1,7 @@
-// The calculator's LaTeX, as MathQuill and the keypad write it, turned into
-// LaTeX the Compute Engine reads.
+// The calculator's LaTeX, as MathQuill and the keypad write it: whether the
+// row is still being typed, and the LaTeX the Compute Engine reads for it.
+
+import { isUnfinishedCall } from './functionHints';
 
 const REWRITES: [RegExp, string][] = [
   // Desmos's "a % of b" is a/100 · b.
@@ -10,17 +12,24 @@ const REWRITES: [RegExp, string][] = [
   [/(^|[^\\a-zA-Z])lim_/g, '$1\\lim_'],
 ];
 
-// Signs that the row is still being typed: an empty placeholder (`x^{ }`, a
-// bound of Σ), a derivative with no variable yet (d/d, ∂/∂), or an integral
-// whose differential has no variable yet (a bare d at the end).
+/** `latex` in the form the Compute Engine reads. */
+export function toComputeEngineLatex(latex: string): string {
+  return REWRITES.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement), latex);
+}
+
+// Input the CE would accept, wrongly: an empty placeholder (`x^{ }` reads as
+// x), a derivative with no variable yet (d/d reads as 1), or an integral whose
+// differential has no variable yet (`\int x\,d` integrates over d). Checked
+// after the rewrites, which drop ∫'s empty bounds.
 const UNFINISHED = [
   /\{\s*\}/,
   /\\frac\{(?:d|\\partial|d\^\{2\})\}\{(?:d|\\partial|d\^\{2\})\}/,
   /\\int.*(?<![a-zA-Z\\])d\s*$/,
 ];
 
-/** The Compute Engine's LaTeX for `latex`, or null while it is still being typed. */
-export function toComputeEngineLatex(latex: string): string | null {
-  const rewritten = REWRITES.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement), latex);
-  return UNFINISHED.some((pattern) => pattern.test(rewritten)) ? null : rewritten;
+/** The row is still being typed, so it has no result yet. */
+export function isStillTyping(latex: string): boolean {
+  if (isUnfinishedCall(latex)) return true;
+  const ceLatex = toComputeEngineLatex(latex);
+  return UNFINISHED.some((pattern) => pattern.test(ceLatex));
 }
