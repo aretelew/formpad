@@ -45,11 +45,6 @@ function call(mf: FieldHandle | null | undefined, command: string) {
   mf?.focus();
 }
 
-/** Like call, for a function MathQuill writes as `\operatorname{name}` (nCr, round). */
-function namedCall(mf: FieldHandle | null | undefined, name: string) {
-  call(mf, operatorName(name));
-}
-
 function typedText(mf: FieldHandle | null | undefined, text: string) {
   mf?.typedText(text);
   mf?.focus();
@@ -119,6 +114,13 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
   const [shifted, setShifted] = useState(false);
 
   const mf = () => mathfieldRef.current;
+
+  /** A key for a function MathQuill writes as `\operatorname{name}` (nCr,
+   *  round), labelled with its name; pressing it gives the name and "(". */
+  const namedCallKey = (name: string) => (
+    <Key key={name} className="flex-1" variant="fn" label={name}
+      onPress={() => call(mf(), operatorName(name))} />
+  );
 
   // ── Toolbar ────────────────────────────────────────────────────────────────
 
@@ -279,10 +281,8 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
           onPress={() => write(mf(), '\\infty')} />
         <Key className="flex-1" variant="fn"   label={<>10<Sup>x</Sup></>}
           onPress={() => { write(mf(), '10'); cmd(mf(), '^'); }} />
-        <Key className="flex-1" variant="fn"   label="nPr"
-          onPress={() => namedCall(mf(), 'nPr')} />
-        <Key className="flex-1" variant="fn"   label="nCr"
-          onPress={() => namedCall(mf(), 'nCr')} />
+        {namedCallKey('nPr')}
+        {namedCallKey('nCr')}
         <Key className="flex-1" variant="dark" label="⌫"
           onPress={() => keystroke(mf(), 'Backspace')} />
         <Key className="flex-1" variant="blue" label="↵"
@@ -409,45 +409,18 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
           latex={String.raw`\prod`}
           onPress={() => write(mf(), '\\prod_{}^{}')}
         />
-        <Key className="flex-1" variant="fn" label="solve"
-          onPress={() => namedCall(mf(), 'solve')} />
-        <Key className="flex-1" variant="fn" label="simplify"
-          onPress={() => namedCall(mf(), 'simplify')} />
-        <Key className="flex-1" variant="fn" label="factor"
-          onPress={() => namedCall(mf(), 'factor')} />
-        <Key className="flex-1" variant="fn" label="expand"
-          onPress={() => namedCall(mf(), 'expand')} />
+        {['solve', 'simplify', 'factor', 'expand'].map(namedCallKey)}
       </div>
 
-      {/* Row 3 — limit arrow & integer functions */}
+      {/* Row 3 — limit arrow, remainder, divisors & extremes */}
       <div className="flex gap-1">
         <Key className="flex-1" variant="fn" label="→"  onPress={() => write(mf(), '\\to')} />
-        <Key className="flex-1" variant="fn" label="mod"
-          onPress={() => namedCall(mf(), 'mod')} />
-        <Key className="flex-1" variant="fn" label="gcd"
-          onPress={() => namedCall(mf(), 'gcd')} />
-        <Key className="flex-1" variant="fn" label="lcm"
-          onPress={() => namedCall(mf(), 'lcm')} />
-        <Key className="flex-1" variant="fn" label="min"
-          onPress={() => namedCall(mf(), 'min')} />
-        <Key className="flex-1" variant="fn" label="max"
-          onPress={() => namedCall(mf(), 'max')} />
+        {['mod', 'gcd', 'lcm', 'min', 'max'].map(namedCallKey)}
       </div>
 
       {/* Row 4 — stats & rounding */}
       <div className="flex gap-1">
-        <Key className="flex-1" variant="fn" label="mean"
-          onPress={() => namedCall(mf(), 'mean')} />
-        <Key className="flex-1" variant="fn" label="stdev"
-          onPress={() => namedCall(mf(), 'stdev')} />
-        <Key className="flex-1" variant="fn" label="stdevp"
-          onPress={() => namedCall(mf(), 'stdevp')} />
-        <Key className="flex-1" variant="fn" label="round"
-          onPress={() => namedCall(mf(), 'round')} />
-        <Key className="flex-1" variant="fn" label="floor"
-          onPress={() => namedCall(mf(), 'floor')} />
-        <Key className="flex-1" variant="fn" label="ceil"
-          onPress={() => namedCall(mf(), 'ceil')} />
+        {['mean', 'stdev', 'stdevp', 'round', 'floor', 'ceil'].map(namedCallKey)}
       </div>
 
       {/* Row 5 — greek letters + actions */}
