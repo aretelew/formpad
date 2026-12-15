@@ -157,6 +157,7 @@ body {
   --color-primary: var(--primary);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
+  --color-hint: var(--hint);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
   --color-foreground: var(--foreground);
@@ -177,6 +178,10 @@ body {
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
+  /* Signature help (components/SignatureHelp.tsx): its card, and the edge of
+     its selected row, a shade apart from the other rows' --primary edge. */
+  --hint: oklch(0.97 0 0);
+  --hint-selected-edge: oklch(0.45 0.2 260);
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
@@ -213,6 +218,8 @@ body {
   --card-foreground: #eeeeee;
   --popover: #252525;
   --popover-foreground: #eeeeee;
+  --hint: #222222;
+  --hint-selected-edge: #9cc3ff;
   --primary: #2b7fff;
   --primary-foreground: #ffffff;
   --secondary: #2f2f2f;
