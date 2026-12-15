@@ -531,9 +531,19 @@
     .mq-to {
       font-size: 80%;
     }
+    // formpad: the ∑ or ∏ is drawn at 200%, which doubles its stroke too.
+    // JetBrains Mono ExtraLight (app/layout.tsx) brings it back to about the
+    // text's weight, as a math font's display-size operators are drawn lighter.
+    > big {
+      font-weight: 200;
+    }
     .mq-from {
       float: right; /* take out of normal flow to manipulate baseline */
       width: 100%;
+      // formpad: the lower limit's ink touched the bottom of JetBrains Mono's
+      // ∑ and ∏. This leaves a gap a little under the one above them (0.39em
+      // of the operator's text): the lower limit reads as part of the operator.
+      margin-top: 0.36em;
     }
   }
 

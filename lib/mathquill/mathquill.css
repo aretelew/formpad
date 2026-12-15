@@ -506,10 +506,14 @@
 .mq-math-mode .mq-large-operator .mq-to {
   font-size: 80%;
 }
+.mq-math-mode .mq-large-operator > big {
+  font-weight: 200;
+}
 .mq-math-mode .mq-large-operator .mq-from {
   float: right;
   /* take out of normal flow to manipulate baseline */
   width: 100%;
+  margin-top: 0.36em;
 }
 .mq-math-mode,
 .mq-math-mode .mq-editable-field {
