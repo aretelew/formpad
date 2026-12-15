@@ -69,9 +69,9 @@ function evaluateRow(row: Row, angleMode: 'RAD' | 'DEG', variables: Variables): 
 
   const match = DEFINITION.exec(latex);
   const defines = match ? symbolName(match[1]) : null;
-  // A definition can't use its own name (a=a+1).
-  const { [defines ?? '']: _own, ...others } = variables;
-  const evaluation = defines ? evaluateLatex(match![2], angleMode, others) : evaluateLatex(latex, angleMode, variables);
+  // A definition evaluates its right side, which can't use its own name (a=a+1).
+  const [expression, scope] = match && defines ? [match[2], without(variables, defines)] : [latex, variables];
+  const evaluation = evaluateLatex(expression, angleMode, scope);
 
   if (evaluation === null) return failure(row);
   if (evaluation === 'Undefined') return { result: { result: 'undefined', source: 'undefined' }, value: null };
@@ -81,6 +81,12 @@ function evaluateRow(row: Row, angleMode: 'RAD' | 'DEG', variables: Variables): 
     value: evaluation.value,
     defines: defines ?? undefined,
   };
+}
+
+function without(variables: Variables, name: string): Variables {
+  const rest = { ...variables };
+  delete rest[name];
+  return rest;
 }
 
 function definedBy(outcomes: Outcome[]): Variables {

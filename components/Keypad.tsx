@@ -45,6 +45,11 @@ function call(mf: FieldHandle | null | undefined, command: string) {
   mf?.focus();
 }
 
+/** Like call, for a function MathQuill writes as `\operatorname{name}` (nCr, round). */
+function namedCall(mf: FieldHandle | null | undefined, name: string) {
+  call(mf, operatorName(name));
+}
+
 function typedText(mf: FieldHandle | null | undefined, text: string) {
   mf?.typedText(text);
   mf?.focus();
@@ -276,9 +281,9 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
         <Key className="flex-1" variant="fn"   label={<>10<Sup>x</Sup></>}
           onPress={() => { write(mf(), '10'); cmd(mf(), '^'); }} />
         <Key className="flex-1" variant="fn"   label="nPr"
-          onPress={() => call(mf(), operatorName('nPr'))} />
+          onPress={() => namedCall(mf(), 'nPr')} />
         <Key className="flex-1" variant="fn"   label="nCr"
-          onPress={() => call(mf(), operatorName('nCr'))} />
+          onPress={() => namedCall(mf(), 'nCr')} />
         <Key className="flex-1" variant="dark" label="⌫"
           onPress={() => keystroke(mf(), 'Backspace')} />
         <Key className="flex-1" variant="blue" label="↵"
@@ -401,13 +406,13 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
           onPress={() => write(mf(), '\\prod_{}^{}')}
         />
         <Key className="flex-1" variant="fn" label="solve"
-          onPress={() => call(mf(), operatorName('solve'))} />
+          onPress={() => namedCall(mf(), 'solve')} />
         <Key className="flex-1" variant="fn" label="simplify"
-          onPress={() => call(mf(), operatorName('simplify'))} />
+          onPress={() => namedCall(mf(), 'simplify')} />
         <Key className="flex-1" variant="fn" label="factor"
-          onPress={() => call(mf(), operatorName('factor'))} />
+          onPress={() => namedCall(mf(), 'factor')} />
         <Key className="flex-1" variant="fn" label="expand"
-          onPress={() => call(mf(), operatorName('expand'))} />
+          onPress={() => namedCall(mf(), 'expand')} />
       </div>
 
       {/* Row 3 — relations & symbols */}
@@ -423,17 +428,17 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
       {/* Row 4 — stats & rounding */}
       <div className="flex gap-1">
         <Key className="flex-1" variant="fn" label="mean"
-          onPress={() => call(mf(), operatorName('mean'))} />
+          onPress={() => namedCall(mf(), 'mean')} />
         <Key className="flex-1" variant="fn" label="stdev"
-          onPress={() => call(mf(), operatorName('stdev'))} />
+          onPress={() => namedCall(mf(), 'stdev')} />
         <Key className="flex-1" variant="fn" label="stdevp"
-          onPress={() => call(mf(), operatorName('stdevp'))} />
+          onPress={() => namedCall(mf(), 'stdevp')} />
         <Key className="flex-1" variant="fn" label="round"
-          onPress={() => call(mf(), operatorName('round'))} />
+          onPress={() => namedCall(mf(), 'round')} />
         <Key className="flex-1" variant="fn" label="floor"
-          onPress={() => call(mf(), operatorName('floor'))} />
+          onPress={() => namedCall(mf(), 'floor')} />
         <Key className="flex-1" variant="fn" label="ceil"
-          onPress={() => call(mf(), operatorName('ceil'))} />
+          onPress={() => namedCall(mf(), 'ceil')} />
       </div>
 
       {/* Row 5 — greek letters + actions */}
