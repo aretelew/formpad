@@ -1,5 +1,6 @@
-import { ComputeEngine, isSymbol, type Expression } from '@cortex-js/compute-engine';
+import { ComputeEngine, isExpression, isFunction, isSymbol, type Expression } from '@cortex-js/compute-engine';
 import { scanParens } from './brackets';
+import { lacksVariable, resolveCalculus, rewriteCalculus } from './calculus';
 import { DESMOS_FUNCTIONS } from './desmosFunctions';
 
 let _ce: ComputeEngine | null = null;
@@ -12,6 +13,9 @@ function numVal(arg: Expression): number | null {
 function getCE(): ComputeEngine {
   if (!_ce) {
     _ce = new ComputeEngine();
+    // By default N() rounds anything under 10⁻¹⁰ to 0, so e^{-25} showed 0
+    // rather than 1.39×10⁻¹¹, and integrands lost their tails.
+    _ce.tolerance = 0;
     registerCustomFunctions(_ce);
   }
   return _ce;
@@ -49,6 +53,24 @@ function registerCustomFunctions(ce: ComputeEngine): void {
   ce.declare('simplify', symbolic((arg) => arg.simplify()));
   ce.declare('expand', symbolic((arg) => ce.box(['Expand', arg]).evaluate()));
   ce.declare('factor', symbolic((arg) => ce.box(['Factor', arg]).evaluate()));
+
+  // solve(equation, variable): the real roots, as a list of numbers. The CE
+  // solves linear, quadratic and some trig equations; for others it finds no
+  // roots, which is an error rather than a claim that there are none.
+  ce.declare('solve', {
+    signature: '(any, any) -> any',
+    lazy: true,
+    evaluate: ([equation, variable]: readonly Expression[]) => {
+      if (!isSymbol(variable)) return ce.error('expected-symbol');
+      const solved = equation.canonical.solve(variable.symbol);
+      // For one variable, solve gives its roots as expressions.
+      const roots: Expression[] = [];
+      for (const root of Array.isArray(solved) ? solved : []) if (isExpression(root)) roots.push(root.N());
+      if (!roots.length) return ce.error('unsolved');
+      // Like Desmos with complex mode off: only real roots, so x²=−1 has none.
+      return ce.box(['List', ...roots.filter((root) => typeof root.valueOf() === 'number')]);
+    },
+  });
 }
 
 // The CE parses `(-1)!` as −(1!), so a bracketed group followed by "!" is
@@ -127,21 +149,33 @@ export function evaluateLatex(
 
     ce.angularUnit = angleMode === 'DEG' ? 'deg' : 'rad';
 
-    let expr = ce.parse(rewritePercentOf(rewriteFactorials(latex)));
+    const rewritten = rewriteCalculus(rewritePercentOf(rewriteFactorials(latex)));
+    // An empty placeholder (`x^{ }`, a bound of Σ) means the row is still being typed.
+    if (/\{\s*\}/.test(rewritten) || lacksVariable(rewritten)) return null;
+    let expr = ce.parse(rewritten);
     if (!expr.isValid) return null;
     const known = Object.keys(variables).filter((name) => expr.unknowns.includes(name));
     if (known.length) expr = expr.subs(Object.fromEntries(known.map((name) => [name, ce.number(variables[name])])));
+    expr = resolveCalculus(ce, expr);
 
     // `.N()` is unreliable on symbolic expressions (CE 0.55.6 drops the root
     // in √(c·x), so `\sqrt{x}` came out as `x`), and on its own it turns
     // 10^{-10} into 0. Keep symbolic results exact; evaluate closed
     // expressions first, then approximate.
     const result = expr.unknowns.length ? expr.evaluate() : expr.evaluate().N();
+    // A function that failed, such as a solve the CE couldn't do.
+    if (!result.isValid) return null;
     const val = result.valueOf();
 
     if (typeof val === 'number') {
       if (!isFinite(val)) return 'Undefined';
       return { display: formatNumber(val), value: val };
+    }
+
+    // A list of numbers, such as solve's roots: [2, −2].
+    const items = isFunction(result) && result.operator === 'List' ? result.ops.map((item) => item.valueOf()) : null;
+    if (items?.every((item): item is number => typeof item === 'number' && isFinite(item))) {
+      return { display: `\\left[${items.map(formatNumber).join(',\\ ')}\\right]`, value: null };
     }
 
     // Like Desmos with complex mode off (its default): no real value, no result.

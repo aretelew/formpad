@@ -3,14 +3,8 @@ import { isKnownHard } from './hardPatterns';
 
 describe('isKnownHard', () => {
   it.each([
-    ['\\int_0^1 x\\,dx'],
-    ['\\sum_{i=1}^{10} i'],
-    ['\\prod_{i=1}^{5} i'],
-    ['\\frac{d}{dx}x^2'],
-    ['\\lim_{x\\to0}\\frac{\\sin x}{x}'],
-    ['\\infty'],
-    ['solve(x^2=4, x)'],
-    ['\\operatorname{solve}(x^2=4, x)'],
+    ['\\sum_{n=1}^{\\infty}\\frac{1}{n^{2}}'],
+    ['\\prod_{n=1}^{\\infty}\\left(1+\\frac{1}{n^{2}}\\right)'],
     ['\\begin{cases}x&x>0\\\\0&x\\le0\\end{cases}'],
   ])('flags %s', (latex) => {
     expect(isKnownHard(latex)).toBe(true);
@@ -18,12 +12,13 @@ describe('isKnownHard', () => {
 
   it.each([
     ['1+2'],
-    ['\\frac{1}{2}'],
-    ['\\sin(90)'],
-    ['\\operatorname{nCr}(5,2)'],
     ['\\sqrt{2}'],
-    // "solve" must be a whole word
-    ['resolved'],
+    // Calculus the CE handles, with ∞ where it gets it right.
+    ['\\int_{0}^{\\infty}e^{-x}dx'],
+    ['\\sum_{n=1}^{10}n'],
+    ['\\frac{d}{dx}x^{2}'],
+    ['lim_{x\\to\\infty}\\frac{1}{x}'],
+    ['\\operatorname{solve}\\left(x^{2}=4,x\\right)'],
   ])('does not flag %s', (latex) => {
     expect(isKnownHard(latex)).toBe(false);
   });

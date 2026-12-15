@@ -1,11 +1,7 @@
+// Input the evaluator would get wrong, so it isn't evaluated at all.
 const HARD_PATTERNS = [
-  /\\int/,
-  /\\sum/,
-  /\\prod/,
-  /\\frac\{d\}/,
-  /\\lim/,
-  /\\infty/,
-  /\bsolve\b/i,
+  // The CE sums an infinite series to a few digits only (Σ1/n² gives 1.64483, not 1.64493).
+  /\\(?:sum|prod)_\{[^}]*\}\^\{[^}]*\\infty/,
   /\\begin\{cases\}/,
 ];
 

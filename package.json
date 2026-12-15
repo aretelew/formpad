@@ -13,7 +13,6 @@
     "prepare": "git config core.hooksPath .githooks || echo \"prepare: could not set up the git hooks in .githooks (not a git checkout?)\""
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.88.0",
     "@base-ui/react": "^1.3.0",
     "@cortex-js/compute-engine": "^0.55.6",
     "@tailwindcss/postcss": "^4.2.2",

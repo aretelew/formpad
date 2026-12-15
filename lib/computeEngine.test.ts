@@ -146,6 +146,8 @@ describe('evaluateLatex', () => {
       ['0.00123', '0.00123'],
       ['\\frac{2}{3}\\cdot10^{8}', '66666666.67'],
       ['999999999.99', '1\\times10^{9}'],
+      // Not rounded to 0, as the CE's default tolerance did.
+      ['e^{-25}', '1.38879439\\times10^{-11}'],
     ])('%s = %s', (latex, expected) => {
       expect(rad(latex)).toBe(expected);
     });
@@ -184,6 +186,91 @@ describe('evaluateLatex', () => {
     ['\\operatorname{factor}\\left(x^2-1\\right)', '(x-1)(x+1)'],
   ])('runs %s', (latex, expected) => {
     expect(rad(latex)).toBe(expected);
+  });
+
+  it('shows a list of numbers', () => {
+    expect(rad('\\left[1,2,3\\right]')).toBe('\\left[1,\\ 2,\\ 3\\right]');
+  });
+});
+
+// Each as the advanced keypad writes it.
+describe('calculus', () => {
+  it.each([
+    ['\\int_{0}^{1}x^{2}dx', '0.3333333333'],
+    ['\\int_{0}^{\\pi}\\sin\\left(x\\right)dx', '2'],
+    ['\\int_{0}^{1}e^{x^{2}}dx', '1.462651746'],
+    ['\\int_{0}^{\\infty}e^{-x}dx', '1'],
+    ['\\int_{-\\infty}^{\\infty}e^{-x^{2}}dx', '1.772453851'],
+    ['2\\int_{0}^{1}x\\,dx+1', '2'],
+  ])('integrates %s numerically', (latex, expected) => {
+    expect(rad(latex)).toBe(expected);
+  });
+
+  it('integrates in the current angle unit', () => {
+    expect(deg('\\int_{0}^{180}\\sin\\left(x\\right)dx')).toBe('114.591559');
+  });
+
+  it.each([
+    ['\\int_{ }^{ }x^{2}dx', '\\frac{x^3}{3}'],
+    ['\\frac{d}{dx}\\left(x^{3}+2x\\right)', '3x^2+2'],
+    ['\\frac{\\partial}{\\partial x}x^{2}y', '2xy'],
+    ['\\frac{d^{2}}{dx^{2}}x^{3}', '6x'],
+  ])('works out %s symbolically', (latex, expected) => {
+    expect(rad(latex)).toBe(expected);
+  });
+
+  it.each([
+    ['lim_{x\\to0}\\frac{\\sin\\left(x\\right)}{x}', '1'],
+    ['lim_{x\\to\\infty}\\frac{1}{x}', '0'],
+    ['lim_{x\\to\\infty}\\left(1+\\frac{1}{x}\\right)^{x}', '2.718281828'],
+  ])('takes the limit %s', (latex, expected) => {
+    expect(rad(latex)).toBe(expected);
+  });
+
+  it('takes limits in the current angle unit', () => {
+    expect(deg('lim_{x\\to90}\\sin\\left(x\\right)')).toBe('1');
+    expect(deg('lim_{x\\to0}\\frac{\\sin\\left(x\\right)}{x}')).toBe('0.01745329252');
+  });
+
+  it('is undefined where a limit has different sides', () => {
+    expect(rad('lim_{x\\to0}\\frac{\\left|x\\right|}{x}')).toBe('Undefined');
+  });
+
+  it('sums and multiplies finite series', () => {
+    expect(rad('\\sum_{n=1}^{10}n^{2}')).toBe('385');
+    expect(rad('\\prod_{n=1}^{5}n')).toBe('120');
+  });
+
+  it('works with ∞ inside an expression', () => {
+    expect(rad('\\frac{1}{\\infty}')).toBe('0');
+  });
+
+  it.each([
+    ['\\int_{ }^{ }d'],
+    ['\\int_{0}^{ }x\\,dx'],
+    ['\\frac{d}{d}'],
+    ['\\frac{\\partial}{\\partial}'],
+    ['lim_{ }'],
+    ['\\sum_{ }^{ }'],
+  ])('treats %s as unfinished', (latex) => {
+    expect(rad(latex)).toBeNull();
+  });
+});
+
+describe('solve', () => {
+  const solve = (equation: string) => rad(`\\operatorname{solve}\\left(${equation},x\\right)`);
+
+  it('lists the real roots', () => {
+    expect(solve('x^{2}-5x+6=0')).toBe('\\left[3,\\ 2\\right]');
+    expect(solve('2x+3=7')).toBe('\\left[2\\right]');
+  });
+
+  it('gives an empty list when no root is real', () => {
+    expect(solve('x^{2}=-1')).toBe('\\left[\\right]');
+  });
+
+  it('fails where the CE finds no roots, rather than claiming there are none', () => {
+    expect(solve('x^{3}-x=0')).toBeNull();
   });
 });
 
