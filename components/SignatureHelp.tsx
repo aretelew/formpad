@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { insertFunctionCall, type FunctionSignature } from '@/lib/functionHints';
+import { insertFunctionCall, operatorName, type FunctionSignature } from '@/lib/functionHints';
 import { readSignatureHelp, type SignatureContext } from '@/lib/signatureHelp';
 import type { FieldHandle } from '@/types/mathfield';
 
@@ -149,7 +149,7 @@ function SignaturePopup({ shown: { help, left, bottom }, fieldRef }: { shown: Sh
 // Replace the typed letters with the function's name and an open call.
 function complete(field: FieldHandle, help: Extract<SignatureContext, { kind: 'name' }>, signature: FunctionSignature) {
   for (let i = 0; i < help.typed.length; i++) field.keystroke('Backspace');
-  insertFunctionCall(field, signature.name);
+  insertFunctionCall(field, operatorName(signature.name));
 }
 
 function Signature({

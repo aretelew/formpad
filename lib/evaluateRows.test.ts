@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { evaluateRows } from './evaluateRows';
+
+const rows = (...latex: string[]) => latex.map((l, id) => ({ id, latex: l, committed: true }));
+const results = (...latex: string[]) => evaluateRows(rows(...latex), 'RAD').map((r) => r.result);
+
+describe('evaluateRows', () => {
+  it('reads ans as the row directly above', () => {
+    expect(results('2', '\\operatorname{ans}+1', '\\operatorname{ans}\\cdot10')).toEqual(['', '3', '30']);
+  });
+
+  it('recomputes rows using ans when a row above changes', () => {
+    expect(results('27', '\\operatorname{ans}+1')).toEqual(['', '28']);
+  });
+
+  it('keeps full precision in ans', () => {
+    expect(results('\\frac{1}{3}', '\\operatorname{ans}\\cdot3')).toEqual(['0.3333333333', '1']);
+    expect(results('10^{-10}', '\\operatorname{ans}\\cdot2')).toEqual(['1\\times10^{-10}', '2\\times10^{-10}']);
+  });
+
+  it('is an error when the row above has no value, or there is none', () => {
+    expect(results('\\operatorname{ans}+1')).toEqual(['error']);
+    expect(results('1+', '\\operatorname{ans}+1')).toEqual(['error', 'error']);
+  });
+
+  it('defines variables for every row', () => {
+    expect(results('a+1', 'a=3', 'a\\cdot2')).toEqual(['4', '3', '6']);
+    expect(results('x_{1}=2', 'x_{1}+1')).toEqual(['2', '3']);
+  });
+
+  it('resolves definitions that use each other, in any order', () => {
+    expect(results('b+1', 'b=a+1', 'a=3')).toEqual(['5', '4', '3']);
+    expect(results('c', 'c=b\\cdot2', 'b=a+1', 'a=1')).toEqual(['4', '4', '2', '1']);
+  });
+
+  it('does not let a definition use itself, or define a constant', () => {
+    expect(results('a=a+1')).toEqual(['a+1']);
+    expect(results('e=3', 'e')[1]).toBe('2.718281828');
+  });
+
+  it('hides a result that is the row itself', () => {
+    expect(results('42', '-5', '0.5')).toEqual(['', '', '']);
+  });
+
+  it('shows no error while a row is still being typed', () => {
+    expect(evaluateRows([{ id: 0, latex: '1+', committed: false }], 'RAD')).toEqual([{ result: '', source: '' }]);
+  });
+});

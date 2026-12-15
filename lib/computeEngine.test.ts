@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { tryComputeEngine } from './computeEngine';
+import { evaluateLatex } from './computeEngine';
 
-const rad = (latex: string) => tryComputeEngine(latex, 'RAD');
-const deg = (latex: string) => tryComputeEngine(latex, 'DEG');
+// The displayed result, 'Undefined', or null when the CE can't read the input.
+const display = (latex: string, angleMode: 'RAD' | 'DEG') => {
+  const evaluation = evaluateLatex(latex, angleMode);
+  return evaluation === null || evaluation === 'Undefined' ? evaluation : evaluation.display;
+};
+const rad = (latex: string) => display(latex, 'RAD');
+const deg = (latex: string) => display(latex, 'DEG');
 
-describe('tryComputeEngine', () => {
+describe('evaluateLatex', () => {
   describe('arithmetic', () => {
     it.each([
       ['1+2', '3'],
@@ -127,5 +132,80 @@ describe('tryComputeEngine', () => {
 
   it('returns symbolic results as LaTeX', () => {
     expect(rad('x+1')).toBe('x+1');
+  });
+
+  describe('Desmos number format', () => {
+    it.each([
+      ['12345678901+1', '1.23456789\\times10^{10}'],
+      ['2^{30}', '1.07374182\\times10^{9}'],
+      ['2^{100}', '1.2676506\\times10^{30}'],
+      ['-2^{100}', '-1.2676506\\times10^{30}'],
+      ['10^{-10}', '1\\times10^{-10}'],
+      ['10^{-20}', '1\\times10^{-20}'],
+      ['0.0001', '1\\times10^{-4}'],
+      ['0.00123', '0.00123'],
+      ['\\frac{2}{3}\\cdot10^{8}', '66666666.67'],
+      ['999999999.99', '1\\times10^{9}'],
+    ])('%s = %s', (latex, expected) => {
+      expect(rad(latex)).toBe(expected);
+    });
+  });
+
+  describe('factorial', () => {
+    it.each([
+      ['3.5!', '11.6317284'],
+      ['1.5!', '1.329340388'],
+      ['\\left(-2.5\\right)!', '2.363271801'],
+      ['\\left(1+2\\right)!', '6'],
+      ['-3!', '-6'],
+    ])('%s = %s', (latex, expected) => {
+      expect(rad(latex)).toBe(expected);
+    });
+
+    it('is undefined at negative integers', () => {
+      expect(rad('\\left(-1\\right)!')).toBe('Undefined');
+      expect(rad('(-3)!')).toBe('Undefined');
+    });
+  });
+
+  it('reads "a % of b" as a/100 · b', () => {
+    expect(rad('20\\%\\operatorname{of}50')).toBe('10');
+  });
+
+  it('is undefined where there is no real value, like Desmos by default', () => {
+    expect(rad('\\ln(-1)')).toBe('Undefined');
+    expect(rad('\\sqrt{-1}')).toBe('Undefined');
+    expect(rad('\\frac{1+i}{3}')).toBe('Undefined');
+  });
+
+  it.each([
+    ['\\operatorname{simplify}\\left(x+x\\right)', '2x'],
+    ['\\operatorname{expand}\\left(\\left(x+1\\right)^2\\right)', 'x^2+2x+1'],
+    ['\\operatorname{factor}\\left(x^2-1\\right)', '(x-1)(x+1)'],
+  ])('runs %s', (latex, expected) => {
+    expect(rad(latex)).toBe(expected);
+  });
+});
+
+describe('typed functions', () => {
+  const call = (name: string, args: string) => `${name}\\left(${args}\\right)`;
+
+  it('does not treat hyperbolic functions as angles', () => {
+    for (const latex of [call('\\sinh', '1'), call('\\operatorname{csch}', '1'), call('\\operatorname{arcsinh}', '1')]) {
+      expect(deg(latex)).toBe(rad(latex));
+    }
+    expect(deg(call('\\sinh', '1'))).toBe('1.175201194');
+  });
+
+  it.each([
+    [call('\\operatorname{arccot}', '1'), '45'],
+    [call('\\operatorname{arccot}', '-1'), '135'],
+    [call('\\operatorname{sign}', '-3'), '-1'],
+    [call('\\operatorname{mod}', '-7,3'), '2'],
+    [call('\\operatorname{total}', '1,5,3'), '9'],
+    [call('\\operatorname{var}', '1,2,3,4'), '1.666666667'],
+    ['\\tau', '6.283185307'],
+  ])('computes %s in degrees', (latex, expected) => {
+    expect(deg(latex)).toBe(expected);
   });
 });

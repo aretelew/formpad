@@ -1,4 +1,5 @@
 import type { FieldHandle } from '@/types/mathfield';
+import { scanParens } from './brackets';
 
 export type FunctionSignature = {
   name: string;
@@ -26,10 +27,14 @@ const FUNCTION_SIGNATURES: FunctionSignature[] = [
 
 export const functionOperatorNames = FUNCTION_SIGNATURES.map((s) => s.name).join(' ');
 
-// Insert `name(` with the cursor inside, exactly as typing it does: MathQuill
-// adds a faint auto-closed ")" that becomes solid when ")" is typed.
-export function insertFunctionCall(field: Pick<FieldHandle, 'write' | 'typedText'>, name: string) {
-  field.write(`\\operatorname{${name}}`);
+/** `\operatorname{name}`, how MathQuill writes a function it doesn't know by a command of its own. */
+export const operatorName = (name: string) => `\\operatorname{${name}}`;
+
+// Insert a function (`\sin`, `operatorName('nCr')`) and "(" with the cursor
+// inside, exactly as typing it does: MathQuill adds a faint auto-closed ")"
+// that becomes solid when ")" is typed.
+export function insertFunctionCall(field: Pick<FieldHandle, 'write' | 'typedText'>, command: string) {
+  field.write(command);
   field.typedText('(');
 }
 
@@ -48,31 +53,14 @@ export function signaturesStartingWith(prefix: string): FunctionSignature[] {
 // MathQuill's form, whose closing bracket may only be a placeholder). Brackets
 // are matched, so "x(round(" ends in x's call and "round(3)+1" in none.
 function trailingCall(compact: string) {
-  type Open = { start: number; contentStart: number };
-  const stack: Open[] = [];
-  let lastPair: { start: number; args: string; end: number } | null = null;
-
-  for (let i = 0; i < compact.length; ) {
-    const open = compact.startsWith('\\left(', i) ? 6 : compact[i] === '(' ? 1 : 0;
-    const close = compact.startsWith('\\right)', i) ? 7 : compact[i] === ')' ? 1 : 0;
-    if (open) {
-      stack.push({ start: i, contentStart: i + open });
-      i += open;
-    } else if (close) {
-      const opened = stack.pop();
-      if (opened) lastPair = { start: opened.start, args: compact.slice(opened.contentStart, i), end: i + close };
-      i += close;
-    } else {
-      i++;
-    }
-  }
-
-  const innermostOpen = stack.at(-1);
+  const { pairs, unclosed } = scanParens(compact);
+  const innermostOpen = unclosed.at(-1);
   if (innermostOpen) {
-    return { before: compact.slice(0, innermostOpen.start), args: compact.slice(innermostOpen.contentStart) };
+    return { before: compact.slice(0, innermostOpen.open), args: compact.slice(innermostOpen.contentStart) };
   }
+  const lastPair = pairs.at(-1);
   if (lastPair && lastPair.end === compact.length) {
-    return { before: compact.slice(0, lastPair.start), args: lastPair.args };
+    return { before: compact.slice(0, lastPair.open), args: compact.slice(lastPair.contentStart, lastPair.close) };
   }
   return null;
 }
