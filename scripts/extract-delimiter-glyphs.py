@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes the math font's delimiter outlines into the vendored MathQuill fork.
 
-MathQuill (vendor/mathquill/src/commands/math/commands.ts) draws its stretchy
+MathQuill (vendor/mathquill/src/commands/math/stretchySymbols.ts) draws its stretchy
 delimiters with these outlines, so they look exactly like the font's own
 characters. Run it again after changing the math font (app/fonts,
 app/layout.tsx), then rebuild MathQuill:
