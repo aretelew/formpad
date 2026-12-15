@@ -15,6 +15,8 @@ const MATH_STYLE = { fontSize: '20px' } as const;
 const FIELD_OPTIONS = {
   autoOperatorNames: AUTO_OPERATOR_NAMES,
   autoCommands: AUTO_COMMANDS,
+  // "3%" reads "3% of", as the keypad's % key writes it and Desmos types it.
+  typingPercentWritesPercentOf: true,
 };
 
 interface Props {
