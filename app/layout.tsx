@@ -14,6 +14,8 @@ const jetbrainsMono = localFont({
     { path: './fonts/JetBrainsMono-Italic.woff2', weight: '400', style: 'italic' },
     // The active parameter in signature help (components/SignatureHelp.tsx).
     { path: './fonts/JetBrainsMono-SemiBold.woff2', weight: '600', style: 'normal' },
+    // ∑ and ∏, drawn at twice the text size (vendor/mathquill/src/css/math.less).
+    { path: './fonts/JetBrainsMono-ExtraLight.woff2', weight: '200', style: 'normal' },
   ],
   variable: '--font-jetbrains-mono',
   display: 'swap',

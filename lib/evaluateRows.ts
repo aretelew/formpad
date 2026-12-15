@@ -1,5 +1,4 @@
 import { evaluateLatex, symbolName, type Variables } from './computeEngine';
-import { isKnownHard } from './hardPatterns';
 
 /** A row of the calculator: what the user typed. */
 export type Row = {
@@ -67,7 +66,6 @@ function evaluateInOrder(rows: Row[], angleMode: 'RAD' | 'DEG', variables: Varia
 function evaluateRow(row: Row, angleMode: 'RAD' | 'DEG', variables: Variables): Outcome {
   const latex = row.latex.trim();
   if (!latex) return nothing;
-  if (isKnownHard(latex)) return failure(row);
   if (latex.includes(ANS_LATEX) && !('ans' in variables)) return failure(row);
 
   const match = DEFINITION.exec(latex);

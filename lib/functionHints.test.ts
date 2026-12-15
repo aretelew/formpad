@@ -32,6 +32,15 @@ describe('isUnfinishedCall', () => {
     expect(isUnfinishedCall('\\operatorname{floor}\\left(\\right)')).toBe(true);
   });
 
+  it('waits for both numbers in mod, gcd and lcm, and one in min and max', () => {
+    expect(isUnfinishedCall('\\operatorname{gcd}\\left(\\right)')).toBe(true);
+    expect(isUnfinishedCall('\\operatorname{gcd}\\left(12\\right)')).toBe(true);
+    expect(isUnfinishedCall('\\operatorname{gcd}\\left(12,18\\right)')).toBe(false);
+    expect(isUnfinishedCall('\\operatorname{mod}\\left(7\\right)')).toBe(true);
+    expect(isUnfinishedCall('\\operatorname{max}\\left(\\right)')).toBe(true);
+    expect(isUnfinishedCall('\\operatorname{max}\\left(4\\right)')).toBe(false);
+  });
+
   it('is true until every required argument is typed', () => {
     expect(isUnfinishedCall('\\operatorname{nCr}\\left(5\\right)')).toBe(true);
     expect(isUnfinishedCall('solve(x=1')).toBe(true);

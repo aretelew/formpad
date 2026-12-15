@@ -153,7 +153,7 @@ export default function Calculator() {
   }, []);
 
   return (
-    <div className="w-full max-w-[780px] h-[min(calc(100vh-2rem),860px)] flex flex-col bg-background rounded overflow-hidden shadow-2xl border border-border">
+    <div className="w-full max-w-[780px] h-[min(calc(100vh-2rem),860px)] flex flex-col bg-background rounded overflow-hidden border border-border">
       <HistoryArea
         entries={entries}
         onCommit={handleCommit}
