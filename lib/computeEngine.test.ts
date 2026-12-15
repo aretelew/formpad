@@ -61,8 +61,9 @@ describe('evaluateLatex', () => {
       expect(rad('\\operatorname{nPr}(5,2)')).toBe('20');
     });
 
-    it('is undefined for nCr when r > n', () => {
-      expect(rad('\\operatorname{nCr}(2,5)')).toBe('Undefined');
+    it('is 0 for nCr and nPr when r > n, as on Desmos', () => {
+      expect(rad('\\operatorname{nCr}(2,5)')).toBe('0');
+      expect(rad('\\operatorname{nPr}(2,5)')).toBe('0');
     });
 
     it('computes sample and population standard deviation', () => {
@@ -100,7 +101,7 @@ describe('evaluateLatex', () => {
       });
 
       it('stays symbolic for a variable, like floor', () => {
-        expect(rad('\\operatorname{round}(x)')).toBe('\\mathrm{round}(x)');
+        expect(rad('\\operatorname{round}(x)')).toBe('\\operatorname{round}(x)');
         expect(rad('\\operatorname{floor}(x)')).toBe('\\lfloor x\\rfloor');
       });
 
@@ -146,7 +147,7 @@ describe('evaluateLatex', () => {
       ['0.00123', '0.00123'],
       ['\\frac{2}{3}\\cdot10^{8}', '66666666.67'],
       ['999999999.99', '1\\times10^{9}'],
-      // Not rounded to 0, as the CE's default tolerance did.
+      // Not rounded to 0, as CE 0.55 did.
       ['e^{-25}', '1.38879439\\times10^{-11}'],
     ])('%s = %s', (latex, expected) => {
       expect(rad(latex)).toBe(expected);
@@ -241,6 +242,18 @@ describe('calculus', () => {
     expect(rad('\\prod_{n=1}^{5}n')).toBe('120');
   });
 
+  it.each([
+    ['\\sum_{n=1}^{\\infty}\\frac{1}{n^{2}}', '1.644934067'],
+    ['\\prod_{n=1}^{\\infty}\\left(1+\\frac{1}{n^{2}}\\right)', '3.67607791'],
+    ['\\sum_{n=1}^{\\infty}\\frac{1}{n}', 'Undefined'],
+  ])('sums the infinite series %s', (latex, expected) => {
+    expect(rad(latex)).toBe(expected);
+  });
+
+  it('evaluates piecewise expressions', () => {
+    expect(rad('\\begin{cases}3&3>0\\\\0&3\\le0\\end{cases}')).toBe('3');
+  });
+
   it('works with ∞ inside an expression', () => {
     expect(rad('\\frac{1}{\\infty}')).toBe('0');
   });
@@ -248,6 +261,7 @@ describe('calculus', () => {
   it.each([
     ['\\int_{ }^{ }d'],
     ['\\int_{0}^{ }x\\,dx'],
+    ['\\int_{0}^{1}x\\,d'],
     ['\\frac{d}{d}'],
     ['\\frac{\\partial}{\\partial}'],
     ['lim_{ }'],
@@ -269,8 +283,18 @@ describe('solve', () => {
     expect(solve('x^{2}=-1')).toBe('\\left[\\right]');
   });
 
+  it('solves cubics, exponentials and logarithms', () => {
+    expect(solve('x^{3}-x=0')).toBe('\\left[-1,\\ 0,\\ 1\\right]');
+    expect(solve('e^{x}=2')).toBe('\\left[0.6931471806\\right]');
+    expect(solve('\\ln\\left(x\\right)=3')).toBe('\\left[20.08553692\\right]');
+  });
+
+  it('gives each root in a period, in the current angle unit', () => {
+    expect(deg('\\operatorname{solve}\\left(\\sin\\left(x\\right)=0.5,x\\right)')).toBe('\\left[30,\\ 150\\right]');
+  });
+
   it('fails where the CE finds no roots, rather than claiming there are none', () => {
-    expect(solve('x^{3}-x=0')).toBeNull();
+    expect(solve('\\cos\\left(x\\right)=x')).toBeNull();
   });
 });
 

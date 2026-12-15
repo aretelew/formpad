@@ -1,7 +1,6 @@
 import { ComputeEngine, isExpression, isFunction, isSymbol, type Expression } from '@cortex-js/compute-engine';
-import { scanParens } from './brackets';
-import { lacksVariable, resolveCalculus, rewriteCalculus } from './calculus';
 import { DESMOS_FUNCTIONS } from './desmosFunctions';
+import { toComputeEngineLatex } from './keypadLatex';
 
 let _ce: ComputeEngine | null = null;
 
@@ -13,20 +12,18 @@ function numVal(arg: Expression): number | null {
 function getCE(): ComputeEngine {
   if (!_ce) {
     _ce = new ComputeEngine();
-    // By default N() rounds anything under 10⁻¹⁰ to 0, so e^{-25} showed 0
-    // rather than 1.39×10⁻¹¹, and integrands lost their tails.
-    _ce.tolerance = 0;
     registerCustomFunctions(_ce);
   }
   return _ce;
 }
 
-// Results in radians, shown in the current angle unit.
-function toAngleUnit(ce: ComputeEngine, radians: number): number {
-  return ce.angularUnit === 'deg' ? (radians * 180) / Math.PI : radians;
-}
-
 function registerCustomFunctions(ce: ComputeEngine): void {
+  // `\operatorname{total}` is a call to our function, not the CE's Σ.
+  ce.latexSyntax?.addEntries?.(
+    Object.keys(DESMOS_FUNCTIONS)
+      .filter((name) => /^[a-z]/.test(name))
+      .map((name) => ({ name, latexTrigger: `\\operatorname{${name}}`, kind: 'function' as const }))
+  );
   for (const [name, fn] of Object.entries(DESMOS_FUNCTIONS)) {
     ce.declare(name, {
       signature: `(${fn.params}) -> number`,
@@ -34,8 +31,7 @@ function registerCustomFunctions(ce: ComputeEngine): void {
         const values = args.map(numVal);
         // undefined leaves the call symbolic: round(x) stays round(x).
         if (!values.every((v): v is number => v !== null)) return undefined;
-        const result = fn.evaluate(...values);
-        return ce.number(fn.returnsAngle ? toAngleUnit(ce, result) : result);
+        return ce.number(fn.evaluate(...values));
       },
     });
   }
@@ -54,9 +50,9 @@ function registerCustomFunctions(ce: ComputeEngine): void {
   ce.declare('expand', symbolic((arg) => ce.box(['Expand', arg]).evaluate()));
   ce.declare('factor', symbolic((arg) => ce.box(['Factor', arg]).evaluate()));
 
-  // solve(equation, variable): the real roots, as a list of numbers. The CE
-  // solves linear, quadratic and some trig equations; for others it finds no
-  // roots, which is an error rather than a claim that there are none.
+  // solve(equation, variable): the real roots, as a list of numbers. Where the
+  // CE finds no roots (cos(x) = x has no closed form), that's an error rather
+  // than a claim that there are none.
   ce.declare('solve', {
     signature: '(any, any) -> any',
     lazy: true,
@@ -71,22 +67,6 @@ function registerCustomFunctions(ce: ComputeEngine): void {
       return ce.box(['List', ...roots.filter((root) => typeof root.valueOf() === 'number')]);
     },
   });
-}
-
-// The CE parses `(-1)!` as −(1!), so a bracketed group followed by "!" is
-// rewritten as a call, `\operatorname{fact}\left(-1\right)`, before parsing.
-function rewriteFactorials(latex: string): string {
-  let out = latex;
-  for (;;) {
-    const pair = scanParens(out).pairs.find((p) => out[p.end] === '!');
-    if (!pair) return out;
-    out = `${out.slice(0, pair.open)}\\operatorname{fact}${out.slice(pair.open, pair.end)}${out.slice(pair.end + 1)}`;
-  }
-}
-
-// Desmos's "a % of b" is a/100 · b.
-function rewritePercentOf(latex: string): string {
-  return latex.replace(/\\%\s*(?:\\operatorname\{of\}|of)/g, '\\%\\cdot ');
 }
 
 // Numbers are shown as Desmos shows them: up to 10 significant digits, and
@@ -149,19 +129,15 @@ export function evaluateLatex(
 
     ce.angularUnit = angleMode === 'DEG' ? 'deg' : 'rad';
 
-    const rewritten = rewriteCalculus(rewritePercentOf(rewriteFactorials(latex)));
-    // An empty placeholder (`x^{ }`, a bound of Σ) means the row is still being typed.
-    if (/\{\s*\}/.test(rewritten) || lacksVariable(rewritten)) return null;
-    let expr = ce.parse(rewritten);
+    const ceLatex = toComputeEngineLatex(latex);
+    if (ceLatex === null) return null;
+    let expr = ce.parse(ceLatex);
     if (!expr.isValid) return null;
     const known = Object.keys(variables).filter((name) => expr.unknowns.includes(name));
     if (known.length) expr = expr.subs(Object.fromEntries(known.map((name) => [name, ce.number(variables[name])])));
-    expr = resolveCalculus(ce, expr);
 
-    // `.N()` is unreliable on symbolic expressions (CE 0.55.6 drops the root
-    // in √(c·x), so `\sqrt{x}` came out as `x`), and on its own it turns
-    // 10^{-10} into 0. Keep symbolic results exact; evaluate closed
-    // expressions first, then approximate.
+    // Keep symbolic results exact: N() would show √(2x) as 1.414√x. Closed
+    // expressions are evaluated first, then approximated.
     const result = expr.unknowns.length ? expr.evaluate() : expr.evaluate().N();
     // A function that failed, such as a solve the CE couldn't do.
     if (!result.isValid) return null;
