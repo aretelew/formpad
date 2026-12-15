@@ -7,6 +7,7 @@ import {
   type MathQuillField,
   type MathQuillHandlers,
 } from '@/lib/loadMathQuill';
+import { pasteRoots } from '@/lib/pasteRoots';
 import type { FieldHandle } from '@/types/mathfield';
 
 // Editable MathQuill field (vendored Desmos fork).
@@ -17,6 +18,9 @@ import type { FieldHandle } from '@/types/mathfield';
 //
 // `edit`/`edited` only report the user's edits: they are held back while
 // MathQuill sets the field up and during `FieldHandle.setLatex`.
+//
+// Pasted text with a √ in it is written by `pasteRoots`, which MathQuill's own
+// paste gets wrong.
 
 interface Props {
   options: Omit<MathQuillConfig, 'handlers'>;
@@ -43,6 +47,7 @@ export default function MathField({ options, handlers, onMount, onFocus, classNa
       if (cancelled) return;
       const field = MQ.MathField(el, {
         ...latest.current.options,
+        overridePaste: (e) => (mf ? pasteRoots(mf, e) : false),
         handlers: {
           edit: (m) => { if (!silent) h().edit?.(m); },
           edited: (m) => { if (!silent) h().edited?.(m); },
