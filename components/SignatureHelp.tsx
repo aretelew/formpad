@@ -85,7 +85,7 @@ export function useSignatureHelp(
 // Padding of the call's signature, and of each row in the list of matches,
 // with room on the left for the blue edge that marks the popup as a hint.
 const ROW_PADDING = 'pt-1 pr-3 pb-[5px] pl-[13px]';
-// The edge is drawn by each row: in a list of matches only the selected row has it.
+// The edge is drawn by each row, so in a list of matches only the selected row has it.
 const EDGE = 'shadow-[inset_3px_0_0_var(--primary)]';
 
 function SignaturePopup({
@@ -109,11 +109,11 @@ function SignaturePopup({
       const field = fieldRef.current?.el();
       if (!field) return;
       // The field grows a little for brackets and scripts ("(" adds 0.2em),
-      // and its row centres it, so its top moves. Above a line tall enough for
-      // those, which stays put, unless the field is taller (a fraction, say).
+      // and its row centres it, so its top moves. Above the field as if it
+      // were at least LINE_EM tall, which keeps still until it is taller.
       const rect = field.getBoundingClientRect();
       const lineHeight = LINE_EM * parseFloat(getComputedStyle(field).fontSize);
-      const top = Math.min(rect.top, rect.top + rect.height / 2 - lineHeight / 2);
+      const top = rect.top + rect.height / 2 - Math.max(rect.height, lineHeight) / 2;
       setPosition({
         left: help.anchor.getBoundingClientRect().left,
         bottom: window.innerHeight - top + GAP,
@@ -146,30 +146,45 @@ function SignaturePopup({
           <SignatureWithDescription signature={help.signature} activeParam={help.activeParam} />
         </div>
       ) : (
-        // Each match is shown as its call will be, so the popup doesn't change
-        // when one is completed or "(" is typed. Rows span the card and are
-        // divided by lines. Only the selected row has the blue edge; when there
-        // are others it is also tinted blue (pointing at a row selects it). A
-        // lone match is tinted only while pointed at, to show a click completes
-        // it; otherwise it looks like the call's popup that "(" turns it into.
-        help.matches.map((signature, i) => (
-          <button
-            key={signature.name}
-            type="button"
-            className={`block w-full cursor-pointer border-t border-border text-left first:border-t-0 ${i === selected ? `${help.matches.length > 1 ? 'bg-primary/15' : 'hover:bg-primary/15'} ${EDGE}` : ''} ${ROW_PADDING}`}
-            onPointerMove={() => onSelect(i)}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              onComplete({ typed: help.typed, signature });
-            }}
-          >
-            <SignatureWithDescription signature={signature} />
-          </button>
-        ))
+        <MatchList help={help} selected={selected} onSelect={onSelect} onComplete={onComplete} />
       )}
     </div>,
     document.body
   );
+}
+
+// Each match is shown as its call will be, so the popup doesn't change when
+// one is completed or "(" is typed. Rows span the card and are divided by
+// lines; pointing at one selects it.
+function MatchList({
+  help: { typed, matches },
+  selected,
+  onSelect,
+  onComplete,
+}: {
+  help: Extract<SignatureContext, { kind: 'name' }>;
+  selected: number;
+  onSelect: (index: number) => void;
+  onComplete: (completion: Completion) => void;
+}) {
+  // The selected row has the blue edge and a blue tint. A lone match is
+  // tinted only while pointed at, to show a click completes it; otherwise it
+  // looks like the call's popup that "(" turns it into.
+  const selectedRow = `${EDGE} ${matches.length > 1 ? 'bg-primary/15' : 'hover:bg-primary/15'}`;
+  return matches.map((signature, i) => (
+    <button
+      key={signature.name}
+      type="button"
+      className={`block w-full cursor-pointer border-t border-border text-left first:border-t-0 ${ROW_PADDING} ${i === selected ? selectedRow : ''}`}
+      onPointerMove={() => onSelect(i)}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        onComplete({ typed, signature });
+      }}
+    >
+      <SignatureWithDescription signature={signature} />
+    </button>
+  ));
 }
 
 function SignatureWithDescription({ signature, activeParam }: { signature: FunctionSignature; activeParam?: number }) {
