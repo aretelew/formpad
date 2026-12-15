@@ -18,6 +18,9 @@ import type { FieldHandle } from '@/types/mathfield';
 // `containerRef` holds the field; its key and focus events are listened to.
 
 const GAP = 6;
+// The field's height, in ems, with the tallest one-line math in it: brackets
+// around a subscript, as in (x₁). The popup keeps still until the field is taller.
+const LINE_EM = 1.9;
 
 export function useSignatureHelp(
   containerRef: React.RefObject<HTMLElement | null>,
@@ -82,9 +85,8 @@ export function useSignatureHelp(
 // Padding of the call's signature, and of each row in the list of matches,
 // with room on the left for the blue edge that marks the popup as a hint.
 const ROW_PADDING = 'pt-1 pr-3 pb-[5px] pl-[13px]';
-// The edge is drawn by each row, so the selected row's can be lighter.
+// The edge is drawn by each row: in a list of matches only the selected row has it.
 const EDGE = 'shadow-[inset_3px_0_0_var(--primary)]';
-const SELECTED_EDGE = 'shadow-[inset_3px_0_0_var(--hint-selected-edge)]';
 
 function SignaturePopup({
   help,
@@ -106,9 +108,15 @@ function SignaturePopup({
     const place = () => {
       const field = fieldRef.current?.el();
       if (!field) return;
+      // The field grows a little for brackets and scripts ("(" adds 0.2em),
+      // and its row centres it, so its top moves. Above a line tall enough for
+      // those, which stays put, unless the field is taller (a fraction, say).
+      const rect = field.getBoundingClientRect();
+      const lineHeight = LINE_EM * parseFloat(getComputedStyle(field).fontSize);
+      const top = Math.min(rect.top, rect.top + rect.height / 2 - lineHeight / 2);
       setPosition({
         left: help.anchor.getBoundingClientRect().left,
-        bottom: window.innerHeight - field.getBoundingClientRect().top + GAP,
+        bottom: window.innerHeight - top + GAP,
       });
     };
     place();
@@ -140,14 +148,15 @@ function SignaturePopup({
       ) : (
         // Each match is shown as its call will be, so the popup doesn't change
         // when one is completed or "(" is typed. Rows span the card and are
-        // divided by lines. The selected row is tinted blue rather than lighter
-        // grey, so it reads as selected even when it is the only row, and its
-        // edge is lighter, to stand apart from the tint.
+        // divided by lines. Only the selected row has the blue edge; when there
+        // are others it is also tinted blue (pointing at a row selects it). A
+        // lone match is tinted only while pointed at, to show a click completes
+        // it; otherwise it looks like the call's popup that "(" turns it into.
         help.matches.map((signature, i) => (
           <button
             key={signature.name}
             type="button"
-            className={`block w-full border-t border-border text-left first:border-t-0 ${i === selected ? `bg-primary/15 ${SELECTED_EDGE}` : EDGE} ${ROW_PADDING}`}
+            className={`block w-full cursor-pointer border-t border-border text-left first:border-t-0 ${i === selected ? `${help.matches.length > 1 ? 'bg-primary/15' : 'hover:bg-primary/15'} ${EDGE}` : ''} ${ROW_PADDING}`}
             onPointerMove={() => onSelect(i)}
             onPointerDown={(e) => {
               e.preventDefault();
