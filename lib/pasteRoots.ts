@@ -5,96 +5,74 @@
 // the cursor after it, so "√9" came out as √ then 9 (a known issue noted at
 // `LatexCmds['√']` in vendor/mathquill). ∞ already pastes as `\infty`.
 
+import { scanParens } from './brackets';
 import type { MathQuillField } from './loadMathQuill';
 
 /** A single character that can be a root's operand: a letter (π, θ…) or ∞. */
 const SYMBOL = /[A-Za-zα-ωΑ-Ω∞]/;
 const NUMBER = /^[\d.]+/;
 
-export interface PastedRoots {
-  latex: string;
-  /**
-   * The ← presses that put the cursor inside the empty root the text ends with
-   * ("√", "2√√"), as after typing √; 0 when it ends in anything else.
-   */
-  leftsIntoEmptyRoot: number;
-}
-
 /**
- * The LaTeX to write for pasted plain text that has a √ in it, each √ taking the
- * operand after it (a number, a letter, a ( ) group or another root). Null for
- * text MathQuill pastes well on its own: text with no √, or LaTeX.
+ * `text` with each √ and the operand after it written as `\sqrt{…}`: a number,
+ * a letter, a ( ) group or another root. A √ with no operand is an empty root.
  */
-export function pastedRootsToLatex(text: string): PastedRoots | null {
-  if (!text.includes('√') || /[\\{}]/.test(text)) return null;
-  const latex = rootsToLatex(text);
-  // Each } closes a root the cursor has to step into.
-  const leftsIntoEmptyRoot = /\\sqrt\{(\}+)$/.exec(latex)?.[1].length ?? 0;
-  return { latex, leftsIntoEmptyRoot };
-}
-
-/** `text` with each √ and the operand after it written as `\sqrt{…}`. */
-function rootsToLatex(text: string): string {
+export function rootsToLatex(text: string): string {
+  const closeOf = new Map(scanParens(text).pairs.map((pair) => [pair.open, pair.close]));
   let i = 0;
 
-  /** The operand that starts at i, as LaTeX, or null if there is none. */
-  const operand = (): string | null => {
-    const rest = text.slice(i);
-    const number = NUMBER.exec(rest);
+  // The LaTeX for text[start, end).
+  const convert = (start: number, end: number): string => {
+    let latex = '';
+    for (i = start; i < end; ) {
+      const ch = text[i++];
+      latex += ch === '√' ? root(end) : ch;
+    }
+    return latex;
+  };
+
+  // The operand that starts at i, as LaTeX; '' if there is none.
+  const operand = (end: number): string => {
+    const number = NUMBER.exec(text.slice(i, end));
     if (number) {
       i += number[0].length;
       return number[0];
     }
-    if (rest[0] === '√') {
-      i += 1;
-      return root();
+    const ch = text[i];
+    const close = closeOf.get(i);
+    if (ch === '√') {
+      i++;
+      return root(end);
     }
-    if (rest[0] === '(') {
-      const close = matchingParen(text, i);
-      if (close === -1) return null;
-      const inner = rootsToLatex(text.slice(i + 1, close));
+    if (close !== undefined) {
+      const inner = convert(i + 1, close);
       i = close + 1;
       return inner;
     }
-    if (rest[0] && SYMBOL.test(rest[0])) {
-      i += 1;
-      return rest[0];
+    if (ch && SYMBOL.test(ch)) {
+      i++;
+      return ch;
     }
-    return null;
+    return '';
   };
 
-  const root = () => `\\sqrt{${operand() ?? ''}}`;
+  const root = (end: number) => `\\sqrt{${operand(end)}}`;
 
-  let latex = '';
-  while (i < text.length) {
-    const ch = text[i++];
-    latex += ch === '√' ? root() : ch;
-  }
-  return latex;
-}
-
-/** The index of the ) that closes the ( at `open`, or -1. */
-function matchingParen(text: string, open: number): number {
-  let depth = 0;
-  for (let j = open; j < text.length; j++) {
-    if (text[j] === '(') depth++;
-    else if (text[j] === ')' && --depth === 0) return j;
-  }
-  return -1;
+  return convert(0, text.length);
 }
 
 /**
- * For MathQuill's `overridePaste`: writes pasted text that has a √ in it and
- * returns true, so MathQuill skips its own paste; false for any other paste.
+ * For MathQuill's `overridePaste`: writes pasted plain text that has a √ in it
+ * and returns true, so MathQuill skips its own paste. False for any other
+ * paste, including LaTeX, which MathQuill pastes well on its own.
  */
-export function pasteRoots(
-  field: Pick<MathQuillField, 'write' | 'keystroke'>,
-  event: ClipboardEvent | undefined,
-): boolean {
-  const pasted = pastedRootsToLatex(event?.clipboardData?.getData('text/plain') ?? '');
-  if (!event || !pasted) return false;
+export function pasteRoots(field: Pick<MathQuillField, 'write' | 'cmd'>, event?: ClipboardEvent): boolean {
+  const text = event?.clipboardData?.getData('text/plain') ?? '';
+  if (!event || !text.includes('√') || /[\\{}]/.test(text)) return false;
   event.preventDefault();
-  field.write(pasted.latex);
-  for (let n = 0; n < pasted.leftsIntoEmptyRoot; n++) field.keystroke('Left');
+  // Roots the text ends with are left empty with the cursor inside, as after
+  // typing √: \sqrt as a command puts it there, nesting each in the last.
+  const body = text.replace(/√+$/, '');
+  if (body) field.write(rootsToLatex(body));
+  for (let n = body.length; n < text.length; n++) field.cmd('\\sqrt');
   return true;
 }
