@@ -419,14 +419,19 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
           onPress={() => namedCall(mf(), 'expand')} />
       </div>
 
-      {/* Row 3 — relations & symbols */}
+      {/* Row 3 — limit arrow & integer functions */}
       <div className="flex gap-1">
         <Key className="flex-1" variant="fn" label="→"  onPress={() => write(mf(), '\\to')} />
-        <Key className="flex-1" variant="fn" label="≈"  onPress={() => write(mf(), '\\approx')} />
-        <Key className="flex-1" variant="fn" label="±"  onPress={() => write(mf(), '\\pm')} />
-        <Key className="flex-1" variant="fn" label="≠"  onPress={() => write(mf(), '\\neq')} />
-        <Key className="flex-1" variant="fn" label="≤"  onPress={() => write(mf(), '\\leq')} />
-        <Key className="flex-1" variant="fn" label="≥"  onPress={() => write(mf(), '\\geq')} />
+        <Key className="flex-1" variant="fn" label="mod"
+          onPress={() => namedCall(mf(), 'mod')} />
+        <Key className="flex-1" variant="fn" label="gcd"
+          onPress={() => namedCall(mf(), 'gcd')} />
+        <Key className="flex-1" variant="fn" label="lcm"
+          onPress={() => namedCall(mf(), 'lcm')} />
+        <Key className="flex-1" variant="fn" label="min"
+          onPress={() => namedCall(mf(), 'min')} />
+        <Key className="flex-1" variant="fn" label="max"
+          onPress={() => namedCall(mf(), 'max')} />
       </div>
 
       {/* Row 4 — stats & rounding */}

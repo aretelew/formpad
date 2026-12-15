@@ -15,7 +15,7 @@ const TRIG = ['sin', 'cos', 'tan', 'sec', 'csc', 'cot'];
  */
 export const TYPED_FUNCTIONS = [
   ...TRIG.flatMap((f) => [f, `arc${f}`, `${f}h`, `arc${f}h`]),
-  ...['ln', 'log', 'exp', 'abs', 'sign', 'mod', 'gcd', 'lcm', 'max', 'min', 'median', 'total', 'var'],
+  ...['ln', 'log', 'exp', 'abs', 'sign', 'median', 'total', 'var'],
 ];
 
 /** Words that become a function name, for MathQuill's autoOperatorNames. */
