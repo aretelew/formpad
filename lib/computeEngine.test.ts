@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateLatex } from './computeEngine';
 
-// The displayed result, 'Undefined', or null when the CE can't read the input.
+// The displayed result, 'Undefined', 'Unfinished', or null when the CE can't read the input.
 const display = (latex: string, angleMode: 'RAD' | 'DEG') => {
   const evaluation = evaluateLatex(latex, angleMode);
-  return evaluation === null || evaluation === 'Undefined' ? evaluation : evaluation.display;
+  return evaluation === null || typeof evaluation === 'string' ? evaluation : evaluation.display;
 };
 const rad = (latex: string) => display(latex, 'RAD');
 const deg = (latex: string) => display(latex, 'DEG');
@@ -72,8 +72,8 @@ describe('evaluateLatex', () => {
       expect(rad(`\\operatorname{stdevp}(${data})`)).toBe('2');
     });
 
-    it('is undefined for sample stdev of a single value', () => {
-      expect(rad('\\operatorname{stdev}(3)')).toBe('Undefined');
+    it('waits for a second value for sample stdev', () => {
+      expect(rad('\\operatorname{stdev}(3)')).toBe('Unfinished');
     });
 
     describe('round', () => {
@@ -125,9 +125,15 @@ describe('evaluateLatex', () => {
       expect(rad('\\ln(0)')).toBe('Undefined');
     });
 
-    it('returns null for incomplete expressions', () => {
-      expect(rad('1+')).toBeNull();
-      expect(rad('\\frac{')).toBeNull();
+    it.each(['1+', '2\\cdot', '-', 'x=', '\\frac{1}{}', '\\sqrt{}', '\\sin\\left(\\right)', '\\operatorname{nCr}'])(
+      'returns Unfinished for %s, which more typing would complete',
+      (latex) => {
+        expect(rad(latex)).toBe('Unfinished');
+      }
+    );
+
+    it.each(['2+*3', '2)', '2+\\cdot3'])('returns null for %s, which no more typing could fix', (latex) => {
+      expect(rad(latex)).toBeNull();
     });
   });
 

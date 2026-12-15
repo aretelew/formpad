@@ -18,6 +18,8 @@ describe('isStillTyping', () => {
     ['lim_{ }'],
     ['\\sum_{ }^{ }'],
     ['\\operatorname{nCr}\\left(5\\right)'],
+    ['\\sin\\left(\\right)'],
+    ['\\left[ \\right]'],
   ])('is true for %s', (latex) => {
     expect(isStillTyping(latex)).toBe(true);
   });

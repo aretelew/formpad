@@ -18,13 +18,15 @@ export function toComputeEngineLatex(latex: string): string {
   return REWRITES.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement), latex);
 }
 
-// Input the CE would accept, wrongly: an empty placeholder (`x^{ }` reads as
-// x), a derivative of any order with no variable yet (d/d reads as 1), or an
+// A slot still empty, which the CE might even accept, wrongly: an empty
+// placeholder (`x^{ }` reads as x) or brackets (`\sin\left(\right)`), a
+// derivative of any order with no variable yet (d/d reads as 1), or an
 // integral whose differential has no variable yet (`\int x\,d` integrates over
 // d). Checked after the rewrites, which drop ∫'s empty bounds.
 const BARE_DIFFERENTIAL = String.raw`(?:d|\\partial)(?:\^\{[^{}]*\})?`; // d, ∂ or dⁿ
 const UNFINISHED = [
   /\{\s*\}/,
+  /\\left(?:\(|\[|\|)\s*\\right(?:\)|\]|\|)/,
   new RegExp(String.raw`\\frac\{${BARE_DIFFERENTIAL}\}\{${BARE_DIFFERENTIAL}\}`),
   /\\int.*(?<![a-zA-Z\\])d\s*$/,
 ];

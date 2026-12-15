@@ -1,6 +1,6 @@
-import { ComputeEngine, isFunction, isSymbol } from '@cortex-js/compute-engine';
+import { ComputeEngine, isFunction, isSymbol, type Expression } from '@cortex-js/compute-engine';
 import { extendEngine } from './engineFunctions';
-import { toComputeEngineLatex } from './inputLatex';
+import { isStillTyping, toComputeEngineLatex } from './inputLatex';
 
 let _ce: ComputeEngine | null = null;
 
@@ -58,24 +58,37 @@ function toKatexLatex(latex: string): string {
   );
 }
 
+// Every read of the user's LaTeX goes through the same rewrites.
+function parse(latex: string): Expression {
+  return getCE().parse(toComputeEngineLatex(latex));
+}
+
+// Unreadable `latex` that a number at the end would make readable is only
+// unfinished: `2+`, `x=`. Empty slots are isStillTyping's to catch.
+function readableOnceFinished(latex: string): boolean {
+  return parse(`${latex}1`).isValid;
+}
+
 /**
  * Evaluates `latex`. Returns 'Undefined' for a valid expression with no
- * value (1/0), and null for one the CE can't read (`1+`) or a function that
- * failed (a solve with no roots found). Rows still being typed are the
- * caller's to skip: see isStillTyping.
+ * value (1/0); 'Unfinished' for one still being typed (`2+`, `x^{ }`,
+ * `\operatorname{nCr}` without its arguments: see isStillTyping); and null
+ * for one no further typing could make readable (`2+*3`, `2)`) or a function
+ * that failed (a solve with no roots found).
  */
 export function evaluateLatex(
   latex: string,
   angleMode: 'RAD' | 'DEG',
   variables: Variables = {},
-): Evaluation | 'Undefined' | null {
+): Evaluation | 'Undefined' | 'Unfinished' | null {
   try {
+    if (isStillTyping(latex)) return 'Unfinished';
     const ce = getCE();
 
     ce.angularUnit = angleMode === 'DEG' ? 'deg' : 'rad';
 
-    let expr = ce.parse(toComputeEngineLatex(latex));
-    if (!expr.isValid) return null;
+    let expr = parse(latex);
+    if (!expr.isValid) return readableOnceFinished(latex) ? 'Unfinished' : null;
     const known = Object.keys(variables).filter((name) => expr.unknowns.includes(name));
     if (known.length) expr = expr.subs(Object.fromEntries(known.map((name) => [name, ce.number(variables[name])])));
 
