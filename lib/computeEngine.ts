@@ -1,29 +1,8 @@
 import { ComputeEngine, isSymbol, type Expression } from '@cortex-js/compute-engine';
 import { scanParens } from './brackets';
+import { DESMOS_FUNCTIONS } from './desmosFunctions';
 
 let _ce: ComputeEngine | null = null;
-
-function factorial(n: number): number {
-  if (n < 0 || !Number.isInteger(n)) return NaN;
-  let r = 1;
-  for (let i = 2; i <= n; i++) r *= i;
-  return r;
-}
-
-// Multiplies by 10^places exactly by editing the exponent of the number's
-// string form, so 1.005 shifts to 100.5 rather than 100.49999999999999.
-function shiftDecimal(value: number, places: number): number {
-  const [mantissa, exponent = '0'] = String(value).split('e');
-  return Number(`${mantissa}e${Number(exponent) + places}`);
-}
-
-// Rounds half away from zero, like the built-in Round.
-// Places beyond a double's precision leave the value as it is.
-function roundTo(value: number, places: number): number {
-  const shifted = shiftDecimal(Math.abs(value), places);
-  if (!Number.isFinite(shifted)) return value;
-  return Math.sign(value) * shiftDecimal(Math.round(shifted), -places);
-}
 
 function numVal(arg: Expression): number | null {
   const v = arg.N().valueOf();
@@ -38,61 +17,27 @@ function getCE(): ComputeEngine {
   return _ce;
 }
 
+// Results in radians, shown in the current angle unit.
+function toAngleUnit(ce: ComputeEngine, radians: number): number {
+  return ce.angularUnit === 'deg' ? (radians * 180) / Math.PI : radians;
+}
+
 function registerCustomFunctions(ce: ComputeEngine): void {
-  // nCr and nPr: n! / (n−r)!, also divided by r! for combinations. They are
-  // unknown to the CE, so parsing them auto-declares them, after which
-  // ce.declare() throws; ce.assign() can still overwrite them.
-  const choose = (combinations: boolean) => (args: readonly Expression[]) => {
-    const [n, r] = args.map(numVal);
-    if (n === null || r === null || r < 0 || r > n) return ce.symbol('NaN');
-    const permutations = factorial(n) / factorial(n - r);
-    return ce.number(combinations ? permutations / factorial(r) : permutations);
-  };
-  ce.assign('nCr', choose(true));
-  ce.assign('nPr', choose(false));
+  for (const [name, fn] of Object.entries(DESMOS_FUNCTIONS)) {
+    ce.declare(name, {
+      signature: `(${fn.params}) -> number`,
+      evaluate: (args: readonly Expression[]) => {
+        const values = args.map(numVal);
+        // undefined leaves the call symbolic: round(x) stays round(x).
+        if (!values.every((v): v is number => v !== null)) return undefined;
+        const result = fn.evaluate(...values);
+        return ce.number(fn.returnsAngle ? toAngleUnit(ce, result) : result);
+      },
+    });
+  }
 
-  // The built-in Round takes one argument; redeclare it so round(value, places)
-  // works as the signature help promises. Round is a library function, not an
-  // auto-declared symbol, so ce.declare() can replace it whatever the order.
-  // Negative places round to tens, hundreds… A non-numeric argument returns
-  // undefined, which leaves round(x) symbolic like the built-in did.
-  ce.declare('Round', {
-    signature: '(number, integer?) -> number',
-    evaluate: (args: readonly Expression[]) => {
-      const value = numVal(args[0]);
-      const places = args[1] === undefined ? 0 : numVal(args[1]);
-      if (value === null || places === null) return undefined;
-      return ce.number(roundTo(value, places));
-    },
-  });
-
-  // stdev (sample, divides by n−1) and stdevp (population, divides by n).
-  const standardDeviation = (sample: boolean) => ({
-    signature: '(number+) -> number',
-    evaluate: (args: readonly Expression[]) => {
-      const vals = args.map(numVal).filter((v): v is number => v !== null);
-      const divisor = sample ? vals.length - 1 : vals.length;
-      if (divisor < 1) return ce.symbol('NaN');
-      const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
-      const variance = vals.reduce((s, v) => s + (v - mean) ** 2, 0) / divisor;
-      return ce.number(Math.sqrt(variance));
-    },
-  });
-  ce.declare('stdev', standardDeviation(true));
-  ce.declare('stdevp', standardDeviation(false));
-
-  // n! as Γ(n+1), like Desmos: 3.5! ≈ 11.63, and negative integers are
-  // undefined. The built-in Factorial truncates non-integers (3.5! = 24).
-  // `fact` is the same function for the `(…)!` form, see rewriteFactorials.
-  const factorialOf = (args: readonly Expression[]) => {
-    const n = numVal(args[0]);
-    if (n === null) return undefined;
-    if (Number.isInteger(n) && n >= 0) return ce.number(factorial(n));
-    if (Number.isInteger(n)) return ce.symbol('NaN');
-    return ce.box(['Gamma', n + 1]).N();
-  };
-  ce.declare('Factorial', { signature: '(number) -> number', evaluate: factorialOf });
-  ce.declare('fact', { signature: '(number) -> number', evaluate: factorialOf });
+  // τ = 2π.
+  ce.assign('tau', ce.box(['Multiply', 2, 'Pi']).N());
 
   // Symbolic helpers offered by the signature help. Undeclared, the CE reads
   // `simplify(x+x)` as the product simplify·(x+x).

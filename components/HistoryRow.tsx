@@ -5,7 +5,7 @@ import MathField from './MathField';
 import { useSignatureHelp } from './SignatureHelp';
 import type { MathQuillHandlers } from '@/lib/loadMathQuill';
 import StaticMath from './StaticMath';
-import { functionOperatorNames } from '@/lib/functionHints';
+import { AUTO_COMMANDS, AUTO_OPERATOR_NAMES } from '@/lib/shortcuts';
 import type { Entry } from './Calculator';
 import type { FieldHandle } from '@/types/mathfield';
 
@@ -13,8 +13,8 @@ import type { FieldHandle } from '@/types/mathfield';
 const MATH_STYLE = { fontSize: '20px' } as const;
 
 const FIELD_OPTIONS = {
-  autoOperatorNames: `sin cos tan ln log ans ${functionOperatorNames}`,
-  autoCommands: 'pi theta',
+  autoOperatorNames: AUTO_OPERATOR_NAMES,
+  autoCommands: AUTO_COMMANDS,
 };
 
 interface Props {

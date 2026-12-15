@@ -186,3 +186,26 @@ describe('evaluateLatex', () => {
     expect(rad(latex)).toBe(expected);
   });
 });
+
+describe('typed functions', () => {
+  const call = (name: string, args: string) => `${name}\\left(${args}\\right)`;
+
+  it('does not treat hyperbolic functions as angles', () => {
+    for (const latex of [call('\\sinh', '1'), call('\\operatorname{csch}', '1'), call('\\operatorname{arcsinh}', '1')]) {
+      expect(deg(latex)).toBe(rad(latex));
+    }
+    expect(deg(call('\\sinh', '1'))).toBe('1.175201194');
+  });
+
+  it.each([
+    [call('\\operatorname{arccot}', '1'), '45'],
+    [call('\\operatorname{arccot}', '-1'), '135'],
+    [call('\\operatorname{sign}', '-3'), '-1'],
+    [call('\\operatorname{mod}', '-7,3'), '2'],
+    [call('\\operatorname{total}', '1,5,3'), '9'],
+    [call('\\operatorname{var}', '1,2,3,4'), '1.666666667'],
+    ['\\tau', '6.283185307'],
+  ])('computes %s in degrees', (latex, expected) => {
+    expect(deg(latex)).toBe(expected);
+  });
+});
