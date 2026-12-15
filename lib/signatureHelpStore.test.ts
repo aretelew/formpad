@@ -76,6 +76,13 @@ describe('signature help store', () => {
     expect(store.key('Enter', false)).toBeNull();
   });
 
+  it('acts on the latest edit at once, so a fast Tab never completes a stale list', () => {
+    const store = suggesting('fl');
+    store.cursorMoved('flx', typedName('flx'));
+    expect(store.getSnapshot().help).toBeNull();
+    expect(store.key('Tab', false)).toBeNull();
+  });
+
   it('leaves the arrows and Tab to the field inside a call', () => {
     const store = createSignatureHelpStore();
     store.cursorMoved('round(', insideCall('round'));
