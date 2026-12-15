@@ -113,6 +113,27 @@ function toKatexLatex(latex: string): string {
   );
 }
 
+// Empty slots MathQuill leaves while typing: `\frac{1}{}`, `\sqrt{}`, `\left(\right)`.
+const EMPTY_GROUP = /\{\s*\}/g;
+const EMPTY_BRACKETS = /\\left(\(|\[|\|)\s*\\right(\)|\]|\|)/g;
+
+/**
+ * Whether `latex` can't be read only because it isn't finished: filling its
+ * empty slots, or adding a number at the end, would make it valid. `2+`,
+ * `\frac{1}{}` and `x=` are unfinished; `2+*3` and `2)` are errors.
+ */
+export function isIncomplete(latex: string): boolean {
+  try {
+    const ce = getCE();
+    const read = (l: string) => ce.parse(rewritePercentOf(rewriteFactorials(l))).isValid;
+    if (read(latex)) return false;
+    const filled = latex.replace(EMPTY_GROUP, '{1}').replace(EMPTY_BRACKETS, '\\left$1 1\\right$2');
+    return read(filled) || read(`${filled}1`);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Evaluates `latex`. Returns 'Undefined' for a valid expression with no
  * value (1/0), and null for one the CE can't read (`1+`).
