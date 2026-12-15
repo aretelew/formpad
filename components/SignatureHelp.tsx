@@ -12,8 +12,8 @@ import type { FieldHandle } from '@/types/mathfield';
 // signature has a line on what the function does under it. As in an IDE, the
 // signature follows the cursor, but suggestions show only while typing: moving
 // the cursor closes them. Up and Down (or the pointer) select a suggestion,
-// starting from the first; Tab, Enter or a click completes it. Escape hides the
-// popup until the next edit or cursor move.
+// starting from the first; Tab or a click completes it (Enter still evaluates
+// the row). Escape hides the popup until the next edit or cursor move.
 //
 // Pass `onCursorMove` as the field's `cursorMove` handler, and render `popup`.
 // `containerRef` holds the field; its key and focus events are listened to.
@@ -105,8 +105,8 @@ export function useSignatureHelp(
         consume();
         const step = e.key === 'ArrowDown' ? 1 : -1;
         select((s.selected + step + help.matches.length) % help.matches.length);
-      } else if (((e.key === 'Tab' && !e.shiftKey) || e.key === 'Enter') && fieldRef.current) {
-        // Enter completes instead of evaluating the row.
+      } else if (e.key === 'Tab' && !e.shiftKey && fieldRef.current) {
+        // Only Tab completes: Enter always evaluates the row.
         consume();
         complete(fieldRef.current, help, help.matches[s.selected] ?? help.matches[0]);
       }
