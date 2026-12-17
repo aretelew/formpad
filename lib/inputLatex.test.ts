@@ -40,7 +40,7 @@ describe('isStillTyping', () => {
 
 describe('toComputeEngineLatex', () => {
   it.each([
-    ['5\\%\\operatorname{of}20', '5\\%\\cdot 20'],
+    ['5\\%\\operatorname{of}20', '{5}\\%\\cdot 20'],
     ['\\int_{ }^{ }x\\,dx', '\\int x\\,dx'],
     ['lim_{x\\to0}x', '\\lim_{x\\to0}x'],
     ['\\lim_{x\\to0}x', '\\lim_{x\\to0}x'],

@@ -5,7 +5,11 @@ import { Undo2, Redo2, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { FieldHandle } from '@/types/mathfield';
 import { insertFunctionCall, operatorName } from '@/lib/functionHints';
+import type { Modes } from '@/lib/modes';
 import StaticMath from './StaticMath';
+import Segmented from './Segmented';
+import ModeSettings from './ModeSettings';
+import { pressHandlers } from './press';
 
 type Tab = 'main' | 'abc' | 'advanced';
 type Variant = 'fn' | 'op' | 'dark' | 'blue';
@@ -13,8 +17,8 @@ type Variant = 'fn' | 'op' | 'dark' | 'blue';
 interface Props {
   mathfieldRef: React.RefObject<FieldHandle | null>;
   commitRef: React.RefObject<(() => void) | null>;
-  angleMode: 'RAD' | 'DEG';
-  onAngleModeChange: (mode: 'RAD' | 'DEG') => void;
+  modes: Modes;
+  onModesChange: (modes: Modes) => void;
   onClearHistory: () => void;
   canUndo: boolean;
   canRedo: boolean;
@@ -78,7 +82,7 @@ function Key({
   return (
     <button
       aria-label={face.ariaLabel}
-      onPointerDown={(e) => { e.preventDefault(); onPress(); }}
+      {...pressHandlers(onPress)}
       className={cn(
         'flex items-center justify-center rounded font-math text-base select-none cursor-pointer',
         'h-11 active:brightness-75',
@@ -109,7 +113,7 @@ function Sup({ children }: { children: React.ReactNode }) {
 
 // ── Main component ───────────────────────────────────────────────────────────
 
-export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleModeChange, onClearHistory, canUndo, canRedo, onUndo, onRedo }: Props) {
+export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, onClearHistory, canUndo, canRedo, onUndo, onRedo }: Props) {
   const [tab, setTab] = useState<Tab>('main');
   const [shifted, setShifted] = useState(false);
 
@@ -125,46 +129,17 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
   // ── Toolbar ────────────────────────────────────────────────────────────────
 
   const toolbar = (
-    <div className="flex items-center px-2 py-2 border-b border-border bg-card gap-2.5 text-xs">
-      <div className="flex rounded overflow-hidden border border-border font-medium text-[10px]">
-        {(['main', 'abc', 'advanced'] as Tab[]).map((t, i) => (
-          <button
-            key={t}
-            onPointerDown={(e) => { e.preventDefault(); setTab(t); }}
-            className={cn(
-              'px-2.5 py-1.5 cursor-pointer',
-              i > 0 && 'border-l border-border',
-              tab === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
+    // One row even on a phone, with no room to spare: nothing shrinks, and
+    // ml-auto (not a spacer, which would add a gap) pushes the rest right.
+    <div className="flex items-center px-2 py-2 border-b border-border bg-card gap-1.5 sm:gap-2.5 text-xs [&>*]:shrink-0">
+      <Segmented label="Keys" className="font-medium" options={['main', 'abc', 'advanced'] as const} value={tab} onChange={setTab} />
 
-      <div className="flex-1" />
-
-      {/* RAD / DEG toggle */}
-      <div className="flex rounded overflow-hidden border border-border font-bold text-[10px]">
-        {(['RAD', 'DEG'] as const).map((mode, i) => (
-          <button
-            key={mode}
-            onPointerDown={(e) => { e.preventDefault(); onAngleModeChange(mode); }}
-            className={cn(
-              'px-2.5 py-1.5 cursor-pointer',
-              i > 0 && 'border-l border-border',
-              angleMode === mode ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {mode}
-          </button>
-        ))}
-      </div>
+      <ModeSettings className="ml-auto" modes={modes} onModesChange={onModesChange} />
 
       {/* Undo / Redo pair */}
       <div className="flex rounded overflow-hidden border border-border text-muted-foreground">
         <button
-          onPointerDown={(e) => { e.preventDefault(); onUndo(); }}
+          {...pressHandlers(onUndo)}
           disabled={!canUndo}
           className={cn(
             'px-2.5 py-1.5 border-r border-border',
@@ -175,7 +150,7 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
           <Undo2 size={12} />
         </button>
         <button
-          onPointerDown={(e) => { e.preventDefault(); onRedo(); }}
+          {...pressHandlers(onRedo)}
           disabled={!canRedo}
           className={cn(
             'px-2.5 py-1.5',
@@ -188,8 +163,8 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
       </div>
 
       <button
-        onPointerDown={(e) => { e.preventDefault(); onClearHistory(); }}
-        className="border border-border rounded px-2.5 py-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+        {...pressHandlers(onClearHistory)}
+        className="border border-border rounded px-2.5 py-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground cursor-pointer whitespace-nowrap"
       >
         clear all
       </button>

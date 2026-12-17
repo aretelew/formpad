@@ -7,6 +7,10 @@ import { isUnfinishedCall } from './functionHints';
 const REWRITES: [RegExp, string][] = [
   // Desmos's "a % of b" is a/100 · b.
   [/\\%\s*(?:\\operatorname\{of\}|of)/g, '\\%\\cdot '],
+  // The CE reads a number written right before % as a decimal (50% → 0.5),
+  // which is never exact. In braces, % reaches the calculator's own percent
+  // (lib/engineFunctions.ts), which divides by 100: 50% → 1/2.
+  [/(?<![\d.])(\d+(?:\.\d*)?|\.\d+)\\%/g, '{$1}\\%'],
   // A ∫ whose bounds were left empty is indefinite.
   [/\\int_\{\s*\}\^\{\s*\}/g, '\\int '],
   // The keypad writes lim as the letters "lim".

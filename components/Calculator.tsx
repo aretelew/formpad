@@ -3,9 +3,10 @@
 import { useState, useRef, useEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
 import HistoryArea from './HistoryArea';
 import Keypad from './Keypad';
-import { evaluateRows, type Row, type RowResult } from '@/lib/evaluateRows';
+import { evaluateRows, type Row, type RowResult, type Switched } from '@/lib/evaluateRows';
 import { giacVersion, subscribeToGiac, warmUpGiac } from '@/lib/giac/client';
 import { operatorName } from '@/lib/functionHints';
+import { DEFAULT_MODES, type Modes } from '@/lib/modes';
 import { UndoHistory, type Change } from '@/lib/undoHistory';
 import type { FieldHandle } from '@/types/mathfield';
 
@@ -22,13 +23,29 @@ export default function Calculator() {
   const [rows, setRowsState] = useState<Row[]>(() => [makeRow()]);
   // The rows as of the last change, read by handlers without waiting for a render.
   const rowsRef = useRef(rows);
-  const [angleMode, setAngleMode] = useState<'RAD' | 'DEG'>('DEG');
+  const [modes, setModes] = useState<Modes>(DEFAULT_MODES);
+  // Rows switched to the form the number format doesn't pick (their icon after
+  // the result). Changing the number format starts every row over from it.
+  const [switched, setSwitched] = useState<Switched>(() => new Set());
   // Changes when Giac answers a solve, so the rows waiting on it are evaluated again.
   const giacAnswers = useSyncExternalStore(subscribeToGiac, giacVersion, () => 0);
   const entries = useMemo<Entry[]>(() => {
-    const results = evaluateRows(rows, angleMode);
+    const results = evaluateRows(rows, modes, switched);
     return rows.map((row, i) => ({ ...row, ...results[i] }));
-  }, [rows, angleMode, giacAnswers]);
+  }, [rows, modes, switched, giacAnswers]);
+
+  const handleModesChange = useCallback((next: Modes) => {
+    if (next.numberFormat !== modes.numberFormat) setSwitched(new Set());
+    setModes(next);
+  }, [modes.numberFormat]);
+
+  const handleSwitchForm = useCallback((id: number) => {
+    setSwitched((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }, []);
 
   // Once solve is typed (MathQuill writes the word as SOLVE_LATEX), Giac
   // starts loading while the equation is still being written.
@@ -174,13 +191,14 @@ export default function Calculator() {
         onDelete={handleDelete}
         onFocus={handleFocus}
         onNavigate={handleNavigate}
+        onSwitchForm={handleSwitchForm}
         registerField={registerField}
       />
       <Keypad
         mathfieldRef={activeMfRef}
         commitRef={activeCommitRef}
-        angleMode={angleMode}
-        onAngleModeChange={setAngleMode}
+        modes={modes}
+        onModesChange={handleModesChange}
         onClearHistory={handleClearHistory}
         canUndo={canUndo}
         canRedo={canRedo}

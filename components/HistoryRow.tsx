@@ -30,6 +30,7 @@ interface Props {
   onDelete: (id: number) => void;
   onFocus: (id: number) => void;
   onNavigate: (id: number, direction: 'up' | 'down') => void;
+  onSwitchForm: (id: number) => void;
   registerField: (id: number, handle: FieldHandle | null) => void;
 }
 
@@ -41,6 +42,7 @@ export default function HistoryRow({
   onDelete,
   onFocus,
   onNavigate,
+  onSwitchForm,
   registerField,
 }: Props) {
   const mfHandleRef = useRef<FieldHandle | null>(null);
@@ -115,7 +117,13 @@ export default function HistoryRow({
         />
         {signatureHelp.popup}
       </div>
-      <ResultView result={entry.result} source={entry.source} style={MATH_STYLE} />
+      <ResultView
+        result={entry.result}
+        source={entry.source}
+        showsExact={entry.showsExact}
+        onSwitchForm={() => onSwitchForm(entry.id)}
+        style={MATH_STYLE}
+      />
     </div>
   );
 }

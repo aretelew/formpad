@@ -36,7 +36,9 @@ const variance = (sample: boolean) => (...values: number[]) => {
 const sampleVariance = variance(true);
 const populationVariance = variance(false);
 
-const list = (evaluate: (...values: number[]) => number): DesmosFunction => ({ params: 'number+', evaluate });
+// Takes its values one by one or as lists: stdev(1,2,3) or stdev([1,2,3]).
+export const LIST_PARAMS = '(number | list<number>)+';
+const list = (evaluate: (...values: number[]) => number): DesmosFunction => ({ params: LIST_PARAMS, evaluate });
 
 /**
  * Keyed by the Compute Engine's name for the function: its own name where we
@@ -50,6 +52,4 @@ export const DESMOS_FUNCTIONS: Record<string, DesmosFunction> = {
 
   stdev: list((...values) => Math.sqrt(sampleVariance(...values))),
   stdevp: list((...values) => Math.sqrt(populationVariance(...values))),
-  // The CE reads \operatorname{total} as Σ.
-  total: { ...list((...values) => values.reduce((s, v) => s + v, 0)), latex: '\\operatorname{total}' },
 };

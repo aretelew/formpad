@@ -1,5 +1,14 @@
-import { ComputeEngine, isFunction, isString, isSymbol, type Expression } from '@cortex-js/compute-engine';
+import {
+  ComputeEngine,
+  isFunction,
+  isString,
+  isSymbol,
+  type Expression,
+  type MathJsonExpression,
+} from '@cortex-js/compute-engine';
 import { extendEngine, PENDING } from './engineFunctions';
+import { exactForm } from './exactForm';
+import type { AngleMode } from './modes';
 import { isStillTyping, toComputeEngineLatex } from './inputLatex';
 
 let _ce: ComputeEngine | null = null;
@@ -28,14 +37,23 @@ export function formatNumber(value: number): string {
 }
 
 export type Evaluation = {
-  /** LaTeX to show after "=". */
+  /** LaTeX to show after "=", in decimals. */
   display: string;
+  /**
+   * LaTeX to show in exact mode (5/6, 2√2), where it differs from `display`;
+   * null where the result has no simple exact form (sin 1) or the row
+   * already is that form (1/2, π), which the decimal says more about.
+   */
+  exact: string | null;
   /** The value, for `ans` and variables; null for a symbolic result. */
-  value: number | null;
+  value: Value | null;
 };
 
+/** A value `ans` or a variable stands for: exact (1/3, as MathJSON) where it has a simple exact form. */
+export type Value = MathJsonExpression;
+
 /** Values to substitute, keyed by the CE's symbol name (`a`, `x_1`, `ans`). */
-export type Variables = Record<string, number>;
+export type Variables = Record<string, Value>;
 
 /** The symbol `latex` names, if it is free to define: `x_{1}` → `x_1`, but not `e` or `\pi`. */
 export function symbolName(latex: string): string | null {
@@ -59,8 +77,8 @@ function toKatexLatex(latex: string): string {
 }
 
 // Every read of the user's LaTeX goes through the same rewrites.
-function parse(latex: string): Expression {
-  return getCE().parse(toComputeEngineLatex(latex));
+function parse(latex: string, options?: { form: 'raw' }): Expression {
+  return getCE().parse(toComputeEngineLatex(latex), options);
 }
 
 // A solve still waiting for Giac, wherever it sits in the expression.
@@ -84,37 +102,54 @@ function readableOnceFinished(latex: string): boolean {
  */
 export function evaluateLatex(
   latex: string,
-  angleMode: 'RAD' | 'DEG',
+  angle: AngleMode,
   variables: Variables = {},
 ): Evaluation | 'Undefined' | 'Unfinished' | 'Pending' | null {
   try {
     if (isStillTyping(latex)) return 'Unfinished';
     const ce = getCE();
 
-    ce.angularUnit = angleMode === 'DEG' ? 'deg' : 'rad';
+    ce.angularUnit = angle === 'DEG' ? 'deg' : 'rad';
 
     let expr = parse(latex);
     if (!expr.isValid) return readableOnceFinished(latex) ? 'Unfinished' : null;
     const known = Object.keys(variables).filter((name) => expr.unknowns.includes(name));
-    if (known.length) expr = expr.subs(Object.fromEntries(known.map((name) => [name, ce.number(variables[name])])));
+    if (known.length) expr = expr.subs(Object.fromEntries(known.map((name) => [name, ce.box(variables[name])])));
 
-    // Keep symbolic results exact: N() would show √(2x) as 1.414√x. Closed
-    // expressions are evaluated first, then approximated.
-    const result = expr.unknowns.length ? expr.evaluate() : expr.evaluate().N();
-    if (result.errors.some(isPending)) return 'Pending';
+    // The CE evaluates exactly (1/2 + 1/3 is 5/6); a closed result is also
+    // approximated. A symbolic one stays exact: N() would show √(2x) as 1.414√x.
+    const exact = expr.evaluate();
+    if (exact.errors.some(isPending)) return 'Pending';
     // A function that failed, such as a solve the CE couldn't do.
-    if (!result.isValid) return null;
-    const val = result.valueOf();
+    if (!exact.isValid) return null;
 
-    if (typeof val === 'number') {
-      if (!isFinite(val)) return 'Undefined';
-      return { display: formatNumber(val), value: val };
+    // A list of numbers, such as solve's roots: [2, −2]. (Not approximated
+    // whole: a solve's variable counts as an unknown of the row.)
+    if (isFunction(exact) && exact.operator === 'List') {
+      const values = exact.ops.map((item) => item.N().valueOf());
+      if (values.every((value): value is number => typeof value === 'number' && isFinite(value))) {
+        const forms = exact.ops.map(exactForm);
+        const list = (items: string[]) => `\\left[${items.join(',\\ ')}\\right]`;
+        return {
+          display: list(values.map(formatNumber)),
+          exact: forms.some(Boolean) ? list(forms.map((form, i) => toKatexLatex(form ?? formatNumber(values[i])))) : null,
+          value: null,
+        };
+      }
     }
 
-    // A list of numbers, such as solve's roots: [2, −2].
-    const items = isFunction(result) && result.operator === 'List' ? result.ops.map((item) => item.valueOf()) : null;
-    if (items?.every((item): item is number => typeof item === 'number' && isFinite(item))) {
-      return { display: `\\left[${items.map(formatNumber).join(',\\ ')}\\right]`, value: null };
+    const result = expr.unknowns.length ? exact : exact.N();
+    const val = result.valueOf();
+    if (typeof val === 'number') {
+      if (!isFinite(val)) return 'Undefined';
+      const form = exactForm(exact);
+      // The row already written as its exact form (1/2, π^2) shows its decimal.
+      const restated = form !== null && form === parse(latex, { form: 'raw' }).latex;
+      return {
+        display: formatNumber(val),
+        exact: form && !restated ? toKatexLatex(form) : null,
+        value: form ? exact.json : val,
+      };
     }
 
     // Like Desmos with complex mode off (its default): no real value, no result.
@@ -123,7 +158,7 @@ export function evaluateLatex(
     // For non-numeric results (symbolic), return the LaTeX representation
     const latex_out = toKatexLatex(result.latex);
     if (latex_out && latex_out !== 'Undefined' && latex_out !== 'NaN' && !latex_out.includes('infty')) {
-      return { display: latex_out, value: null };
+      return { display: latex_out, exact: null, value: null };
     }
 
     return 'Undefined';

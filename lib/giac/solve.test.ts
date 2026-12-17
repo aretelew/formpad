@@ -5,8 +5,10 @@ import { readSolution, solveCommand } from './solve';
 describe('solveCommand', () => {
   const ce = new ComputeEngine();
 
-  it('asks for the roots as found, then as decimals', () => {
-    expect(solveCommand(ce.parse('2x=1').json, 'x')).toBe('(S->[S,evalf(S)])(solve(((2)*(v_x))=(1),v_x))');
+  it('asks for each root in LaTeX, as found, then the roots as decimals', () => {
+    expect(solveCommand(ce.parse('2x=1').json, 'x')).toBe(
+      '(S->[map(S,r->latex(r)),evalf(S)])(solve(((2)*(v_x))=(1),v_x))'
+    );
   });
 
   it('is null where the equation can’t be written in Giac', () => {
@@ -16,28 +18,49 @@ describe('solveCommand', () => {
 });
 
 describe('readSolution', () => {
-  it('reads the decimals, smallest first', () => {
-    expect(readSolution('[list[3,-√2],list[3.0,-1.41421356237]]')).toEqual({ roots: [-1.41421356237, 3] });
+  it('reads each root, exact where Giac found it exactly, smallest first', () => {
+    expect(readSolution('[["3","-\\sqrt{2}"],list[3.0,-1.41421356237]]')).toEqual({
+      roots: [
+        { value: -1.41421356237, latex: '-\\sqrt{2}' },
+        { value: 3, latex: '3' },
+      ],
+    });
     expect(readSolution('[[],[]]')).toEqual({ roots: [] });
-    expect(readSolution('[list[-10^15,10^15],list[-1e+15,1e+15]]')).toEqual({ roots: [-1e15, 1e15] });
+  });
+
+  it('reads Giac’s negative numbers, \\mathrm{-2}, as LaTeX', () => {
+    expect(readSolution('[["\\frac{\\mathrm{-2}}{3}"],list[-0.666666666667]]')).toEqual({
+      roots: [{ value: -0.666666666667, latex: '\\frac{{-2}}{3}' }],
+    });
   });
 
   it('keeps exact roots as they are, however small', () => {
-    expect(readSolution('[list[1/1000000000000,1],list[1e-12,1.0]]')).toEqual({ roots: [1e-12, 1] });
+    expect(readSolution('[["\\frac{1}{1000000000000}","1"],list[1e-12,1.0]]')).toEqual({
+      roots: [
+        { value: 1e-12, latex: '\\frac{1}{1000000000000}' },
+        { value: 1, latex: '1' },
+      ],
+    });
   });
 
-  it('drops the noise of roots found numerically', () => {
-    const found = 'list[-359.999999999,-270.0,4.85791564534e-13,90.0]';
-    expect(readSolution(`[${found},${found}]`)).toEqual({ roots: [-359.999999999, -270, 0, 90] });
-    const repeated = 'list[3.0,-1.0,3.00000000001]';
-    expect(readSolution(`[${repeated},${repeated}]`)).toEqual({ roots: [-1, 3] });
+  it('gives a root found numerically no exact form, and drops its noise', () => {
+    const found = ['-359.999999999', '-270.0', '4.85791564534e-13', '90.0'];
+    const output = `[[${found.map((root) => `"${root}"`).join(',')}],list[${found.join(',')}]]`;
+    expect(readSolution(output)).toEqual({
+      roots: [-359.999999999, -270, 0, 90].map((value) => ({ value, latex: null })),
+    });
+    expect(readSolution('[["3.0","-1.0","3.00000000001"],list[3.0,-1.0,3.00000000001]]')).toEqual({
+      roots: [-1, 3].map((value) => ({ value, latex: null })),
+    });
+    // Of two copies of a root, the symbolic one is kept.
+    expect(readSolution('[["1.0","1"],list[1.0,1.0]]')).toEqual({ roots: [{ value: 1, latex: '1' }] });
   });
 
   it('fails on an error, or anything that is not a number', () => {
     expect(readSolution('GIAC_ERROR: Unable to isolate function floor')).toEqual({
       error: 'Unable to isolate function floor',
     });
-    expect(readSolution('[list[v_x],list[v_x]]')).toHaveProperty('error');
+    expect(readSolution('[["v_x"],list[v_x]]')).toHaveProperty('error');
     expect(readSolution('list[2.0]')).toHaveProperty('error');
   });
 });
