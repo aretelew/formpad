@@ -10,6 +10,20 @@
 class MathElement extends MQNode {
   finalizeInsert(options: CursorOptions, cursor: Cursor) {
     var self = this;
+    self.finalizeContents(options, cursor);
+    var selfR = self[R];
+    var selfL = self[L];
+    if (selfR) selfR.siblingCreated(options, L);
+    if (selfL) selfL.siblingCreated(options, R);
+    self.bubble(function (node) {
+      node.reflow();
+      return undefined;
+    });
+  }
+  // formpad: finalizeInsert for this node and what is in it, without telling
+  // its siblings or reflowing its ancestors (services/derivative.ts).
+  finalizeContents(options: CursorOptions, cursor: Cursor) {
+    var self = this;
     self.postOrder(function (node) {
       node.finalizeTree(options);
     });
@@ -27,14 +41,6 @@ class MathElement extends MQNode {
 
     self.postOrder(function (node) {
       node.reflow();
-    });
-    var selfR = self[R];
-    var selfL = self[L];
-    if (selfR) selfR.siblingCreated(options, L);
-    if (selfL) selfL.siblingCreated(options, R);
-    self.bubble(function (node) {
-      node.reflow();
-      return undefined;
     });
   }
   // If the maxDepth option is set, make sure

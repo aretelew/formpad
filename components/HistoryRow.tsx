@@ -17,6 +17,9 @@ const FIELD_OPTIONS = {
   autoCommands: AUTO_COMMANDS,
   // "3%" reads "3% of", as the keypad's % key writes it and Desmos types it.
   typingPercentWritesPercentOf: true,
+  // ^ and _ need something on their left, as in Desmos: in an empty exponent
+  // they do nothing, rather than nesting another empty exponent inside it.
+  supSubsRequireOperand: true,
 };
 
 interface Props {

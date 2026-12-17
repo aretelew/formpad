@@ -370,17 +370,19 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
         <Key className="flex-1" variant="fn"
           ariaLabel="definite integral"
           latex={String.raw`\int_a^b`}
-          onPress={() => { write(mf(), '\\integral_{}^{} d'); keystroke(mf(), 'Left'); }}
+          // Into the lower limit; Tab then goes to the upper one, then the body.
+          onPress={() => { write(mf(), '\\integral_{}^{} d'); keystroke(mf(), 'Left Left Down'); }}
         />
         <Key className="flex-1" variant="fn"
           ariaLabel="derivative"
           latex={String.raw`\frac{d}{dx}`}
-          onPress={() => write(mf(), '\\frac{d}{d}')}
+          // Into the denominator, after its d, to type the variable.
+          onPress={() => { write(mf(), '\\frac{d}{d}'); keystroke(mf(), 'Left'); }}
         />
         <Key className="flex-1" variant="fn"
           ariaLabel="partial derivative"
           latex={String.raw`\frac{\partial}{\partial x}`}
-          onPress={() => write(mf(), '\\frac{\\partial}{\\partial}')}
+          onPress={() => { write(mf(), '\\frac{\\partial}{\\partial}'); keystroke(mf(), 'Left'); }}
         />
         <Key className="flex-1" variant="fn"
           ariaLabel="nth derivative"
@@ -402,12 +404,13 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
         <Key className="flex-1" variant="fn"
           ariaLabel="sum"
           latex={String.raw`\sum`}
-          onPress={() => write(mf(), '\\sum_{}^{}')}
+          // Into the lower limit; Tab then goes to the upper one, then the body.
+          onPress={() => { write(mf(), '\\sum_{}^{}'); keystroke(mf(), 'Left Down'); }}
         />
         <Key className="flex-1" variant="fn"
           ariaLabel="product"
           latex={String.raw`\prod`}
-          onPress={() => write(mf(), '\\prod_{}^{}')}
+          onPress={() => { write(mf(), '\\prod_{}^{}'); keystroke(mf(), 'Left Down'); }}
         />
         {['solve', 'simplify', 'factor', 'expand'].map(namedCallKey)}
       </div>

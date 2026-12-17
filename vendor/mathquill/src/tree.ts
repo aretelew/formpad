@@ -427,6 +427,16 @@ class NodeBase {
   siblingDeleted(_options: CursorOptions, _dir: Direction) {}
   siblingCreated(_options: CursorOptions, _dir: Direction) {}
   finalizeInsert(_options: CursorOptions, _cursor: Cursor) {}
+
+  /** formpad: make `block`'s children (parsed LaTeX) this node's, in the tree
+   *  and the DOM, in place of what it had. Finalize them next. */
+  replaceContents(block: MQNode) {
+    this.setEnds({ [L]: 0, [R]: 0 });
+    block.children().adopt(this.getSelfNode(), 0, 0);
+    const frag = this.domFrag();
+    frag.children().remove();
+    frag.oneElement().appendChild(block.html());
+  }
   fixDigitGrouping(_opts: CursorOptions) {}
   writeLatex(_cursor: Cursor, _latex: string) {}
   write(_cursor: Cursor, _ch: string) {}

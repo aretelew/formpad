@@ -62,12 +62,16 @@ class MQNode extends NodeBase {
 
       // Tab or Esc -> go one block right if it exists, else escape right.
       case 'Esc':
-      case 'Tab':
         ctrlr.escapeDir(R, key, e);
+        return;
+      case 'Tab':
+        ctrlr.tabDir(R, key, e);
         return;
 
       // Shift-Tab -> go one block left if it exists, else escape left.
       case 'Shift-Tab':
+        ctrlr.tabDir(L, key, e);
+        return;
       case 'Shift-Esc':
         ctrlr.escapeDir(L, key, e);
         return;
@@ -338,6 +342,14 @@ class Controller_keystroke extends Controller_focusBlur {
     cursor.clearSelection();
     cursor.parent.moveOutOf(dir, cursor);
     cursor.controller.aria.alert();
+    return this.notify('move');
+  }
+  // formpad: Tab and Shift-Tab follow a derivative's own order
+  // (services/derivative.ts); anywhere else they escape, as Esc does.
+  tabDir(dir: Direction, key: string, e?: KeyboardEvent) {
+    if (!derivativeTab(this.cursor, dir)) return this.escapeDir(dir, key, e);
+    e?.preventDefault();
+    this.cursor.controller.aria.alert();
     return this.notify('move');
   }
   moveDir(dir: Direction) {
