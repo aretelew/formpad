@@ -1,7 +1,7 @@
 // What the calculator adds to the Compute Engine.
 
-import { isExpression, isSymbol, type ComputeEngine, type Expression } from '@cortex-js/compute-engine';
-import { DESMOS_FUNCTIONS } from './desmosFunctions';
+import { isExpression, isFunction, isSymbol, type ComputeEngine, type Expression, type MathJsonExpression } from '@cortex-js/compute-engine';
+import { DESMOS_FUNCTIONS, LIST_PARAMS } from './desmosFunctions';
 import { askGiac } from './giac/client';
 import { hasDecimal } from './exactForm';
 import { readSolution, rootExpression, solveCommand } from './giac/solve';
@@ -11,6 +11,11 @@ import { readSolution, rootExpression, solveCommand } from './giac/solve';
  * through whatever contains the solve (solve(…)+1), to the result's errors.
  */
 export const PENDING = 'formpad-giac-pending';
+
+// A list argument stands for its items: stdev([1,2,3]) is stdev(1,2,3).
+function spreadLists(args: readonly Expression[]): Expression[] {
+  return args.flatMap((arg) => (isFunction(arg) && arg.operator === 'List' ? [...arg.ops] : [arg]));
+}
 
 function numVal(arg: Expression): number | null {
   const v = arg.N().valueOf();
@@ -26,21 +31,40 @@ export function extendEngine(ce: ComputeEngine): void {
   const entries = Object.entries(DESMOS_FUNCTIONS).flatMap(([name, fn]) =>
     fn.latex ? [{ name, latexTrigger: fn.latex, kind: 'function' as const }] : []
   );
+  // The CE reads \operatorname{total} as Σ.
+  entries.push({ name: 'total', latexTrigger: '\\operatorname{total}', kind: 'function' });
   const { latexSyntax } = ce;
   if (!latexSyntax?.addEntries) throw new Error('The Compute Engine has no LaTeX dictionary to extend.');
-  latexSyntax.addEntries(entries);
+  latexSyntax.addEntries([
+    ...entries,
+    // x% is x/100, exactly: the CE's own percent gives the decimal 0.5 for 50%.
+    // A number right before % only reaches this in braces (lib/inputLatex.ts).
+    {
+      kind: 'postfix',
+      latexTrigger: '\\%',
+      precedence: 740,
+      parse: (_parser: unknown, operand: MathJsonExpression): MathJsonExpression => ['Divide', operand, 100],
+    },
+  ]);
 
   for (const [name, fn] of Object.entries(DESMOS_FUNCTIONS)) {
     ce.declare(name, {
       signature: `(${fn.params}) -> number`,
       evaluate: (args: readonly Expression[]) => {
-        const values = args.map(numVal);
+        const values = spreadLists(args).map(numVal);
         // undefined leaves the call symbolic: round(x) stays round(x).
         if (!values.every((v): v is number => v !== null)) return undefined;
         return ce.number(fn.evaluate(...values));
       },
     });
   }
+
+  // total(values) is their sum, by the CE, so it is exact where they are:
+  // total(1/2, 1/3) is 5/6.
+  ce.declare('total', {
+    signature: `(${LIST_PARAMS}) -> number`,
+    evaluate: (args: readonly Expression[]) => ce.function('Add', spreadLists(args)).evaluate(),
+  });
 
   // τ = 2π.
   ce.assign('tau', ce.box(['Multiply', 2, 'Pi']));

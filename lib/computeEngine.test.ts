@@ -35,6 +35,13 @@ describe('exact forms', () => {
     expect(exact('0.5+\\frac{1}{3}')).toBeNull();
   });
 
+  it('stop at integers of four digits, where a fraction stops being easier to read', () => {
+    expect(exact('\\frac{1}{9999}+0')).toBe('\\frac{1}{9999}');
+    expect(exact('\\frac{1}{10000}+0')).toBeNull();
+    // 1/7 + 2/11 + 3/13 − 1/17 = 8451/17017: shown as its decimal.
+    expect(exact('\\frac{1}{7}+\\frac{2}{11}+\\frac{3}{13}-\\frac{1}{17}')).toBeNull();
+  });
+
   it('are none for a row already written as one: its decimal says more', () => {
     for (const latex of ['\\frac{1}{2}', '\\pi', '\\sqrt{2}', '\\pi^{2}']) expect(exact(latex), latex).toBeNull();
     expect(exact('\\frac{2}{4}')).toBe('\\frac{1}{2}');
@@ -211,6 +218,25 @@ describe('evaluateLatex', () => {
 
   it('reads "a % of b" as a/100 · b', () => {
     expect(rad('20\\%\\operatorname{of}50')).toBe('10');
+  });
+
+  it('adds with total exactly, and takes lists in total and stdev', () => {
+    const total = (args: string) => `\\operatorname{total}\\left(${args}\\right)`;
+    expect(exact(total('\\frac{1}{2},\\frac{1}{3}'))).toBe('\\frac{5}{6}');
+    expect(exact(total('\\left[\\frac{1}{2},\\frac{1}{3}\\right]'))).toBe('\\frac{5}{6}');
+    expect(rad(total('\\left[1,5\\right],3'))).toBe('9');
+    expect(rad('\\operatorname{stdev}\\left(\\left[1,2,3\\right]\\right)')).toBe('1');
+  });
+
+  it('reads x% as x/100, exactly', () => {
+    expect(rad('50\\%')).toBe('0.5');
+    expect(exact('50\\%+\\frac{1}{3}')).toBe('\\frac{5}{6}');
+    expect(exact('\\frac{1}{3}\\%')).toBe('\\frac{1}{300}');
+    // % binds to the number before it, not to the whole quotient.
+    expect(rad('8\\div50\\%')).toBe('16');
+    // A percent typed with a decimal stays a decimal.
+    expect(rad('12.5\\%')).toBe('0.125');
+    expect(exact('12.5\\%+\\frac{1}{3}')).toBeNull();
   });
 
   it('is undefined where there is no real value, like Desmos by default', () => {

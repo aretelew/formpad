@@ -113,6 +113,8 @@ export function isUnfinishedCall(latex: string): boolean {
   if (call) {
     const signature = FUNCTION_SIGNATURES.find((s) => endsWithName(call.before, s.name));
     if (!signature) return false;
+    // One list holds all of a variadic function's values: stdev([1,2,3]).
+    if (signature.variadic && call.args.startsWith('\\left[')) return false;
     const required = signature.required ?? signature.params.length;
     const typedArgs = call.args ? countArgumentCommas(call.args) + 1 : 0;
     return typedArgs < required;

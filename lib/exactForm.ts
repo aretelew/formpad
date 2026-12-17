@@ -10,9 +10,11 @@ const OPERATORS = new Set(['Add', 'Subtract', 'Negate', 'Multiply', 'Divide', 'R
 const CONSTANTS = new Set(['Pi', 'ExponentialE']);
 
 // Past this many numbers and constants, or an integer this long, the decimal
-// is easier to read: 2^-100 is better as 7.888609052×10^-31.
+// is easier to read: 2^-100 is better as 7.888609052×10^-31, and 8451/17017
+// as 0.496621026. Four digits (up to 9999) is where a TI-84 stops showing
+// fractions too.
 const MAX_LEAVES = 8;
-const MAX_DIGITS = 6;
+const MAX_DIGITS = 4;
 
 /**
  * The LaTeX of `value`'s exact form, if it has one worth showing; else null.

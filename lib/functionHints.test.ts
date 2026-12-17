@@ -32,6 +32,12 @@ describe('isUnfinishedCall', () => {
     expect(isUnfinishedCall('\\operatorname{floor}\\left(\\right)')).toBe(true);
   });
 
+  it('takes one list as all the values of a function that takes any number', () => {
+    expect(isUnfinishedCall('\\operatorname{stdev}\\left(3\\right)')).toBe(true);
+    expect(isUnfinishedCall('\\operatorname{stdev}\\left(\\left[1,2,3\\right]\\right)')).toBe(false);
+    expect(isUnfinishedCall('\\operatorname{gcd}\\left(\\left[12,18\\right]\\right)')).toBe(false);
+  });
+
   it('waits for both numbers in mod, gcd and lcm, and one in min and max', () => {
     expect(isUnfinishedCall('\\operatorname{gcd}\\left(\\right)')).toBe(true);
     expect(isUnfinishedCall('\\operatorname{gcd}\\left(12\\right)')).toBe(true);
