@@ -5,6 +5,7 @@ import { Undo2, Redo2, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { FieldHandle } from '@/types/mathfield';
 import { insertFunctionCall, operatorName } from '@/lib/functionHints';
+import type { Modes } from '@/lib/modes';
 import StaticMath from './StaticMath';
 
 type Tab = 'main' | 'abc' | 'advanced';
@@ -13,8 +14,8 @@ type Variant = 'fn' | 'op' | 'dark' | 'blue';
 interface Props {
   mathfieldRef: React.RefObject<FieldHandle | null>;
   commitRef: React.RefObject<(() => void) | null>;
-  angleMode: 'RAD' | 'DEG';
-  onAngleModeChange: (mode: 'RAD' | 'DEG') => void;
+  modes: Modes;
+  onModesChange: (modes: Modes) => void;
   onClearHistory: () => void;
   canUndo: boolean;
   canRedo: boolean;
@@ -107,9 +108,39 @@ function Sup({ children }: { children: React.ReactNode }) {
   return <sup className="text-[0.6em] leading-none">{children}</sup>;
 }
 
+// ── Segmented control ────────────────────────────────────────────────────────
+
+/** A row of buttons, one per option, the chosen one lit: the keypad tabs and modes. */
+function Segmented<T extends string>({ options, value, onChange, className }: {
+  options: readonly T[];
+  value: T;
+  onChange: (option: T) => void;
+  className?: string;
+}) {
+  return (
+    <div className={cn('flex rounded overflow-hidden border border-border text-[10px]', className)}>
+      {options.map((option, i) => (
+        <button
+          key={option}
+          aria-pressed={value === option}
+          // On pointer down, so the math field keeps its focus.
+          onPointerDown={(e) => { e.preventDefault(); onChange(option); }}
+          className={cn(
+            'px-2.5 py-1.5 cursor-pointer',
+            i > 0 && 'border-l border-border',
+            value === option ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          {option}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // ── Main component ───────────────────────────────────────────────────────────
 
-export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleModeChange, onClearHistory, canUndo, canRedo, onUndo, onRedo }: Props) {
+export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, onClearHistory, canUndo, canRedo, onUndo, onRedo }: Props) {
   const [tab, setTab] = useState<Tab>('main');
   const [shifted, setShifted] = useState(false);
 
@@ -126,40 +157,14 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
 
   const toolbar = (
     <div className="flex items-center px-2 py-2 border-b border-border bg-card gap-2.5 text-xs">
-      <div className="flex rounded overflow-hidden border border-border font-medium text-[10px]">
-        {(['main', 'abc', 'advanced'] as Tab[]).map((t, i) => (
-          <button
-            key={t}
-            onPointerDown={(e) => { e.preventDefault(); setTab(t); }}
-            className={cn(
-              'px-2.5 py-1.5 cursor-pointer',
-              i > 0 && 'border-l border-border',
-              tab === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
+      <Segmented className="font-medium" options={['main', 'abc', 'advanced'] as const} value={tab} onChange={setTab} />
 
       <div className="flex-1" />
 
-      {/* RAD / DEG toggle */}
-      <div className="flex rounded overflow-hidden border border-border font-bold text-[10px]">
-        {(['RAD', 'DEG'] as const).map((mode, i) => (
-          <button
-            key={mode}
-            onPointerDown={(e) => { e.preventDefault(); onAngleModeChange(mode); }}
-            className={cn(
-              'px-2.5 py-1.5 cursor-pointer',
-              i > 0 && 'border-l border-border',
-              angleMode === mode ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {mode}
-          </button>
-        ))}
-      </div>
+      <Segmented className="font-bold" options={['EXACT', 'DEC'] as const} value={modes.numbers}
+        onChange={(numbers) => onModesChange({ ...modes, numbers })} />
+      <Segmented className="font-bold" options={['RAD', 'DEG'] as const} value={modes.angle}
+        onChange={(angle) => onModesChange({ ...modes, angle })} />
 
       {/* Undo / Redo pair */}
       <div className="flex rounded overflow-hidden border border-border text-muted-foreground">

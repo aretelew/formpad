@@ -1,14 +1,42 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { evaluateLatex } from './computeEngine';
 import { settled, useGiacInNode } from './giac/inNode';
+import type { Modes } from './modes';
+
+const RAD: Modes = { angle: 'RAD', numbers: 'DEC' };
+const DEG: Modes = { angle: 'DEG', numbers: 'DEC' };
 
 // The displayed result, 'Undefined', 'Unfinished', or null when the CE can't read the input.
-const display = (latex: string, angleMode: 'RAD' | 'DEG') => {
-  const evaluation = evaluateLatex(latex, angleMode);
+const display = (latex: string, modes: Modes) => {
+  const evaluation = evaluateLatex(latex, modes);
   return evaluation === null || typeof evaluation === 'string' ? evaluation : evaluation.display;
 };
-const rad = (latex: string) => display(latex, 'RAD');
-const deg = (latex: string) => display(latex, 'DEG');
+const rad = (latex: string) => display(latex, RAD);
+const deg = (latex: string) => display(latex, DEG);
+const exact = (latex: string, angle: Modes['angle'] = 'RAD') => display(latex, { angle, numbers: 'EXACT' });
+
+describe('exact mode', () => {
+  it('shows fractions, roots and π', () => {
+    expect(exact('\\frac{1}{2}+\\frac{1}{3}')).toBe('\\frac{5}{6}');
+    expect(exact('\\sqrt{8}')).toBe('2\\sqrt{2}');
+    expect(exact('\\sin\\left(\\frac{\\pi}{3}\\right)')).toBe('\\frac{\\sqrt{3}}{2}');
+    expect(exact('\\cos\\left(45\\right)', 'DEG')).toBe('\\frac{\\sqrt{2}}{2}');
+    expect(exact('\\pi+1')).toBe('1+\\pi');
+  });
+
+  it('shows integers and what has no simple exact form as decimals', () => {
+    expect(exact('\\frac{10}{5}')).toBe('2');
+    expect(exact('2^{100}')).toBe(rad('2^{100}'));
+    expect(exact('\\sin\\left(1\\right)')).toBe('0.8414709848');
+    expect(exact('\\ln\\left(2\\right)')).toBe('0.6931471806');
+    // A decimal typed in makes the result a decimal.
+    expect(exact('0.5+\\frac{1}{3}')).toBe('0.8333333333');
+  });
+
+  it('leaves decimal mode as it was', () => {
+    expect(rad('\\frac{1}{2}+\\frac{1}{3}')).toBe('0.8333333333');
+  });
+});
 
 describe('evaluateLatex', () => {
   describe('arithmetic', () => {
@@ -270,12 +298,19 @@ describe('solve', () => {
   beforeAll(useGiacInNode);
 
   // Waits for Giac, as the calculator does, then shows the result.
-  const solveIn = (angleMode: 'RAD' | 'DEG', equation: string) =>
-    settled(() => {
-      const evaluation = evaluateLatex(`\\operatorname{solve}\\left(${equation},x\\right)`, angleMode);
-      return evaluation === null || typeof evaluation === 'string' ? evaluation : evaluation.display;
-    });
+  const solveWith = (modes: Modes, equation: string) =>
+    settled(() => display(`\\operatorname{solve}\\left(${equation},x\\right)`, modes));
+  const solveIn = (angle: Modes['angle'], equation: string) => solveWith({ angle, numbers: 'DEC' }, equation);
   const solve = (equation: string) => solveIn('RAD', equation);
+  const solveExactly = (equation: string) => solveWith({ angle: 'RAD', numbers: 'EXACT' }, equation);
+
+  it('gives roots exactly in exact mode, where Giac found them exactly', async () => {
+    expect(await solveExactly('x^{2}=2')).toBe('\\left[-\\sqrt{2},\\ \\sqrt{2}\\right]');
+    expect(await solveExactly('\\tan\\left(x\\right)=1')).toBe('\\left[\\frac{\\pi}{4}\\right]');
+    expect(await solveExactly('x^{2}-5x+6=0')).toBe('\\left[2,\\ 3\\right]');
+    // Found numerically: no exact form.
+    expect(await solveExactly('\\cos\\left(x\\right)=x')).toBe('\\left[0.7390851332\\right]');
+  });
 
   it('waits for Giac before it has a result', () => {
     expect(rad('\\operatorname{solve}\\left(x^{2}=49,x\\right)')).toBe('Pending');

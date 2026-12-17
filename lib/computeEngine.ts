@@ -1,5 +1,7 @@
 import { ComputeEngine, isFunction, isString, isSymbol, type Expression } from '@cortex-js/compute-engine';
 import { extendEngine, PENDING } from './engineFunctions';
+import { exactForm } from './exactForm';
+import type { Modes } from './modes';
 import { isStillTyping, toComputeEngineLatex } from './inputLatex';
 
 let _ce: ComputeEngine | null = null;
@@ -84,37 +86,47 @@ function readableOnceFinished(latex: string): boolean {
  */
 export function evaluateLatex(
   latex: string,
-  angleMode: 'RAD' | 'DEG',
+  modes: Modes,
   variables: Variables = {},
 ): Evaluation | 'Undefined' | 'Unfinished' | 'Pending' | null {
   try {
     if (isStillTyping(latex)) return 'Unfinished';
     const ce = getCE();
 
-    ce.angularUnit = angleMode === 'DEG' ? 'deg' : 'rad';
+    ce.angularUnit = modes.angle === 'DEG' ? 'deg' : 'rad';
 
     let expr = parse(latex);
     if (!expr.isValid) return readableOnceFinished(latex) ? 'Unfinished' : null;
     const known = Object.keys(variables).filter((name) => expr.unknowns.includes(name));
     if (known.length) expr = expr.subs(Object.fromEntries(known.map((name) => [name, ce.number(variables[name])])));
 
-    // Keep symbolic results exact: N() would show √(2x) as 1.414√x. Closed
-    // expressions are evaluated first, then approximated.
-    const result = expr.unknowns.length ? expr.evaluate() : expr.evaluate().N();
-    if (result.errors.some(isPending)) return 'Pending';
+    // The CE evaluates exactly (1/2 + 1/3 is 5/6); closed results are then
+    // approximated. Symbolic ones stay exact: N() would show √(2x) as 1.414√x.
+    const exact = expr.evaluate();
+    if (exact.errors.some(isPending)) return 'Pending';
     // A function that failed, such as a solve the CE couldn't do.
-    if (!result.isValid) return null;
+    if (!exact.isValid) return null;
+    const result = expr.unknowns.length ? exact : exact.N();
     const val = result.valueOf();
+    // A number as the number mode shows it: 5/6, or 0.8333333333.
+    const show = (exactValue: Expression, value: number) => {
+      const form = modes.numbers === 'EXACT' ? exactForm(exactValue) : null;
+      return form ? toKatexLatex(form) : formatNumber(value);
+    };
 
     if (typeof val === 'number') {
       if (!isFinite(val)) return 'Undefined';
-      return { display: formatNumber(val), value: val };
+      return { display: show(exact, val), value: val };
     }
 
-    // A list of numbers, such as solve's roots: [2, −2].
-    const items = isFunction(result) && result.operator === 'List' ? result.ops.map((item) => item.valueOf()) : null;
-    if (items?.every((item): item is number => typeof item === 'number' && isFinite(item))) {
-      return { display: `\\left[${items.map(formatNumber).join(',\\ ')}\\right]`, value: null };
+    // A list of numbers, such as solve's roots: [2, −2]. (A solve's variable
+    // counts as an unknown, so the list itself isn't approximated above.)
+    if (isFunction(exact) && exact.operator === 'List') {
+      const values = exact.ops.map((item) => item.N().valueOf());
+      if (values.every((value): value is number => typeof value === 'number' && isFinite(value))) {
+        const shown = values.map((value, i) => show(exact.ops[i], value));
+        return { display: `\\left[${shown.join(',\\ ')}\\right]`, value: null };
+      }
     }
 
     // Like Desmos with complex mode off (its default): no real value, no result.

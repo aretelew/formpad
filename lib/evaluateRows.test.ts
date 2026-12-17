@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateRows } from './evaluateRows';
+import type { Modes } from './modes';
+
+const RAD: Modes = { angle: 'RAD', numbers: 'DEC' };
 
 const rows = (...latex: string[]) => latex.map((l, id) => ({ id, latex: l, committed: true }));
-const results = (...latex: string[]) => evaluateRows(rows(...latex), 'RAD').map((r) => r.result);
+const results = (...latex: string[]) => evaluateRows(rows(...latex), RAD).map((r) => r.result);
 
 describe('evaluateRows', () => {
   it('reads ans as the row directly above', () => {
@@ -20,10 +23,10 @@ describe('evaluateRows', () => {
 
   it('marks a solve still waiting for Giac as pending, not as an error', () => {
     // No Giac here: the solve waits.
-    const [solve] = evaluateRows(rows('\\operatorname{solve}\\left(x^{2}=4,x\\right)'), 'RAD');
+    const [solve] = evaluateRows(rows('\\operatorname{solve}\\left(x^{2}=4,x\\right)'), RAD);
     expect(solve).toEqual({ result: '', source: 'pending' });
     // Inside a larger expression too: the CE carries the pending error out.
-    const [inSum] = evaluateRows(rows('\\sqrt{\\operatorname{solve}\\left(x=4,x\\right)}+1'), 'RAD');
+    const [inSum] = evaluateRows(rows('\\sqrt{\\operatorname{solve}\\left(x=4,x\\right)}+1'), RAD);
     expect(inSum.source).toBe('pending');
   });
 
@@ -52,7 +55,7 @@ describe('evaluateRows', () => {
   });
 
   it('shows no error while a row is still being typed', () => {
-    expect(evaluateRows([{ id: 0, latex: '1+', committed: false }], 'RAD')).toEqual([{ result: '', source: '' }]);
+    expect(evaluateRows([{ id: 0, latex: '1+', committed: false }], RAD)).toEqual([{ result: '', source: '' }]);
   });
 
   it('shows no error for an unfinished row, even one entered before', () => {

@@ -1,4 +1,5 @@
 import { evaluateLatex, symbolName, type Variables } from './computeEngine';
+import type { Modes } from './modes';
 
 /** A row of the calculator: what the user typed. */
 export type Row = {
@@ -40,31 +41,31 @@ const failure = (row: Row): Outcome => ({
  *   use another (b=a+1). Rows are evaluated again until the definitions stop
  *   changing; each round settles at least one more, so that ends.
  */
-export function evaluateRows(rows: Row[], angleMode: 'RAD' | 'DEG'): RowResult[] {
+export function evaluateRows(rows: Row[], modes: Modes): RowResult[] {
   const rounds = rows.filter((row) => DEFINITION.test(row.latex)).length + 1;
   let variables: Variables = {};
-  let outcomes = evaluateInOrder(rows, angleMode, variables);
+  let outcomes = evaluateInOrder(rows, modes, variables);
   for (let round = 1; round < rounds; round++) {
     const next = definedBy(outcomes);
     if (sameVariables(next, variables)) break;
     variables = next;
-    outcomes = evaluateInOrder(rows, angleMode, variables);
+    outcomes = evaluateInOrder(rows, modes, variables);
   }
   return outcomes.map((outcome) => outcome.result);
 }
 
-function evaluateInOrder(rows: Row[], angleMode: 'RAD' | 'DEG', variables: Variables): Outcome[] {
+function evaluateInOrder(rows: Row[], modes: Modes, variables: Variables): Outcome[] {
   const outcomes: Outcome[] = [];
   let ans: number | null = null;
   for (const row of rows) {
-    const outcome = evaluateRow(row, angleMode, ans === null ? variables : { ...variables, ans });
+    const outcome = evaluateRow(row, modes, ans === null ? variables : { ...variables, ans });
     outcomes.push(outcome);
     ans = outcome.value;
   }
   return outcomes;
 }
 
-function evaluateRow(row: Row, angleMode: 'RAD' | 'DEG', variables: Variables): Outcome {
+function evaluateRow(row: Row, modes: Modes, variables: Variables): Outcome {
   const latex = row.latex.trim();
   if (!latex) return nothing;
   if (latex.includes(ANS_LATEX) && !('ans' in variables)) return failure(row);
@@ -73,7 +74,7 @@ function evaluateRow(row: Row, angleMode: 'RAD' | 'DEG', variables: Variables): 
   const defines = match ? symbolName(match[1]) : null;
   // A definition evaluates its right side, which can't use its own name (a=a+1).
   const [expression, scope] = match && defines ? [match[2], without(variables, defines)] : [latex, variables];
-  const evaluation = evaluateLatex(expression, angleMode, scope);
+  const evaluation = evaluateLatex(expression, modes, scope);
 
   if (evaluation === 'Unfinished') return nothing;
   if (evaluation === 'Pending') return { result: { result: '', source: 'pending' }, value: null };

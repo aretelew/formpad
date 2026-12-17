@@ -6,6 +6,7 @@ import Keypad from './Keypad';
 import { evaluateRows, type Row, type RowResult } from '@/lib/evaluateRows';
 import { giacVersion, subscribeToGiac, warmUpGiac } from '@/lib/giac/client';
 import { operatorName } from '@/lib/functionHints';
+import { DEFAULT_MODES, type Modes } from '@/lib/modes';
 import { UndoHistory, type Change } from '@/lib/undoHistory';
 import type { FieldHandle } from '@/types/mathfield';
 
@@ -22,13 +23,13 @@ export default function Calculator() {
   const [rows, setRowsState] = useState<Row[]>(() => [makeRow()]);
   // The rows as of the last change, read by handlers without waiting for a render.
   const rowsRef = useRef(rows);
-  const [angleMode, setAngleMode] = useState<'RAD' | 'DEG'>('DEG');
+  const [modes, setModes] = useState<Modes>(DEFAULT_MODES);
   // Changes when Giac answers a solve, so the rows waiting on it are evaluated again.
   const giacAnswers = useSyncExternalStore(subscribeToGiac, giacVersion, () => 0);
   const entries = useMemo<Entry[]>(() => {
-    const results = evaluateRows(rows, angleMode);
+    const results = evaluateRows(rows, modes);
     return rows.map((row, i) => ({ ...row, ...results[i] }));
-  }, [rows, angleMode, giacAnswers]);
+  }, [rows, modes, giacAnswers]);
 
   // Once solve is typed (MathQuill writes the word as SOLVE_LATEX), Giac
   // starts loading while the equation is still being written.
@@ -179,8 +180,8 @@ export default function Calculator() {
       <Keypad
         mathfieldRef={activeMfRef}
         commitRef={activeCommitRef}
-        angleMode={angleMode}
-        onAngleModeChange={setAngleMode}
+        modes={modes}
+        onModesChange={setModes}
         onClearHistory={handleClearHistory}
         canUndo={canUndo}
         canRedo={canRedo}

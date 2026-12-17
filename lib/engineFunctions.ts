@@ -55,8 +55,9 @@ export function extendEngine(ce: ComputeEngine): void {
   ce.declare('expand', symbolic((arg) => ce.box(['Expand', arg]).evaluate()));
   ce.declare('factor', symbolic((arg) => ce.box(['Factor', arg]).evaluate()));
 
-  // solve(equation, variable): the real roots, as a list of numbers, from Giac
-  // (lib/giac), in the angle unit the calculator is set to. Until Giac has
+  // solve(equation, variable): the real roots, as a list, from Giac (lib/giac),
+  // in the angle unit the calculator is set to. A root Giac found exactly is
+  // given exactly (−√2), so the number mode can show it. Until Giac has
   // answered, it is the PENDING error. An equation that can't be written in
   // Giac's syntax is the CE's to solve. Where no roots are found, that's an
   // error rather than a claim that there are none.
@@ -70,16 +71,25 @@ export function extendEngine(ce: ComputeEngine): void {
         const output = askGiac({ command, angle: ce.angularUnit === 'deg' ? 'deg' : 'rad' });
         if (output === null) return ce.error(PENDING);
         const answer = readSolution(output);
-        return 'error' in answer ? ce.error('unsolved') : ce.box(['List', ...answer.roots]);
+        if ('error' in answer) return ce.error('unsolved');
+        return ce.box(['List', ...answer.roots.map(({ value, exact }) => exactRoot(exact) ?? ce.number(value))]);
       }
       const solved = equation.canonical.solve(variable.symbol);
       // For one variable, solve gives its roots as expressions.
       const roots: Expression[] = [];
-      for (const root of Array.isArray(solved) ? solved : []) if (isExpression(root)) roots.push(root.N());
+      for (const root of Array.isArray(solved) ? solved : []) if (isExpression(root)) roots.push(root.evaluate());
       // A root in other letters (1/a for ax = 1) is no number to list.
       if (!roots.length || roots.some((root) => root.unknowns.length)) return ce.error('unsolved');
       // Like Desmos with complex mode off: only real roots, so x²=−1 has none.
-      return ce.box(['List', ...roots.filter((root) => typeof root.valueOf() === 'number')]);
+      return ce.box(['List', ...roots.filter((root) => typeof root.N().valueOf() === 'number')]);
     },
   });
+
+  // Giac's LaTeX for an exact root, read as the CE writes it, so it looks like
+  // any other exact result; null if the CE can't read it.
+  function exactRoot(latex: string | null): Expression | null {
+    if (latex === null) return null;
+    const root = ce.parse(latex);
+    return root.isValid && !root.unknowns.length ? root.evaluate() : null;
+  }
 }
