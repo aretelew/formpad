@@ -3,8 +3,10 @@
 //
 //   node scripts/build-logo.mjs path/to/JetBrainsMono-Bold.ttf
 //
-// The TTF is not in the repo (the app ships woff2, which this script can't
-// read). Get it from https://github.com/JetBrains/JetBrainsMono (fonts/ttf).
+// The font isn't in the repo: the app ships Regular and SemiBold, and the logo
+// is Bold. The files here were made from JetBrains Mono v2.305
+// (https://github.com/JetBrains/JetBrainsMono/releases), fonts/ttf or webfonts;
+// another version may change the outlines, so the script warns if it gets one.
 //
 // Each logo comes in three SVGs. "-dark" is for dark mode (light letters),
 // "-light" is for light mode (dark letters), and the plain name switches
@@ -20,9 +22,10 @@
 //   app/favicon.ico     16, 32 and 48 px, dark (fallback, can't switch)
 //   app/apple-icon.png  180 px, dark, full bleed (iOS rounds it)
 
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as fontkit from 'fontkit';
 import sharp from 'sharp';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -30,6 +33,10 @@ const fontPath = process.argv[2];
 if (!fontPath) {
   console.error('usage: node scripts/build-logo.mjs path/to/JetBrainsMono-Bold.ttf');
   process.exit(1);
+}
+const font = fontkit.openSync(fontPath);
+if (font.postscriptName !== 'JetBrainsMono-Bold' || !font.version.includes('2.305')) {
+  console.warn(`warning: expected JetBrains Mono Bold v2.305, got ${font.postscriptName} (${font.version})`);
 }
 
 // ---- Design: option A, "block after" ---------------------------------------
@@ -52,185 +59,86 @@ const THEMES = {
   light: { fg: DARK, tile: '#f4f4f4' },
 };
 
-// ---- Minimal TrueType reader (cmap, hmtx, glyf) -----------------------------
-const buf = readFileSync(fontPath);
-const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-const u16 = (o) => dv.getUint16(o);
-const i16 = (o) => dv.getInt16(o);
-const u32 = (o) => dv.getUint32(o);
+// ---- Layout --------------------------------------------------------------------
+// A logo is a run of letters followed by the block, in em units with y up
+// from the baseline. Mono: every letter advances the same.
+const step = font.glyphForCodePoint(0x66).advanceWidth / font.unitsPerEm + LETTER_SPACING;
 
-const tables = {};
-for (let i = 0, n = u16(4); i < n; i++) {
-  const r = 12 + i * 16;
-  const tag = String.fromCharCode(...buf.subarray(r, r + 4));
-  tables[tag] = u32(r + 8);
+function logo(text) {
+  const letters = [...text].map((ch, i) => ({ glyph: font.glyphForCodePoint(ch.codePointAt(0)), x: i * step }));
+  const bx = text.length * step + BLOCK_GAP;
+  return { letters, block: { x0: bx, x1: bx + BLOCK_W, y0: BLOCK_BOTTOM, y1: BLOCK_TOP } };
 }
-for (const t of ['head', 'cmap', 'hhea', 'hmtx', 'loca', 'glyf', 'maxp']) {
-  if (tables[t] === undefined) throw new Error(`not a TrueType-outline font: no ${t} table`);
-}
-const upm = u16(tables.head + 18);
-const longLoca = i16(tables.head + 50) === 1;
-const numHMetrics = u16(tables.hhea + 34);
+const word = logo('formpad');
+const mark = logo('f');
 
-function glyphIndex(code) {
-  const cmap = tables.cmap;
-  for (let i = 0, n = u16(cmap + 2); i < n; i++) {
-    const rec = cmap + 4 + i * 8;
-    const sub = cmap + u32(rec + 4);
-    if (u16(sub) !== 4) continue;
-    const segX2 = u16(sub + 6);
-    const ends = sub + 14, starts = ends + segX2 + 2, deltas = starts + segX2, ranges = deltas + segX2;
-    for (let s = 0; s < segX2 / 2; s++) {
-      if (code > u16(ends + s * 2) || code < u16(starts + s * 2)) continue;
-      const ro = u16(ranges + s * 2);
-      if (ro === 0) return (code + i16(deltas + s * 2)) & 0xffff;
-      const g = u16(ranges + s * 2 + ro + (code - u16(starts + s * 2)) * 2);
-      return g === 0 ? 0 : (g + i16(deltas + s * 2)) & 0xffff;
-    }
-  }
-  throw new Error(`no glyph for U+${code.toString(16)}`);
-}
-
-const advance = (g) => u16(tables.hmtx + Math.min(g, numHMetrics - 1) * 4);
-const glyphOffset = (g) =>
-  longLoca ? [u32(tables.loca + g * 4), u32(tables.loca + g * 4 + 4)]
-           : [u16(tables.loca + g * 2) * 2, u16(tables.loca + g * 2 + 2) * 2];
-
-// Returns contours: arrays of {x, y, on} in font units, y up.
-function contours(g, dx = 0, dy = 0) {
-  const [start, end] = glyphOffset(g);
-  if (start === end) return [];
-  const p = tables.glyf + start;
-  const n = i16(p);
-  if (n < 0) {
-    // Composite glyph: offsets only (no scaled components in these letters).
-    const out = [];
-    let o = p + 10, flags;
-    do {
-      flags = u16(o); const sub = u16(o + 2); o += 4;
-      let ax, ay;
-      if (flags & 1) { ax = i16(o); ay = i16(o + 2); o += 4; }
-      else { ax = dv.getInt8(o); ay = dv.getInt8(o + 1); o += 2; }
-      if (!(flags & 2)) throw new Error('point-matched composite not supported');
-      if (flags & 0x08) o += 2; else if (flags & 0x40) o += 4; else if (flags & 0x80) o += 8;
-      if (flags & 0xc8) throw new Error('scaled composite not supported');
-      out.push(...contours(sub, dx + ax, dy + ay));
-    } while (flags & 0x20);
-    return out;
-  }
-  const endPts = [];
-  for (let i = 0; i < n; i++) endPts.push(u16(p + 10 + i * 2));
-  const count = endPts[n - 1] + 1;
-  let o = p + 10 + n * 2;
-  o += 2 + u16(o); // skip instructions
-  const fl = [];
-  while (fl.length < count) {
-    const f = buf[o++]; fl.push(f);
-    if (f & 8) { let r = buf[o++]; while (r--) fl.push(f); }
-  }
-  const xs = [], ys = [];
-  for (const [arr, short, same] of [[xs, 2, 16], [ys, 4, 32]]) {
-    let v = 0;
-    for (const f of fl) {
-      if (f & short) { const d = buf[o++]; v += f & same ? d : -d; }
-      else if (!(f & same)) { v += i16(o); o += 2; }
-      arr.push(v);
-    }
-  }
-  const out = [];
-  let s = 0;
-  for (const e of endPts) {
-    const c = [];
-    for (let i = s; i <= e; i++) c.push({ x: xs[i] + dx, y: ys[i] + dy, on: !!(fl[i] & 1) });
-    out.push(c); s = e + 1;
-  }
-  return out;
-}
-
-// ---- Geometry to SVG path ----------------------------------------------------
-// Shapes are placed in em units (y up), then mapped into the SVG box.
-const fmt = (v) => (Math.round(v * 100) / 100).toString();
-
-function letter(ch, xEm) {
-  const g = glyphIndex(ch.codePointAt(0));
-  return { kind: 'glyph', contours: contours(g).map((c) => c.map((pt) => ({ ...pt, x: pt.x / upm + xEm, y: pt.y / upm }))) };
-}
-const block = (xEm) => ({ kind: 'rect', x: xEm, y0: BLOCK_BOTTOM, x1: xEm + BLOCK_W, y1: BLOCK_TOP });
-
-function bounds(shapes) {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const s of shapes) {
-    const pts = s.kind === 'rect' ? [{ x: s.x, y: s.y0 }, { x: s.x1, y: s.y1 }] : s.contours.flat();
-    for (const p of pts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+// The ink's bounding box, in em (the control box: the same as the outline's
+// for these letters, which have points at their extremes).
+function bounds({ letters, block }) {
+  let { x0, y0, x1, y1 } = block;
+  for (const { glyph, x } of letters) {
+    const b = glyph.path.cbox, k = font.unitsPerEm;
+    x0 = Math.min(x0, x + b.minX / k); x1 = Math.max(x1, x + b.maxX / k);
+    y0 = Math.min(y0, b.minY / k); y1 = Math.max(y1, b.maxY / k);
   }
   return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
 }
 
-// One TrueType contour (quadratic, with implied on-curve midpoints) as a
-// closed SVG subpath. map(x, y) -> [X, Y] in SVG space.
-function contourPath(c, map) {
-  const n = c.length;
-  const startIdx = c.findIndex((p) => p.on);
-  const pts = startIdx === -1 ? c : [...c.slice(startIdx), ...c.slice(0, startIdx)];
-  const P = (p) => map(p.x, p.y).map(fmt).join(' ');
-  let first = pts[0];
-  if (!first.on) first = { x: (pts[0].x + pts[n - 1].x) / 2, y: (pts[0].y + pts[n - 1].y) / 2, on: true };
-  let d = `M${P(first)}`;
-  let off = null;
-  const seq = [...pts.slice(pts[0].on ? 1 : 0), first];
-  for (const pt of seq) {
-    if (pt.on) { d += off ? `Q${P(off)} ${P(pt)}` : `L${P(pt)}`; off = null; }
-    else if (off) { const m = { x: (off.x + pt.x) / 2, y: (off.y + pt.y) / 2 }; d += `Q${P(off)} ${P(m)}`; off = pt; }
-    else off = pt;
-  }
-  return d + 'Z';
+// ---- SVG ---------------------------------------------------------------------------
+const fmt = (v) => (Math.round(v * 100) / 100).toString();
+const SVG_OP = { moveTo: 'M', lineTo: 'L', quadraticCurveTo: 'Q', bezierCurveTo: 'C', closePath: 'Z' };
+
+// map(x, y) takes em (y up) to SVG coordinates.
+function pathData({ letters }, map) {
+  return letters.map(({ glyph, x }) => glyph.path.commands.map(({ command, args }) => {
+    const pts = [];
+    for (let i = 0; i < args.length; i += 2) pts.push(map(x + args[i] / font.unitsPerEm, args[i + 1] / font.unitsPerEm).map(fmt).join(' '));
+    return SVG_OP[command] + pts.join(' ');
+  }).join('')).join('');
 }
 
-// theme: 'dark' or 'light' for fixed colors, or 'auto' to switch with
-// prefers-color-scheme (dark by default, light when the viewer asks for it).
-function shapesToSvg(shapes, { width, height, map, theme, tile }) {
-  const glyphD = shapes.filter((s) => s.kind === 'glyph').flatMap((s) => s.contours.map((c) => contourPath(c, map))).join('');
-  const rects = shapes.filter((s) => s.kind === 'rect').map((r) => {
-    const [ax, ay] = map(r.x, r.y1), [bx, by] = map(r.x1, r.y0);
-    return `<rect x="${fmt(ax)}" y="${fmt(ay)}" width="${fmt(bx - ax)}" height="${fmt(by - ay)}" fill="${BLUE}"/>`;
-  }).join('');
+// theme: 'dark' or 'light' for fixed fill attributes (what design tools read
+// best), or 'auto' to switch with prefers-color-scheme (dark by default).
+function toSvg(logo, { size: [width, height], map, theme, tile }) {
   const auto = theme === 'auto';
-  const c = THEMES[auto ? 'dark' : theme];
-  const fill = (part) => (auto ? `class="${part}"` : `fill="${c[part]}"`);
+  const paint = (part) => (auto ? `class="${part}"` : `fill="${THEMES[theme][part]}"`);
   const style = !auto ? '' :
     `<style>.fg{fill:${THEMES.dark.fg}}.tile{fill:${THEMES.dark.tile}}` +
     `@media (prefers-color-scheme:light){.fg{fill:${THEMES.light.fg}}.tile{fill:${THEMES.light.tile}}}</style>`;
-  const tileEl = tile ? `<rect width="${tile.size}" height="${tile.size}"${tile.rx ? ` rx="${tile.rx}"` : ''} ${fill('tile')}/>` : '';
+  const tileEl = tile ? `<rect width="${width}" height="${height}"${tile.rx ? ` rx="${tile.rx}"` : ''} ${paint('tile')}/>` : '';
+  const { x0, x1, y0, y1 } = logo.block;
+  const [ax, ay] = map(x0, y1), [bx, by] = map(x1, y0);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(width)}" height="${fmt(height)}" viewBox="0 0 ${fmt(width)} ${fmt(height)}">` +
-    style + tileEl + `<path ${fill('fg')} d="${glyphD}"/>` + rects + `</svg>\n`;
+    style + tileEl + `<path ${paint('fg')} d="${pathData(logo, map)}"/>` +
+    `<rect x="${fmt(ax)}" y="${fmt(ay)}" width="${fmt(bx - ax)}" height="${fmt(by - ay)}" fill="${BLUE}"/></svg>\n`;
 }
-
-// Fit `shapes` into a box: scale so the ink is `inkW` wide (or `inkH` tall,
-// whichever is smaller), centred on the ink.
-function fitted(shapes, size, inkFrac) {
-  const b = bounds(shapes);
-  const k = Math.min((size * inkFrac) / b.w, (size * inkFrac) / b.h);
-  const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
-  return (x, y) => [size / 2 + (x - cx) * k, size / 2 - (y - cy) * k];
-}
-
-// ---- Build the shapes ----------------------------------------------------------
-const step = advance(glyphIndex(0x66)) / upm + LETTER_SPACING; // mono: every letter the same
-const word = [...'formpad'].map((ch, i) => letter(ch, i * step));
-word.push(block(7 * step + BLOCK_GAP));
-const mark = [letter('f', 0), block(step + BLOCK_GAP)];
 
 // Wordmark and mark: 100 px per em, tight to the ink.
-function tightSvg(shapes, theme) {
-  const b = bounds(shapes), k = 100;
-  return shapesToSvg(shapes, { width: b.w * k, height: b.h * k, map: (x, y) => [(x - b.x0) * k, (b.y1 - y) * k], theme });
+function tightSvg(logo, theme) {
+  const b = bounds(logo), k = 100;
+  return toSvg(logo, { size: [b.w * k, b.h * k], map: (x, y) => [(x - b.x0) * k, (b.y1 - y) * k], theme });
+}
+
+// A square of `size`, with the ink scaled to `inkFrac` of it and centred.
+function squareSvg(logo, size, inkFrac, theme, tile) {
+  const b = bounds(logo);
+  const k = (size * inkFrac) / Math.max(b.w, b.h);
+  const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+  return toSvg(logo, { size: [size, size], map: (x, y) => [size / 2 + (x - cx) * k, size / 2 - (y - cy) * k], theme, tile });
 }
 // The tile used in tabs: 64 units, radius 14, ink 40/64 wide (as mocked up).
-const iconSvg = (theme) => shapesToSvg(mark, { width: 64, height: 64, map: fitted(mark, 64, 40 / 64), theme, tile: { size: 64, rx: 14 } });
+const iconSvg = (theme) => squareSvg(mark, 64, 40 / 64, theme, { rx: 14 });
 // iOS rounds the corners itself and wants a full-bleed square with more margin.
-const appleSvg = () => shapesToSvg(mark, { width: 180, height: 180, map: fitted(mark, 180, 0.5), theme: 'dark', tile: { size: 180 } });
+const appleSvg = () => squareSvg(mark, 180, 0.5, 'dark', {});
 
-// ---- ICO: PNG-compressed entries (supported by every current browser) ---------
+// ---- Raster --------------------------------------------------------------------------
+// Rasterize a square SVG at 4x the target size, then scale down.
+async function png(svg, size) {
+  const svgSize = Number(svg.match(/width="([\d.]+)"/)[1]);
+  return sharp(Buffer.from(svg), { density: (72 * 4 * size) / svgSize }).resize(size, size).png().toBuffer();
+}
+
+// ICO with PNG-compressed entries (supported by every current browser).
 function ico(pngs) {
   const head = Buffer.alloc(6 + pngs.length * 16);
   head.writeUInt16LE(0, 0); head.writeUInt16LE(1, 2); head.writeUInt16LE(pngs.length, 4);
@@ -246,8 +154,7 @@ function ico(pngs) {
   return Buffer.concat([head, ...pngs.map((p) => p.data)]);
 }
 
-const png = (svg, size) => sharp(Buffer.from(svg), { density: 72 * Math.max(1, size / 64) * 4 }).resize(size, size).png().toBuffer();
-
+// ---- Write ---------------------------------------------------------------------------
 const out = (rel, data) => {
   const p = join(root, rel);
   mkdirSync(dirname(p), { recursive: true });
