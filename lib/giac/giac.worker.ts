@@ -1,23 +1,19 @@
 // Runs Giac in a Web Worker, off the page's thread: the page stays responsive
 // while Giac loads or computes, and a Giac stuck past its own timeout can be
-// stopped by ending the worker (see solver.ts).
+// stopped by ending the worker (see client.ts). Replies with Giac's answer.
 
-import { loadGiac, type Caseval } from './engine';
+import { evaluate, giacError, loadGiac, type Caseval, type GiacRequest } from './engine';
 import { GIAC_ENGINE_DIR } from './engineUrl';
-import type { GiacReply, GiacRequest } from './protocol';
 
 let giac: Promise<Caseval> | null = null;
 
 self.onmessage = async ({ data }: MessageEvent<GiacRequest>) => {
-  let reply: GiacReply;
+  giac ??= loadGiac(new URL(`${GIAC_ENGINE_DIR}giac.mjs`, self.location.origin).href);
   try {
-    giac ??= loadGiac(new URL(`${GIAC_ENGINE_DIR}giac.mjs`, self.location.origin).href);
-    const caseval = await giac;
-    let output = '';
-    for (const command of data.commands) output = caseval(command);
-    reply = { id: data.id, output };
+    self.postMessage(evaluate(await giac, data));
   } catch (error) {
-    reply = { id: data.id, failed: String(error) };
+    // Giac didn't load (a dropped connection, say): the next request tries again.
+    giac = null;
+    self.postMessage(giacError(error));
   }
-  self.postMessage(reply);
 };

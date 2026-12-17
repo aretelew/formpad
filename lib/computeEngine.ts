@@ -1,7 +1,6 @@
-import { ComputeEngine, isFunction, isSymbol, type Expression } from '@cortex-js/compute-engine';
-import { extendEngine } from './engineFunctions';
+import { ComputeEngine, isFunction, isString, isSymbol, type Expression } from '@cortex-js/compute-engine';
+import { extendEngine, PENDING } from './engineFunctions';
 import { isStillTyping, toComputeEngineLatex } from './inputLatex';
-import { takePending } from './giac/solver';
 
 let _ce: ComputeEngine | null = null;
 
@@ -64,6 +63,11 @@ function parse(latex: string): Expression {
   return getCE().parse(toComputeEngineLatex(latex));
 }
 
+// A solve still waiting for Giac, wherever it sits in the expression.
+function isPending(error: Expression): boolean {
+  return isFunction(error) && isString(error.op1) && error.op1.string === PENDING;
+}
+
 // Unreadable `latex` that a number at the end would make readable is only
 // unfinished: `2+`, `x=`. Empty slots are isStillTyping's to catch.
 function readableOnceFinished(latex: string): boolean {
@@ -76,7 +80,7 @@ function readableOnceFinished(latex: string): boolean {
  * `\operatorname{nCr}` without its arguments: see isStillTyping); and null
  * for one no further typing could make readable (`2+*3`, `2)`) or a function
  * that failed (a solve with no roots found). 'Pending' is a solve still
- * waiting for Giac: evaluate again once it answers (subscribeToSolver).
+ * waiting for Giac: evaluate again once it answers (subscribeToGiac).
  */
 export function evaluateLatex(
   latex: string,
@@ -96,10 +100,8 @@ export function evaluateLatex(
 
     // Keep symbolic results exact: N() would show √(2x) as 1.414√x. Closed
     // expressions are evaluated first, then approximated.
-    takePending();
     const result = expr.unknowns.length ? expr.evaluate() : expr.evaluate().N();
-    // A solve still waiting for Giac.
-    if (takePending()) return 'Pending';
+    if (result.errors.some(isPending)) return 'Pending';
     // A function that failed, such as a solve the CE couldn't do.
     if (!result.isValid) return null;
     const val = result.valueOf();

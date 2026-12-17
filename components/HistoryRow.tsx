@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import MathField from './MathField';
 import { useSignatureHelp } from './SignatureHelp';
 import type { MathQuillHandlers } from '@/lib/loadMathQuill';
-import StaticMath from './StaticMath';
+import ResultView from './ResultView';
 import { AUTO_COMMANDS, AUTO_OPERATOR_NAMES } from '@/lib/shortcuts';
 import type { Entry } from './Calculator';
 import type { FieldHandle } from '@/types/mathfield';
@@ -43,15 +43,6 @@ export default function HistoryRow({
   onNavigate,
   registerField,
 }: Props) {
-  // The last result that wasn't waiting on Giac. While a solve is pending, the
-  // row keeps showing it, faded, rather than flickering blank at each keystroke.
-  const pending = entry.source === 'pending';
-  const [settled, setSettled] = useState({ result: entry.result, source: entry.source });
-  if (!pending && (settled.result !== entry.result || settled.source !== entry.source)) {
-    setSettled({ result: entry.result, source: entry.source });
-  }
-  const shown = pending ? settled : entry;
-
   const mfHandleRef = useRef<FieldHandle | null>(null);
   const fieldContainerRef = useRef<HTMLDivElement>(null);
   const signatureHelp = useSignatureHelp(fieldContainerRef, mfHandleRef);
@@ -124,31 +115,7 @@ export default function HistoryRow({
         />
         {signatureHelp.popup}
       </div>
-      {shown.result ? (
-        <span
-          data-result
-          className={`flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-opacity ${pending ? 'opacity-50' : ''}`}
-        >
-          {shown.source === 'error' || shown.source === 'undefined' ? (
-            <span
-              className={`math-font ${shown.source === 'error' ? 'text-destructive' : 'text-foreground'}`}
-              style={MATH_STYLE}
-            >
-              = {shown.result}
-            </span>
-          ) : (
-            <StaticMath latex={'= ' + shown.result} className="math-font text-foreground" style={MATH_STYLE} />
-          )}
-        </span>
-      ) : (
-        pending && (
-          // Solving with nothing to show yet: Giac is loading, or slow. Fades
-          // in only if the wait is long enough to notice.
-          <span data-result aria-label="Solving" className="solve-pending math-font text-muted-foreground shrink-0" style={MATH_STYLE}>
-            = …
-          </span>
-        )
-      )}
+      <ResultView result={entry.result} source={entry.source} style={MATH_STYLE} />
     </div>
   );
 }

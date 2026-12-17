@@ -2,18 +2,15 @@
 
 import { isExpression, isSymbol, type ComputeEngine, type Expression } from '@cortex-js/compute-engine';
 import { DESMOS_FUNCTIONS } from './desmosFunctions';
-import { giacName, toGiac, Untranslatable } from './giac/toGiac';
-import { solveWithGiac } from './giac/solver';
+import { askGiac } from './giac/client';
+import { readRoots } from './giac/roots';
+import { solveCommand } from './giac/toGiac';
 
-/** `equation` and `variable` in Giac's syntax, or null if Giac can't be given them. */
-function inGiac(equation: Expression, variable: string): { equation: string; variable: string } | null {
-  try {
-    return { equation: toGiac(equation.json), variable: giacName(variable) };
-  } catch (error) {
-    if (error instanceof Untranslatable) return null;
-    throw error;
-  }
-}
+/**
+ * The error a solve() still waiting for Giac evaluates to. The CE carries it
+ * through whatever contains the solve (solve(…)+1), to the result's errors.
+ */
+export const PENDING = 'pending';
 
 function numVal(arg: Expression): number | null {
   const v = arg.N().valueOf();
@@ -60,22 +57,21 @@ export function extendEngine(ce: ComputeEngine): void {
   ce.declare('factor', symbolic((arg) => ce.box(['Factor', arg]).evaluate()));
 
   // solve(equation, variable): the real roots, as a list of numbers, from Giac
-  // (lib/giac). Giac answers later: until it has, the solve is pending (see
-  // takePending). An equation Giac can't be given (toGiac) is the CE's to
-  // solve. Where the solver finds no roots, that's an error rather than a
-  // claim that there are none.
+  // (lib/giac), in the angle unit the calculator is set to. Until Giac has
+  // answered, it is the PENDING error. An equation that can't be written in
+  // Giac's syntax is the CE's to solve. Where no roots are found, that's an
+  // error rather than a claim that there are none.
   ce.declare('solve', {
     signature: '(any, any) -> any',
     lazy: true,
     evaluate: ([equation, variable]: readonly Expression[]) => {
       if (!isSymbol(variable)) return ce.error('expected-symbol');
-      const giac = inGiac(equation.canonical, variable.symbol);
-      if (giac) {
-        // Giac reads angles in the unit the calculator is set to.
-        const answer = solveWithGiac(giac.equation, giac.variable, ce.angularUnit === 'deg' ? 'deg' : 'rad');
-        if (answer === 'pending') return ce.error('pending');
-        if ('error' in answer) return ce.error('unsolved');
-        return ce.box(['List', ...answer.roots]);
+      const command = solveCommand(equation.canonical.json, variable.symbol);
+      if (command) {
+        const output = askGiac({ command, angle: ce.angularUnit === 'deg' ? 'deg' : 'rad' });
+        if (output === null) return ce.error(PENDING);
+        const answer = readRoots(output);
+        return 'error' in answer ? ce.error('unsolved') : ce.box(['List', ...answer.roots]);
       }
       const solved = equation.canonical.solve(variable.symbol);
       // For one variable, solve gives its roots as expressions.

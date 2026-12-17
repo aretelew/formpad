@@ -22,6 +22,9 @@ describe('evaluateRows', () => {
     // No Giac here: the solve waits.
     const [solve] = evaluateRows(rows('\\operatorname{solve}\\left(x^{2}=4,x\\right)'), 'RAD');
     expect(solve).toEqual({ result: '', source: 'pending' });
+    // Inside a larger expression too: the CE carries the pending error out.
+    const [inSum] = evaluateRows(rows('\\sqrt{\\operatorname{solve}\\left(x=4,x\\right)}+1'), 'RAD');
+    expect(inSum.source).toBe('pending');
   });
 
   it('is an error when the row above has no value, or there is none', () => {

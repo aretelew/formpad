@@ -43,8 +43,21 @@ const CONSTANTS: Record<string, string> = {
   ExponentialE: 'e',
 };
 
+/**
+ * The Giac command that solves `equation` (the CE's MathJSON) for `variable`,
+ * giving its roots as decimals; or null if it can't be written in Giac's syntax.
+ */
+export function solveCommand(equation: unknown, variable: string): string | null {
+  try {
+    return `evalf(solve(${toGiac(equation)},${giacName(variable)}))`;
+  } catch (error) {
+    if (error instanceof Untranslatable) return null;
+    throw error;
+  }
+}
+
 /** Giac's name for the user's variable `name`: prefixed, so `e` or `D` can't mean Giac's own. */
-export function giacName(name: string): string {
+function giacName(name: string): string {
   // The CE names its own constants in this style (ImaginaryUnit, GoldenRatio):
   // those not in CONSTANTS are no variable of the user's.
   if (!/^[a-zA-Z][a-zA-Z0-9_]*$/.test(name) || /^[A-Z][a-z]/.test(name)) throw new Untranslatable(`name ${name}`);

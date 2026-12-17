@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ComputeEngine } from '@cortex-js/compute-engine';
-import { toGiac, Untranslatable } from './toGiac';
+import { solveCommand, toGiac, Untranslatable } from './toGiac';
 
 const ce = new ComputeEngine();
 const giac = (latex: string) => toGiac(ce.parse(latex).json);
@@ -39,5 +39,11 @@ describe('toGiac', () => {
     for (const latex of ['x^{2}>4', '\\operatorname{round}\\left(x\\right)', 'i x', '\\infty']) {
       expect(() => giac(latex), latex).toThrow(Untranslatable);
     }
+  });
+
+  it('writes the solve command, or null where it can’t', () => {
+    expect(solveCommand(ce.parse('2x=1').json, 'x')).toBe('evalf(solve(((2)*(v_x))=(1),v_x))');
+    expect(solveCommand(ce.parse('x^{2}>4').json, 'x')).toBeNull();
+    expect(solveCommand(ce.parse('x=1').json, 'Pi')).toBeNull();
   });
 });
