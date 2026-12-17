@@ -62,9 +62,10 @@ const THEMES = {
   dark: { fg: LIGHT, tile: DARK },
   light: { fg: DARK, tile: '#f4f4f4' },
 };
-// Which theme a switching SVG shows in each color scheme.
+// Which theme an SVG shows in light mode and in dark mode.
 const MATCH_PAGE = { light: 'light', dark: 'dark' };
 const STAND_OUT = { light: 'dark', dark: 'light' };
+const only = (theme) => ({ light: theme, dark: theme });
 
 // ---- Layout --------------------------------------------------------------------
 // A logo is a run of letters followed by the block, in em units with y up
@@ -104,15 +105,16 @@ function pathData({ letters }, map) {
   }).join('')).join('');
 }
 
-// theme: 'dark' or 'light' for fixed fill attributes (what design tools read
-// best), or a { light, dark } pair (MATCH_PAGE or STAND_OUT) to switch with
-// prefers-color-scheme. Without a preference, browsers report light.
-function toSvg(logo, { size: [width, height], map, theme, tile }) {
-  const fixed = typeof theme === 'string';
-  const paint = (part) => (fixed ? `fill="${THEMES[theme][part]}"` : `class="${part}"`);
-  const rules = (name) => `.fg{fill:${THEMES[name].fg}}.tile{fill:${THEMES[name].tile}}`;
-  const style = fixed ? '' : `<style>${rules(theme.light)}@media (prefers-color-scheme:dark){${rules(theme.dark)}}</style>`;
-  const tileEl = tile ? `<rect width="${width}" height="${height}"${tile.rx ? ` rx="${tile.rx}"` : ''} ${paint('tile')}/>` : '';
+// Every part carries its light-mode color as a fill attribute, which design
+// tools without CSS read. When dark mode differs, a prefers-color-scheme rule
+// overrides it (CSS beats presentation attributes). Without a preference,
+// browsers report light.
+function toSvg(logo, { size: [width, height], map, scheme, tile }) {
+  const parts = tile ? ['tile', 'fg'] : ['fg'];
+  const paint = (part) => `class="${part}" fill="${THEMES[scheme.light][part]}"`;
+  const style = scheme.dark === scheme.light ? '' :
+    `<style>@media (prefers-color-scheme:dark){${parts.map((p) => `.${p}{fill:${THEMES[scheme.dark][p]}}`).join('')}}</style>`;
+  const tileEl = tile ? `<rect width="${width}" height="${height}" rx="${tile.rx}" ${paint('tile')}/>` : '';
   const { x0, x1, y0, y1 } = logo.block;
   const [ax, ay] = map(x0, y1), [bx, by] = map(x1, y0);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(width)}" height="${fmt(height)}" viewBox="0 0 ${fmt(width)} ${fmt(height)}">` +
@@ -121,27 +123,28 @@ function toSvg(logo, { size: [width, height], map, theme, tile }) {
 }
 
 // Wordmark and mark: 100 px per em, tight to the ink.
-function tightSvg(logo, theme) {
+function tightSvg(logo, scheme) {
   const b = bounds(logo), k = 100;
-  return toSvg(logo, { size: [b.w * k, b.h * k], map: (x, y) => [(x - b.x0) * k, (b.y1 - y) * k], theme });
+  return toSvg(logo, { size: [b.w * k, b.h * k], map: (x, y) => [(x - b.x0) * k, (b.y1 - y) * k], scheme });
 }
 
 // A square of `size`, with the ink scaled to `inkFrac` of it and centred.
-function squareSvg(logo, size, inkFrac, theme, tile) {
+function squareSvg(logo, size, inkFrac, scheme, tile) {
   const b = bounds(logo);
   const k = (size * inkFrac) / Math.max(b.w, b.h);
   const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
-  return toSvg(logo, { size: [size, size], map: (x, y) => [size / 2 + (x - cx) * k, size / 2 - (y - cy) * k], theme, tile });
+  return toSvg(logo, { size: [size, size], map: (x, y) => [size / 2 + (x - cx) * k, size / 2 - (y - cy) * k], scheme, tile });
 }
 // The tile used in tabs: 64 units, radius 14, ink 40/64 wide (as mocked up).
-const iconSvg = (theme) => squareSvg(mark, 64, 40 / 64, theme, { rx: 14 });
+const ICON = 64;
+const iconSvg = (scheme) => squareSvg(mark, ICON, 40 / ICON, scheme, { rx: 14 });
 // iOS rounds the corners itself and wants a full-bleed square with more margin.
-const appleSvg = () => squareSvg(mark, 180, 0.5, 'dark', {});
+const APPLE = 180;
+const appleSvg = () => squareSvg(mark, APPLE, 0.5, only('dark'), { rx: 0 });
 
 // ---- Raster --------------------------------------------------------------------------
-// Rasterize a square SVG at 4x the target size, then scale down.
-async function png(svg, size) {
-  const svgSize = Number(svg.match(/width="([\d.]+)"/)[1]);
+// Rasterize a square SVG of `svgSize` units at 4x the target size, then scale down.
+function png(svg, svgSize, size) {
   return sharp(Buffer.from(svg), { density: (72 * 4 * size) / svgSize }).resize(size, size).png().toBuffer();
 }
 
@@ -169,13 +172,18 @@ const out = (rel, data) => {
   console.log('wrote', rel);
 };
 
-for (const [suffix, page, icon] of [['', MATCH_PAGE, STAND_OUT], ['-dark', 'dark', 'dark'], ['-light', 'light', 'light']]) {
+const VARIANTS = [
+  { suffix: '', page: MATCH_PAGE, icon: STAND_OUT },
+  { suffix: '-dark', page: only('dark'), icon: only('dark') },
+  { suffix: '-light', page: only('light'), icon: only('light') },
+];
+for (const { suffix, page, icon } of VARIANTS) {
   out(`public/brand/formpad-wordmark${suffix}.svg`, tightSvg(word, page));
   out(`public/brand/formpad-mark${suffix}.svg`, tightSvg(mark, page));
   out(`public/brand/formpad-icon${suffix}.svg`, iconSvg(icon));
 }
-for (const theme of ['dark', 'light']) out(`public/brand/formpad-icon-${theme}-512.png`, await png(iconSvg(theme), 512));
+for (const theme of ['dark', 'light']) out(`public/brand/formpad-icon-${theme}-512.png`, await png(iconSvg(only(theme)), ICON, 512));
 out('app/icon.svg', iconSvg(STAND_OUT));
-const icoSvg = iconSvg('dark');
-out('app/favicon.ico', ico(await Promise.all([16, 32, 48].map(async (size) => ({ size, data: await png(icoSvg, size) })))));
-out('app/apple-icon.png', await png(appleSvg(), 180));
+const icoSvg = iconSvg(only('dark'));
+out('app/favicon.ico', ico(await Promise.all([16, 32, 48].map(async (size) => ({ size, data: await png(icoSvg, ICON, size) })))));
+out('app/apple-icon.png', await png(appleSvg(), APPLE, 180));
