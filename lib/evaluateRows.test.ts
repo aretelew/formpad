@@ -22,6 +22,16 @@ describe('evaluateRows in exact mode', () => {
     expect(exactResults('\\frac{1}{3}', '\\operatorname{ans}+\\frac{1}{6}')).toEqual(['0.3333333333', '\\frac{1}{2}']);
     expect(exactResults('a=\\sqrt{2}', 'a\\cdot a', 'a+1')).toEqual(['1.414213562', '2', '1+\\sqrt{2}']);
   });
+  it('says which form a row with two shows, and switches only those rows', () => {
+    const shows = (modes: Modes, switched: number[], ...latex: string[]) =>
+      evaluateRows(rows(...latex), modes, new Set(switched)).map((r) => [r.result, r.showsExact]);
+    const latex = ['\\frac{1}{2}+\\frac{1}{3}', '\\sin\\left(1\\right)', '\\frac{1}{2}'];
+    expect(shows(EXACT, [], ...latex)).toEqual([['\\frac{5}{6}', true], ['0.8414709848', undefined], ['0.5', undefined]]);
+    expect(shows(RAD, [], ...latex)).toEqual([['0.8333333333', false], ['0.8414709848', undefined], ['0.5', undefined]]);
+    // A switch flips its row, and does nothing to a row with only one form.
+    expect(shows(EXACT, [0, 1, 2], ...latex)).toEqual([['0.8333333333', false], ['0.8414709848', undefined], ['0.5', undefined]]);
+    expect(shows(RAD, [0, 2], ...latex)).toEqual([['\\frac{5}{6}', true], ['0.8414709848', undefined], ['0.5', undefined]]);
+  });
 });
 
 describe('evaluateRows', () => {

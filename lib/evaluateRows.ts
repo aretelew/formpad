@@ -17,7 +17,18 @@ export type RowResult = {
   result: string;
   /** 'pending': a solve still waiting for Giac, with no result yet. */
   source: 'ce' | 'error' | 'undefined' | 'pending' | '';
+  /**
+   * Set only on a row with both an exact form and a decimal to show (5/6 and
+   * 0.8333333333), which can switch between them: whether `result` is the
+   * exact form.
+   */
+  showsExact?: boolean;
 };
+
+/** Ids of the rows switched to the form the number format doesn't pick. */
+export type Switched = ReadonlySet<number>;
+
+const NONE_SWITCHED: Switched = new Set();
 
 const ANS_LATEX = '\\operatorname{ans}';
 
@@ -41,31 +52,32 @@ const failure = (row: Row): Outcome => ({
  *   use another (b=a+1). Rows are evaluated again until the definitions stop
  *   changing; each round settles at least one more, so that ends.
  */
-export function evaluateRows(rows: Row[], modes: Modes): RowResult[] {
+export function evaluateRows(rows: Row[], modes: Modes, switched: Switched = NONE_SWITCHED): RowResult[] {
   const rounds = rows.filter((row) => DEFINITION.test(row.latex)).length + 1;
   let variables: Variables = {};
-  let outcomes = evaluateInOrder(rows, modes, variables);
+  let outcomes = evaluateInOrder(rows, modes, switched, variables);
   for (let round = 1; round < rounds; round++) {
     const next = definedBy(outcomes);
     if (sameVariables(next, variables)) break;
     variables = next;
-    outcomes = evaluateInOrder(rows, modes, variables);
+    outcomes = evaluateInOrder(rows, modes, switched, variables);
   }
   return outcomes.map((outcome) => outcome.result);
 }
 
-function evaluateInOrder(rows: Row[], modes: Modes, variables: Variables): Outcome[] {
+function evaluateInOrder(rows: Row[], modes: Modes, switched: Switched, variables: Variables): Outcome[] {
   const outcomes: Outcome[] = [];
   let ans: Value | null = null;
   for (const row of rows) {
-    const outcome = evaluateRow(row, modes, ans === null ? variables : { ...variables, ans });
+    const outcome = evaluateRow(row, modes, switched.has(row.id), ans === null ? variables : { ...variables, ans });
     outcomes.push(outcome);
     ans = outcome.value;
   }
   return outcomes;
 }
 
-function evaluateRow(row: Row, modes: Modes, variables: Variables): Outcome {
+/** `switched`: show the form the number format doesn't pick, if the row has two. */
+function evaluateRow(row: Row, modes: Modes, switched: boolean, variables: Variables): Outcome {
   const latex = row.latex.trim();
   if (!latex) return nothing;
   if (latex.includes(ANS_LATEX) && !('ans' in variables)) return failure(row);
@@ -80,10 +92,19 @@ function evaluateRow(row: Row, modes: Modes, variables: Variables): Outcome {
   if (evaluation === 'Pending') return { result: { result: '', source: 'pending' }, value: null };
   if (evaluation === null) return failure(row);
   if (evaluation === 'Undefined') return { result: { result: 'undefined', source: 'undefined' }, value: null };
-  const shown = (modes.numberFormat === 'EXACT' && evaluation.exact) || evaluation.display;
+  // Desmos shows nothing after a row that is already its own value (42, −5).
+  const shown = (form: string) => (form === latex ? '' : form);
+  const decimal = shown(evaluation.display);
+  const exact = evaluation.exact === null ? null : shown(evaluation.exact);
+  // Only a row with two forms to show can switch between them.
+  const switchable = Boolean(exact && decimal);
+  const exactFirst = (modes.numberFormat === 'EXACT') !== (switchable && switched);
   return {
-    // Desmos shows nothing after a row that is already its own value (42, −5).
-    result: { result: shown === latex ? '' : shown, source: 'ce' },
+    result: {
+      result: exactFirst && exact !== null ? exact : decimal,
+      source: 'ce',
+      ...(switchable && { showsExact: exactFirst }),
+    },
     value: evaluation.value,
     defines: defines ?? undefined,
   };

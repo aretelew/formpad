@@ -15,10 +15,11 @@ interface Props {
   onDelete: (id: number) => void;
   onFocus: (id: number) => void;
   onNavigate: (id: number, direction: 'up' | 'down') => void;
+  onSwitchForm: (id: number) => void;
   registerField: (id: number, handle: FieldHandle | null) => void;
 }
 
-export default function HistoryArea({ entries, onCommit, onLiveChange, onDelete, onFocus, onNavigate, registerField }: Props) {
+export default function HistoryArea({ entries, onCommit, onLiveChange, onDelete, onFocus, onNavigate, onSwitchForm, registerField }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -48,6 +49,7 @@ export default function HistoryArea({ entries, onCommit, onLiveChange, onDelete,
             onDelete={onDelete}
             onFocus={onFocus}
             onNavigate={onNavigate}
+            onSwitchForm={onSwitchForm}
             registerField={registerField}
           />
         ))}
