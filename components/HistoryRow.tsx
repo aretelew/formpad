@@ -120,6 +120,7 @@ export default function HistoryRow({
       <ResultView
         result={entry.result}
         source={entry.source}
+        reason={entry.reason}
         showsExact={entry.showsExact}
         onSwitchForm={() => onSwitchForm(entry.id)}
         style={MATH_STYLE}

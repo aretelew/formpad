@@ -1,5 +1,6 @@
 import { evaluateLatex, symbolName, type Value, type Variables } from './computeEngine';
 import type { Modes } from './modes';
+import type { SolveFailure } from './giac/solve';
 
 /** A row of the calculator: what the user typed. */
 export type Row = {
@@ -17,6 +18,8 @@ export type RowResult = {
   result: string;
   /** 'pending': a solve still waiting for Giac, with no result yet. */
   source: 'ce' | 'error' | 'undefined' | 'pending' | '';
+  /** Set on an error that knows why it happened (a solve that failed): why, as a sentence. */
+  reason?: string;
   /**
    * Set only on a row with both an exact form and a decimal to show (5/6 and
    * 0.8333333333), which can switch between them: whether `result` is the
@@ -36,6 +39,14 @@ const ANS_LATEX = '\\operatorname{ans}';
 const DEFINITION = /^\s*([a-zA-Z](?:_\{[a-zA-Z0-9]+\}|_[a-zA-Z0-9])?)\s*=([^=]+)$/;
 
 type Outcome = { result: RowResult; value: Value | null; defines?: string };
+
+// Why a row's solve found no roots, as the row tells it.
+const SOLVE_FAILURE_REASONS: Record<SolveFailure, string> = {
+  'too-large': 'The numbers are too large to solve.',
+  'timed-out': 'Solving took too long.',
+  unavailable: 'The solver couldn’t load. Try again.',
+  unsolved: 'No solution found.',
+};
 
 const blank: RowResult = { result: '', source: '' };
 const nothing: Outcome = { result: blank, value: null };
@@ -92,6 +103,10 @@ function evaluateRow(row: Row, modes: Modes, switched: boolean, variables: Varia
   if (evaluation === 'Pending') return { result: { result: '', source: 'pending' }, value: null };
   if (evaluation === null) return failure(row);
   if (evaluation === 'Undefined') return { result: { result: 'undefined', source: 'undefined' }, value: null };
+  // Unlike unfinished input, no more typing fixes a failed solve: an error even uncommitted.
+  if ('failed' in evaluation) {
+    return { result: { result: 'error', source: 'error', reason: SOLVE_FAILURE_REASONS[evaluation.failed] }, value: null };
+  }
   // Desmos shows nothing after a row that is already its own value (42, −5).
   const shown = (form: string) => (form === latex ? '' : form);
   const decimal = shown(evaluation.display);

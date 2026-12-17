@@ -18,7 +18,7 @@ describe('typed functions', () => {
 
   it.each(TYPED_FUNCTIONS)('%s computes a number', (name) => {
     const values = ARGUMENTS.map((args) => evaluateLatex(`${asMathQuillWrites(name)}\\left(${args}\\right)`, 'RAD'));
-    expect(values.some((v) => v !== null && typeof v !== 'string' && v.value !== null)).toBe(true);
+    expect(values.some((v) => v !== null && typeof v !== 'string' && 'value' in v && v.value !== null)).toBe(true);
   });
 
   it('are all auto operator names', () => {

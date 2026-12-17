@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { evaluateRows } from './evaluateRows';
+import { settled, useGiacInNode } from './giac/inNode';
 import type { Modes } from './modes';
 
 const RAD: Modes = { angle: 'RAD', numberFormat: 'DEC' };
@@ -93,5 +94,20 @@ describe('evaluateRows', () => {
 
   it('is an error when no more typing could make the row valid', () => {
     expect(results('2+*3', '2)', '2+\\cdot3')).toEqual(['error', 'error', 'error']);
+  });
+});
+
+// Last: Giac stays loaded for the rest of the file, and the tests above
+// need a solve that waits.
+describe('evaluateRows with Giac', () => {
+  beforeAll(useGiacInNode);
+
+  it('says why a solve failed, even before the row is entered', async () => {
+    const typed = [{ id: 0, latex: '\\operatorname{solve}\\left(\\operatorname{floor}\\left(x\\right)=3,x\\right)', committed: false }];
+    const row = await settled(() => {
+      const [result] = evaluateRows(typed, RAD);
+      return result.source === 'pending' ? 'Pending' : result;
+    });
+    expect(row).toEqual({ result: 'error', source: 'error', reason: 'No solution found.' });
   });
 });

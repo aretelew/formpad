@@ -57,10 +57,22 @@ describe('readSolution', () => {
   });
 
   it('fails on an error, or anything that is not a number', () => {
-    expect(readSolution('GIAC_ERROR: Unable to isolate function floor')).toEqual({
-      error: 'Unable to isolate function floor',
-    });
-    expect(readSolution('[["v_x"],list[v_x]]')).toHaveProperty('error');
-    expect(readSolution('list[2.0]')).toHaveProperty('error');
+    expect(readSolution('GIAC_ERROR: Unable to isolate function floor')).toEqual({ failed: 'unsolved' });
+    expect(readSolution('[["v_x"],list[v_x]]')).toEqual({ failed: 'unsolved' });
+    expect(readSolution('list[2.0]')).toEqual({ failed: 'unsolved' });
+  });
+
+  it('says why: too large, too slow, or Giac not loaded', () => {
+    const reason = (output: string) => {
+      const solution = readSolution(output);
+      return 'failed' in solution ? solution.failed : null;
+    };
+    expect(reason('GIAC_ERROR: RuntimeError: memory access out of bounds')).toBe('too-large');
+    expect(reason('GIAC_ERROR: RuntimeError: table index is out of bounds')).toBe('too-large');
+    expect(reason('[["x"],list[0.253740195858e346]]')).toBe('too-large');
+    expect(reason('GIAC_ERROR: User interrupt')).toBe('timed-out');
+    expect(reason('GIAC_ERROR: The solver took too long.')).toBe('timed-out');
+    expect(reason('GIAC_ERROR: TypeError: Failed to fetch dynamically imported module')).toBe('unavailable');
+    expect(reason('GIAC_ERROR: The solver failed to start.')).toBe('unavailable');
   });
 });

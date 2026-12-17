@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type CSSProperties } from 'react';
+import { Tooltip } from '@base-ui/react/tooltip';
 import StaticMath from './StaticMath';
 import { pressHandlers } from './press';
 import type { RowResult } from '@/lib/evaluateRows';
@@ -13,14 +14,17 @@ import type { RowResult } from '@/lib/evaluateRows';
 export default function ResultView({
   result,
   source,
+  reason,
   showsExact,
   onSwitchForm,
   style,
 }: RowResult & { onSwitchForm: () => void; style: CSSProperties }) {
   const pending = source === 'pending';
-  const [settled, setSettled] = useState({ result, source });
-  if (!pending && (settled.result !== result || settled.source !== source)) setSettled({ result, source });
-  const shown = pending ? settled : { result, source };
+  const [settled, setSettled] = useState({ result, source, reason });
+  if (!pending && (settled.result !== result || settled.source !== source || settled.reason !== reason)) {
+    setSettled({ result, source, reason });
+  }
+  const shown = pending ? settled : { result, source, reason };
 
   if (!shown.result) {
     return pending ? (
@@ -34,7 +38,9 @@ export default function ResultView({
       data-result
       className={`flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-opacity ${pending ? 'opacity-50' : ''}`}
     >
-      {shown.source === 'error' || shown.source === 'undefined' ? (
+      {shown.reason ? (
+        <ExplainedError text={shown.result} reason={shown.reason} style={style} />
+      ) : shown.source === 'error' || shown.source === 'undefined' ? (
         <span className={`math-font ${shown.source === 'error' ? 'text-destructive' : 'text-foreground'}`} style={style}>
           = {shown.result}
         </span>
@@ -43,6 +49,34 @@ export default function ResultView({
       )}
       {showsExact !== undefined && !pending && <FormSwitch exact={showsExact} onSwitch={onSwitchForm} />}
     </span>
+  );
+}
+
+/**
+ * An error that knows why it happened (a solve that failed): red as any
+ * error, underlined, with `reason` on hover or focus.
+ */
+function ExplainedError({ text, reason, style }: { text: string; reason: string; style: CSSProperties }) {
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger
+        delay={0}
+        aria-label={`${text}: ${reason}`}
+        // Keeps the caret in the input when clicked.
+        onMouseDown={(event) => event.preventDefault()}
+        className="math-font cursor-help text-destructive underline decoration-destructive/40 decoration-dotted underline-offset-4 hover:decoration-solid hover:decoration-destructive data-[popup-open]:decoration-solid data-[popup-open]:decoration-destructive"
+        style={style}
+      >
+        = {text}
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Positioner side="top" sideOffset={8}>
+          <Tooltip.Popup className="rounded-md border bg-popover px-2.5 py-1.5 text-sm text-popover-foreground shadow-md">
+            {reason}
+          </Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
   );
 }
 

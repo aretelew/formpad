@@ -4,12 +4,15 @@ import { settled, useGiacInNode } from './giac/inNode';
 import type { AngleMode } from './modes';
 
 type Evaluated = ReturnType<typeof evaluateLatex>;
-const ok = (evaluation: Evaluated) => (evaluation === null || typeof evaluation === 'string' ? null : evaluation);
+const ok = (evaluation: Evaluated) =>
+  evaluation === null || typeof evaluation === 'string' || 'failed' in evaluation ? null : evaluation;
 
-// The displayed result, 'Undefined', 'Unfinished', or null when the CE can't read the input.
+// The displayed result, 'Undefined', 'Unfinished', a failed solve's reason
+// ('unsolved'), or null when the CE can't read the input.
 const display = (latex: string, angle: AngleMode) => {
   const evaluation = evaluateLatex(latex, angle);
-  return evaluation === null || typeof evaluation === 'string' ? evaluation : evaluation.display;
+  if (evaluation === null || typeof evaluation === 'string') return evaluation;
+  return 'failed' in evaluation ? evaluation.failed : evaluation.display;
 };
 const rad = (latex: string) => display(latex, 'RAD');
 const deg = (latex: string) => display(latex, 'DEG');
@@ -417,11 +420,18 @@ describe('solve', () => {
   });
 
   it('fails where no root is found, rather than claiming there are none', async () => {
-    expect(await solve('\\operatorname{floor}\\left(x\\right)=3')).toBeNull();
+    expect(await solve('\\operatorname{floor}\\left(x\\right)=3')).toBe('unsolved');
     // True of every x: no list of roots says that.
-    expect(await solve('x=x')).toBeNull();
+    expect(await solve('x=x')).toBe('unsolved');
     // Its root is 1/a, which no number says.
-    expect(await solve('ax=1')).toBeNull();
+    expect(await solve('ax=1')).toBe('unsolved');
+  });
+
+  it('says when the numbers are too large for Giac', async () => {
+    // Giac writes the root out as an integer of ~30,000 digits, and crashes.
+    expect(await solve('2x^{73}=9022342^{4234}')).toBe('too-large');
+    // Giac finds the root, 2.5×10^346, but it is past the largest double.
+    expect(await solve('2x^{73}=902234^{4234}')).toBe('too-large');
   });
 });
 
