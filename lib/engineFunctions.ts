@@ -2,6 +2,18 @@
 
 import { isExpression, isSymbol, type ComputeEngine, type Expression } from '@cortex-js/compute-engine';
 import { DESMOS_FUNCTIONS } from './desmosFunctions';
+import { giacName, toGiac, Untranslatable } from './giac/toGiac';
+import { solveWithGiac } from './giac/solver';
+
+/** `equation` and `variable` in Giac's syntax, or null if Giac can't be given them. */
+function inGiac(equation: Expression, variable: string): { equation: string; variable: string } | null {
+  try {
+    return { equation: toGiac(equation.json), variable: giacName(variable) };
+  } catch (error) {
+    if (error instanceof Untranslatable) return null;
+    throw error;
+  }
+}
 
 function numVal(arg: Expression): number | null {
   const v = arg.N().valueOf();
@@ -47,14 +59,24 @@ export function extendEngine(ce: ComputeEngine): void {
   ce.declare('expand', symbolic((arg) => ce.box(['Expand', arg]).evaluate()));
   ce.declare('factor', symbolic((arg) => ce.box(['Factor', arg]).evaluate()));
 
-  // solve(equation, variable): the real roots, as a list of numbers. Where the
-  // CE finds no roots (cos(x) = x has no closed form), that's an error rather
-  // than a claim that there are none.
+  // solve(equation, variable): the real roots, as a list of numbers, from Giac
+  // (lib/giac). Giac answers later: until it has, the solve is pending (see
+  // takePending). An equation Giac can't be given (toGiac) is the CE's to
+  // solve. Where the solver finds no roots, that's an error rather than a
+  // claim that there are none.
   ce.declare('solve', {
     signature: '(any, any) -> any',
     lazy: true,
     evaluate: ([equation, variable]: readonly Expression[]) => {
       if (!isSymbol(variable)) return ce.error('expected-symbol');
+      const giac = inGiac(equation.canonical, variable.symbol);
+      if (giac) {
+        // Giac reads angles in the unit the calculator is set to.
+        const answer = solveWithGiac(giac.equation, giac.variable, ce.angularUnit === 'deg' ? 'deg' : 'rad');
+        if (answer === 'pending') return ce.error('pending');
+        if ('error' in answer) return ce.error('unsolved');
+        return ce.box(['List', ...answer.roots]);
+      }
       const solved = equation.canonical.solve(variable.symbol);
       // For one variable, solve gives its roots as expressions.
       const roots: Expression[] = [];

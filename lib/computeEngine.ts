@@ -1,6 +1,7 @@
 import { ComputeEngine, isFunction, isSymbol, type Expression } from '@cortex-js/compute-engine';
 import { extendEngine } from './engineFunctions';
 import { isStillTyping, toComputeEngineLatex } from './inputLatex';
+import { takePending } from './giac/solver';
 
 let _ce: ComputeEngine | null = null;
 
@@ -74,13 +75,14 @@ function readableOnceFinished(latex: string): boolean {
  * value (1/0); 'Unfinished' for one still being typed (`2+`, `x^{ }`,
  * `\operatorname{nCr}` without its arguments: see isStillTyping); and null
  * for one no further typing could make readable (`2+*3`, `2)`) or a function
- * that failed (a solve with no roots found).
+ * that failed (a solve with no roots found). 'Pending' is a solve still
+ * waiting for Giac: evaluate again once it answers (subscribeToSolver).
  */
 export function evaluateLatex(
   latex: string,
   angleMode: 'RAD' | 'DEG',
   variables: Variables = {},
-): Evaluation | 'Undefined' | 'Unfinished' | null {
+): Evaluation | 'Undefined' | 'Unfinished' | 'Pending' | null {
   try {
     if (isStillTyping(latex)) return 'Unfinished';
     const ce = getCE();
@@ -94,7 +96,10 @@ export function evaluateLatex(
 
     // Keep symbolic results exact: N() would show √(2x) as 1.414√x. Closed
     // expressions are evaluated first, then approximated.
+    takePending();
     const result = expr.unknowns.length ? expr.evaluate() : expr.evaluate().N();
+    // A solve still waiting for Giac.
+    if (takePending()) return 'Pending';
     // A function that failed, such as a solve the CE couldn't do.
     if (!result.isValid) return null;
     const val = result.valueOf();

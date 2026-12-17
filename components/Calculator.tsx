@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
 import HistoryArea from './HistoryArea';
 import Keypad from './Keypad';
 import { evaluateRows, type Row, type RowResult } from '@/lib/evaluateRows';
+import { solverVersion, subscribeToSolver } from '@/lib/giac/solver';
 import { UndoHistory, type Change } from '@/lib/undoHistory';
 import type { FieldHandle } from '@/types/mathfield';
 
@@ -19,10 +20,13 @@ export default function Calculator() {
   // The rows as of the last change, read by handlers without waiting for a render.
   const rowsRef = useRef(rows);
   const [angleMode, setAngleMode] = useState<'RAD' | 'DEG'>('DEG');
+  // Changes when Giac answers a solve, so the rows waiting on it are evaluated again.
+  const solved = useSyncExternalStore(subscribeToSolver, solverVersion, () => 0);
   const entries = useMemo<Entry[]>(() => {
     const results = evaluateRows(rows, angleMode);
     return rows.map((row, i) => ({ ...row, ...results[i] }));
-  }, [rows, angleMode]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, angleMode, solved]);
 
   // The FieldHandle for the currently-focused row — Keypad always writes here
   const activeMfRef = useRef<FieldHandle | null>(null);

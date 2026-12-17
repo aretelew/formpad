@@ -18,6 +18,12 @@ describe('evaluateRows', () => {
     expect(results('10^{-10}', '\\operatorname{ans}\\cdot2')).toEqual(['1\\times10^{-10}', '2\\times10^{-10}']);
   });
 
+  it('marks a solve still waiting for Giac as pending, not as an error', () => {
+    // No Giac here: the solve waits.
+    const [solve] = evaluateRows(rows('\\operatorname{solve}\\left(x^{2}=4,x\\right)'), 'RAD');
+    expect(solve).toEqual({ result: '', source: 'pending' });
+  });
+
   it('is an error when the row above has no value, or there is none', () => {
     expect(results('\\operatorname{ans}+1')).toEqual(['error']);
     expect(results('1+', '\\operatorname{ans}+1')).toEqual(['', 'error']);

@@ -14,7 +14,8 @@ export type Row = {
 export type RowResult = {
   /** LaTeX shown after "=", or '' for none. */
   result: string;
-  source: 'ce' | 'error' | 'undefined' | '';
+  /** 'pending': a solve still waiting for Giac, with no result yet. */
+  source: 'ce' | 'error' | 'undefined' | 'pending' | '';
 };
 
 const ANS_LATEX = '\\operatorname{ans}';
@@ -75,6 +76,7 @@ function evaluateRow(row: Row, angleMode: 'RAD' | 'DEG', variables: Variables): 
   const evaluation = evaluateLatex(expression, angleMode, scope);
 
   if (evaluation === 'Unfinished') return nothing;
+  if (evaluation === 'Pending') return { result: { result: '', source: 'pending' }, value: null };
   if (evaluation === null) return failure(row);
   if (evaluation === 'Undefined') return { result: { result: 'undefined', source: 'undefined' }, value: null };
   return {
