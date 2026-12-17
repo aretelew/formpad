@@ -8,9 +8,12 @@
 // (https://github.com/JetBrains/JetBrainsMono/releases), fonts/ttf or webfonts;
 // another version may change the outlines, so the script warns if it gets one.
 //
-// Each logo comes in three SVGs. "-dark" is for dark mode (light letters),
-// "-light" is for light mode (dark letters), and the plain name switches
-// between the two with prefers-color-scheme.
+// Each logo comes in three SVGs. "-dark" is the one on a dark background
+// (light letters; the icon's tile is dark), "-light" the one on a light
+// background, and the plain name switches between the two with the viewer's
+// prefers-color-scheme. The wordmark and mark match the page: dark letters in
+// light mode. The icon stands out from it: in light mode it's the dark tile,
+// and in dark mode the light one.
 //
 // Writes, in public/brand/:
 //   formpad-wordmark{,-dark,-light}.svg   the name + cursor block
@@ -18,7 +21,8 @@
 //   formpad-icon{,-dark,-light}.svg       the mark on a rounded tile
 //   formpad-icon-{dark,light}-512.png
 // and the app icons Next.js picks up:
-//   app/icon.svg        favicon for modern browsers; follows the color scheme
+//   app/icon.svg        favicon for modern browsers; dark tile in light mode
+//                       and light tile in dark mode
 //   app/favicon.ico     16, 32 and 48 px, dark (fallback, can't switch)
 //   app/apple-icon.png  180 px, dark, full bleed (iOS rounds it)
 
@@ -58,6 +62,9 @@ const THEMES = {
   dark: { fg: LIGHT, tile: DARK },
   light: { fg: DARK, tile: '#f4f4f4' },
 };
+// Which theme a switching SVG shows in each color scheme.
+const MATCH_PAGE = { light: 'light', dark: 'dark' };
+const STAND_OUT = { light: 'dark', dark: 'light' };
 
 // ---- Layout --------------------------------------------------------------------
 // A logo is a run of letters followed by the block, in em units with y up
@@ -98,13 +105,13 @@ function pathData({ letters }, map) {
 }
 
 // theme: 'dark' or 'light' for fixed fill attributes (what design tools read
-// best), or 'auto' to switch with prefers-color-scheme (dark by default).
+// best), or a { light, dark } pair (MATCH_PAGE or STAND_OUT) to switch with
+// prefers-color-scheme. Without a preference, browsers report light.
 function toSvg(logo, { size: [width, height], map, theme, tile }) {
-  const auto = theme === 'auto';
-  const paint = (part) => (auto ? `class="${part}"` : `fill="${THEMES[theme][part]}"`);
-  const style = !auto ? '' :
-    `<style>.fg{fill:${THEMES.dark.fg}}.tile{fill:${THEMES.dark.tile}}` +
-    `@media (prefers-color-scheme:light){.fg{fill:${THEMES.light.fg}}.tile{fill:${THEMES.light.tile}}}</style>`;
+  const fixed = typeof theme === 'string';
+  const paint = (part) => (fixed ? `fill="${THEMES[theme][part]}"` : `class="${part}"`);
+  const rules = (name) => `.fg{fill:${THEMES[name].fg}}.tile{fill:${THEMES[name].tile}}`;
+  const style = fixed ? '' : `<style>${rules(theme.light)}@media (prefers-color-scheme:dark){${rules(theme.dark)}}</style>`;
   const tileEl = tile ? `<rect width="${width}" height="${height}"${tile.rx ? ` rx="${tile.rx}"` : ''} ${paint('tile')}/>` : '';
   const { x0, x1, y0, y1 } = logo.block;
   const [ax, ay] = map(x0, y1), [bx, by] = map(x1, y0);
@@ -162,14 +169,13 @@ const out = (rel, data) => {
   console.log('wrote', rel);
 };
 
-for (const theme of ['auto', 'dark', 'light']) {
-  const suffix = theme === 'auto' ? '' : `-${theme}`;
-  out(`public/brand/formpad-wordmark${suffix}.svg`, tightSvg(word, theme));
-  out(`public/brand/formpad-mark${suffix}.svg`, tightSvg(mark, theme));
-  out(`public/brand/formpad-icon${suffix}.svg`, iconSvg(theme));
+for (const [suffix, page, icon] of [['', MATCH_PAGE, STAND_OUT], ['-dark', 'dark', 'dark'], ['-light', 'light', 'light']]) {
+  out(`public/brand/formpad-wordmark${suffix}.svg`, tightSvg(word, page));
+  out(`public/brand/formpad-mark${suffix}.svg`, tightSvg(mark, page));
+  out(`public/brand/formpad-icon${suffix}.svg`, iconSvg(icon));
 }
 for (const theme of ['dark', 'light']) out(`public/brand/formpad-icon-${theme}-512.png`, await png(iconSvg(theme), 512));
-out('app/icon.svg', iconSvg('auto'));
+out('app/icon.svg', iconSvg(STAND_OUT));
 const icoSvg = iconSvg('dark');
 out('app/favicon.ico', ico(await Promise.all([16, 32, 48].map(async (size) => ({ size, data: await png(icoSvg, size) })))));
 out('app/apple-icon.png', await png(appleSvg(), 180));
