@@ -17,7 +17,7 @@ export default function ResultView({ result, source, style }: RowResult & { styl
 
   if (!shown.result) {
     return pending ? (
-      <span data-result aria-label="Solving" className="solve-pending math-font text-muted-foreground shrink-0" style={style}>
+      <span data-result role="status" aria-label="Solving" className="solve-pending math-font text-muted-foreground shrink-0" style={style}>
         = …
       </span>
     ) : null;

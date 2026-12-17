@@ -24,10 +24,14 @@ OUT="$SRC/build/binaries/formpad"
 mkdir -p "$OBJ" "$OUT"
 cd "$SRC"
 
+# An object is rebuilt when its source is newer, or any header, or this
+# script, which holds the flags.
+NEWEST_SHARED=$(ls -t src/giac/headers/* "$ROOT/scripts/build-giac.sh" | head -1)
+
 compile() {
   local f=$1 b
   b=$(basename "$f" .cc)
-  [ -f "$OBJ/$b.o" ] && [ "$OBJ/$b.o" -nt "$f" ] && return 0
+  [ -f "$OBJ/$b.o" ] && [ "$OBJ/$b.o" -nt "$f" ] && [ "$OBJ/$b.o" -nt "$NEWEST_SHARED" ] && return 0
   "$EMCC" -DIN_GIAC -DGIAC_GENERIC_CONSTANTS -DHAVE_CONFIG_H -fwasm-exceptions \
     '-DVERSION="1.2.4-SNAPSHOT"' -Dgammaf=tgammaf -s ALLOW_MEMORY_GROWTH=1 \
     -s WASM=1 -s NO_EXIT_RUNTIME=1 -s PRECISE_I64_MATH=1 -Oz -DHAVE_UNISTD_H \
@@ -36,7 +40,7 @@ compile() {
   echo "compiled $b"
 }
 export -f compile
-export EMCC OBJ
+export EMCC OBJ NEWEST_SHARED
 ls src/giac/cpp/*.cc | xargs -P "$(sysctl -n hw.ncpu 2>/dev/null || nproc)" -I{} bash -c 'compile {}'
 
 "$EMCC" "$OBJ"/*.o src/giac.js/prebuilt/libmpfr.a src/giac.js/prebuilt/libgmp.a \

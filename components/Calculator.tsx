@@ -5,10 +5,11 @@ import HistoryArea from './HistoryArea';
 import Keypad from './Keypad';
 import { evaluateRows, type Row, type RowResult } from '@/lib/evaluateRows';
 import { giacVersion, subscribeToGiac, warmUpGiac } from '@/lib/giac/client';
+import { operatorName } from '@/lib/functionHints';
 import { UndoHistory, type Change } from '@/lib/undoHistory';
 import type { FieldHandle } from '@/types/mathfield';
 
-const SOLVE_LATEX = '\\operatorname{solve}';
+const SOLVE_LATEX = operatorName('solve');
 
 /** A row with its result, as the history shows it. */
 export type Entry = Row & RowResult;
@@ -29,7 +30,7 @@ export default function Calculator() {
     return rows.map((row, i) => ({ ...row, ...results[i] }));
   }, [rows, angleMode, giacAnswers]);
 
-  // Once solve is typed (MathQuill makes the word \operatorname{solve}), Giac
+  // Once solve is typed (MathQuill writes the word as SOLVE_LATEX), Giac
   // starts loading while the equation is still being written.
   const typedSolve = rows.some((row) => row.latex.includes(SOLVE_LATEX));
   useEffect(() => {

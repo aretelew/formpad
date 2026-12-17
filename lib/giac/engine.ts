@@ -7,6 +7,9 @@ export type AngleUnit = 'rad' | 'deg';
 /** A command in Giac's syntax, and the unit Giac reads its angles in. */
 export type GiacRequest = { angle: AngleUnit; command: string };
 
+/** The worker's reply: Giac's answer, or why Giac couldn't be run (it didn't load). */
+export type GiacReply = { output: string } | { failed: string };
+
 /** Evaluates a command in Giac's syntax: `solve(x^2=4,x)` → `list[-2,2]`. */
 export type Caseval = (command: string) => string;
 
@@ -34,9 +37,4 @@ export async function loadGiac(url: string): Promise<Caseval> {
 export function evaluate(caseval: Caseval, { angle, command }: GiacRequest): string {
   caseval(`angle_radian:=${angle === 'rad' ? 1 : 0}`);
   return caseval(command);
-}
-
-/** A failure written as Giac writes its own, so one reader handles both. */
-export function giacError(error: unknown): string {
-  return `GIAC_ERROR: ${error instanceof Error ? error.message : String(error)}`;
 }

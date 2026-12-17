@@ -331,12 +331,20 @@ describe('solve', () => {
     expect(await solve('\\sqrt[3]{x}=-2')).toBe('\\left[-8\\right]');
     expect(await solve('\\sqrt{x+3}=x-3')).toBe('\\left[6\\right]');
     expect(await solve('0.1x=3')).toBe('\\left[30\\right]');
+    expect(await solve('\\left(x-0.000001\\right)\\left(x-1\\right)=0')).toBe('\\left[1\\times10^{-6},\\ 1\\right]');
+  });
+
+  it('knows τ as 2π', async () => {
+    expect(await solve('x=\\tau')).toBe('\\left[6.283185307\\right]');
+    expect(await solve('x=2\\pi')).toBe('\\left[6.283185307\\right]');
   });
 
   it('fails where no root is found, rather than claiming there are none', async () => {
     expect(await solve('\\operatorname{floor}\\left(x\\right)=3')).toBeNull();
     // True of every x: no list of roots says that.
     expect(await solve('x=x')).toBeNull();
+    // Its root is 1/a, which no number says.
+    expect(await solve('ax=1')).toBeNull();
   });
 });
 
