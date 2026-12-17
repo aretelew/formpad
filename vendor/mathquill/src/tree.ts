@@ -429,7 +429,9 @@ class NodeBase {
   finalizeInsert(_options: CursorOptions, _cursor: Cursor) {}
 
   /** formpad: make `block`'s children (parsed LaTeX) this node's, in the tree
-   *  and the DOM, in place of what it had. Finalize them next. */
+   *  and the DOM, in place of what it had. Finalize them next. Only for a
+   *  block (a MathBlock or a root): a command's element holds more than its
+   *  children, and this would replace all of it. */
   replaceContents(block: MQNode) {
     this.setEnds({ [L]: 0, [R]: 0 });
     block.children().adopt(this.getSelfNode(), 0, 0);

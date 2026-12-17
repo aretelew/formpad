@@ -404,13 +404,14 @@ export default function Keypad({ mathfieldRef, commitRef, angleMode, onAngleMode
         <Key className="flex-1" variant="fn"
           ariaLabel="sum"
           latex={String.raw`\sum`}
-          // Into the lower limit; Tab then goes to the upper one, then the body.
-          onPress={() => { write(mf(), '\\sum_{}^{}'); keystroke(mf(), 'Left Down'); }}
+          // MathQuill puts the cursor in the lower limit; Tab then goes to the
+          // upper one, then the body.
+          onPress={() => cmd(mf(), '\\sum')}
         />
         <Key className="flex-1" variant="fn"
           ariaLabel="product"
           latex={String.raw`\prod`}
-          onPress={() => { write(mf(), '\\prod_{}^{}'); keystroke(mf(), 'Left Down'); }}
+          onPress={() => cmd(mf(), '\\prod')}
         />
         {['solve', 'simplify', 'factor', 'expand'].map(namedCallKey)}
       </div>
