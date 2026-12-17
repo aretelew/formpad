@@ -45,6 +45,9 @@ next-env.d.ts
 *.png
 *.jpg
 *.jpeg
+# ...but keep the logo files (scripts/build-logo.mjs)
+!app/apple-icon.png
+!public/brand/*.png
 
 # playwright mcp
 .playwright-mcp/
