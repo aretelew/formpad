@@ -7,12 +7,9 @@ import type { Modes } from '@/lib/modes';
 import Segmented from './Segmented';
 import { pressHandlers } from './press';
 
-/** The keypad toolbar's settings button and the panel it opens with the
- *  number format and angle unit: a sheet along the bottom of the screen on a
- *  phone, a popover under the button wider up.
- *
- *  Hand-rolled rather than Base UI's Popover: its positioner places the popup
- *  inline, which the phone's bottom sheet would have to fight. */
+/** The number format and angle unit in the keypad toolbar: toggles right in
+ *  the bar when there's room for them, and on a phone a settings button that
+ *  opens them in a sheet along the bottom of the screen. */
 export default function ModeSettings({ modes, onModesChange, className }: {
   modes: Modes;
   onModesChange: (modes: Modes) => void;
@@ -37,18 +34,27 @@ export default function ModeSettings({ modes, onModesChange, className }: {
     };
   }, [open]);
 
-  const row = 'flex items-center justify-between gap-6 text-sm sm:text-xs text-muted-foreground';
-  const seg = 'w-48 sm:w-40 text-[13px] sm:text-[11px] font-medium [&>button]:py-2 sm:[&>button]:py-1.5';
+  const row = 'flex items-center justify-between gap-6 text-sm text-muted-foreground';
+  const seg = 'w-48 text-[13px] font-medium [&>button]:py-2';
+
+  const inline = 'font-medium [&>button]:px-2';
 
   return (
-    <div ref={rootRef} className={cn('relative', className)}>
+    <div ref={rootRef} className={cn('flex items-center gap-1.5 sm:gap-2.5', className)}>
+      <Segmented label="Number format" className={cn('hidden sm:flex', inline)} quiet
+        options={['EXACT', 'DEC'] as const} labels={{ EXACT: 'exact', DEC: 'decimal' }}
+        value={modes.numberFormat} onChange={(numberFormat) => onModesChange({ ...modes, numberFormat })} />
+      <Segmented label="Angle unit" className={cn('hidden sm:flex', inline)} quiet
+        options={['RAD', 'DEG'] as const} labels={{ RAD: 'rad', DEG: 'deg' }}
+        value={modes.angle} onChange={(angle) => onModesChange({ ...modes, angle })} />
+
       <button
         aria-label="Settings"
         aria-expanded={open}
         aria-controls={panelId}
         {...pressHandlers(() => setOpen((o) => !o))}
         className={cn(
-          'flex items-center border border-border rounded px-2 sm:px-2.5 py-1.5 cursor-pointer',
+          'sm:hidden flex items-center border border-border rounded px-2 sm:px-2.5 py-1.5 cursor-pointer',
           open ? 'text-foreground bg-secondary' : 'text-muted-foreground hover:text-foreground',
         )}
       >
@@ -56,19 +62,17 @@ export default function ModeSettings({ modes, onModesChange, className }: {
       </button>
 
       {open && (
+        // Phone only: a sheet along the bottom of the screen, over the keypad.
         <div
           id={panelId}
           role="group"
           aria-label="Settings"
           className={cn(
-            'z-20 flex flex-col gap-3 bg-card border-border shadow-2xl animate-in fade-in duration-150',
-            // Phone: a sheet along the bottom of the screen, over the keypad.
+            'sm:hidden z-20 flex flex-col gap-3 bg-card border-border shadow-2xl animate-in fade-in duration-150',
             'fixed inset-x-0 bottom-0 rounded-t-xl border-t px-4 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] slide-in-from-bottom-8',
-            // Wider: a popover under the button.
-            'sm:absolute sm:inset-x-auto sm:bottom-auto sm:top-full sm:right-0 sm:mt-1.5 sm:rounded-lg sm:border sm:p-3 sm:slide-in-from-bottom-0 sm:zoom-in-95',
           )}
         >
-          <span aria-hidden className="sm:hidden self-center w-9 h-1 rounded-full bg-muted-foreground/40" />
+          <span aria-hidden className="self-center w-9 h-1 rounded-full bg-muted-foreground/40" />
           <div className={row}>
             Results
             <Segmented label="Number format" className={seg} quiet
