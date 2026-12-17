@@ -1,11 +1,15 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
 import HistoryArea from './HistoryArea';
 import Keypad from './Keypad';
 import { evaluateRows, type Row, type RowResult } from '@/lib/evaluateRows';
+import { giacVersion, subscribeToGiac, warmUpGiac } from '@/lib/giac/client';
+import { operatorName } from '@/lib/functionHints';
 import { UndoHistory, type Change } from '@/lib/undoHistory';
 import type { FieldHandle } from '@/types/mathfield';
+
+const SOLVE_LATEX = operatorName('solve');
 
 /** A row with its result, as the history shows it. */
 export type Entry = Row & RowResult;
@@ -19,10 +23,19 @@ export default function Calculator() {
   // The rows as of the last change, read by handlers without waiting for a render.
   const rowsRef = useRef(rows);
   const [angleMode, setAngleMode] = useState<'RAD' | 'DEG'>('DEG');
+  // Changes when Giac answers a solve, so the rows waiting on it are evaluated again.
+  const giacAnswers = useSyncExternalStore(subscribeToGiac, giacVersion, () => 0);
   const entries = useMemo<Entry[]>(() => {
     const results = evaluateRows(rows, angleMode);
     return rows.map((row, i) => ({ ...row, ...results[i] }));
-  }, [rows, angleMode]);
+  }, [rows, angleMode, giacAnswers]);
+
+  // Once solve is typed (MathQuill writes the word as SOLVE_LATEX), Giac
+  // starts loading while the equation is still being written.
+  const typedSolve = rows.some((row) => row.latex.includes(SOLVE_LATEX));
+  useEffect(() => {
+    if (typedSolve) warmUpGiac();
+  }, [typedSolve]);
 
   // The FieldHandle for the currently-focused row — Keypad always writes here
   const activeMfRef = useRef<FieldHandle | null>(null);

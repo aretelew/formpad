@@ -5,6 +5,15 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: __dirname,
   },
+  // Each build of Giac has its own folder (scripts/build-giac.sh), so its files never change.
+  async headers() {
+    return [
+      {
+        source: '/giac/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

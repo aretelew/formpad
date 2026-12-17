@@ -260,3 +260,12 @@ body {
     scrollbar-color: color-mix(in srgb, var(--foreground) 20%, transparent) transparent;
   }
 }
+
+/* A solve waiting on Giac with nothing to show yet: "= …" fades in only after
+   a wait long enough to notice, so a quick answer never flashes it. */
+.solve-pending {
+  animation: solve-pending-in 0.2s ease 0.3s both;
+}
+@keyframes solve-pending-in {
+  from { opacity: 0; }
+}

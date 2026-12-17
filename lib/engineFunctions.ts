@@ -2,6 +2,14 @@
 
 import { isExpression, isSymbol, type ComputeEngine, type Expression } from '@cortex-js/compute-engine';
 import { DESMOS_FUNCTIONS } from './desmosFunctions';
+import { askGiac } from './giac/client';
+import { readSolution, solveCommand } from './giac/solve';
+
+/**
+ * The error a solve() still waiting for Giac evaluates to. The CE carries it
+ * through whatever contains the solve (solve(…)+1), to the result's errors.
+ */
+export const PENDING = 'formpad-giac-pending';
 
 function numVal(arg: Expression): number | null {
   const v = arg.N().valueOf();
@@ -47,19 +55,29 @@ export function extendEngine(ce: ComputeEngine): void {
   ce.declare('expand', symbolic((arg) => ce.box(['Expand', arg]).evaluate()));
   ce.declare('factor', symbolic((arg) => ce.box(['Factor', arg]).evaluate()));
 
-  // solve(equation, variable): the real roots, as a list of numbers. Where the
-  // CE finds no roots (cos(x) = x has no closed form), that's an error rather
-  // than a claim that there are none.
+  // solve(equation, variable): the real roots, as a list of numbers, from Giac
+  // (lib/giac), in the angle unit the calculator is set to. Until Giac has
+  // answered, it is the PENDING error. An equation that can't be written in
+  // Giac's syntax is the CE's to solve. Where no roots are found, that's an
+  // error rather than a claim that there are none.
   ce.declare('solve', {
     signature: '(any, any) -> any',
     lazy: true,
     evaluate: ([equation, variable]: readonly Expression[]) => {
       if (!isSymbol(variable)) return ce.error('expected-symbol');
+      const command = solveCommand(equation.canonical.json, variable.symbol);
+      if (command) {
+        const output = askGiac({ command, angle: ce.angularUnit === 'deg' ? 'deg' : 'rad' });
+        if (output === null) return ce.error(PENDING);
+        const answer = readSolution(output);
+        return 'error' in answer ? ce.error('unsolved') : ce.box(['List', ...answer.roots]);
+      }
       const solved = equation.canonical.solve(variable.symbol);
       // For one variable, solve gives its roots as expressions.
       const roots: Expression[] = [];
       for (const root of Array.isArray(solved) ? solved : []) if (isExpression(root)) roots.push(root.N());
-      if (!roots.length) return ce.error('unsolved');
+      // A root in other letters (1/a for ax = 1) is no number to list.
+      if (!roots.length || roots.some((root) => root.unknowns.length)) return ce.error('unsolved');
       // Like Desmos with complex mode off: only real roots, so x²=−1 has none.
       return ce.box(['List', ...roots.filter((root) => typeof root.valueOf() === 'number')]);
     },

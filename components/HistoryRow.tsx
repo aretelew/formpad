@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import MathField from './MathField';
 import { useSignatureHelp } from './SignatureHelp';
 import type { MathQuillHandlers } from '@/lib/loadMathQuill';
-import StaticMath from './StaticMath';
+import ResultView from './ResultView';
 import { AUTO_COMMANDS, AUTO_OPERATOR_NAMES } from '@/lib/shortcuts';
 import type { Entry } from './Calculator';
 import type { FieldHandle } from '@/types/mathfield';
@@ -115,20 +115,7 @@ export default function HistoryRow({
         />
         {signatureHelp.popup}
       </div>
-      {entry.result && (
-        <span data-result className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-          {entry.source === 'error' || entry.source === 'undefined' ? (
-            <span
-              className={`math-font ${entry.source === 'error' ? 'text-destructive' : 'text-foreground'}`}
-              style={MATH_STYLE}
-            >
-              = {entry.result}
-            </span>
-          ) : (
-            <StaticMath latex={'= ' + entry.result} className="math-font text-foreground" style={MATH_STYLE} />
-          )}
-        </span>
-      )}
+      <ResultView result={entry.result} source={entry.source} style={MATH_STYLE} />
     </div>
   );
 }

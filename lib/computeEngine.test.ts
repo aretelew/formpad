@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { evaluateLatex } from './computeEngine';
+import { settled, useGiacInNode } from './giac/inNode';
 
 // The displayed result, 'Undefined', 'Unfinished', or null when the CE can't read the input.
 const display = (latex: string, angleMode: 'RAD' | 'DEG') => {
@@ -266,29 +267,84 @@ describe('calculus', () => {
 });
 
 describe('solve', () => {
-  const solve = (equation: string) => rad(`\\operatorname{solve}\\left(${equation},x\\right)`);
+  beforeAll(useGiacInNode);
 
-  it('lists the real roots', () => {
-    expect(solve('x^{2}-5x+6=0')).toBe('\\left[3,\\ 2\\right]');
-    expect(solve('2x+3=7')).toBe('\\left[2\\right]');
+  // Waits for Giac, as the calculator does, then shows the result.
+  const solveIn = (angleMode: 'RAD' | 'DEG', equation: string) =>
+    settled(() => {
+      const evaluation = evaluateLatex(`\\operatorname{solve}\\left(${equation},x\\right)`, angleMode);
+      return evaluation === null || typeof evaluation === 'string' ? evaluation : evaluation.display;
+    });
+  const solve = (equation: string) => solveIn('RAD', equation);
+
+  it('waits for Giac before it has a result', () => {
+    expect(rad('\\operatorname{solve}\\left(x^{2}=49,x\\right)')).toBe('Pending');
   });
 
-  it('gives an empty list when no root is real', () => {
-    expect(solve('x^{2}=-1')).toBe('\\left[\\right]');
+  it('lists the real roots, smallest first', async () => {
+    expect(await solve('x^{2}-5x+6=0')).toBe('\\left[2,\\ 3\\right]');
+    expect(await solve('2x+3=7')).toBe('\\left[2\\right]');
   });
 
-  it('solves cubics, exponentials and logarithms', () => {
-    expect(solve('x^{3}-x=0')).toBe('\\left[-1,\\ 0,\\ 1\\right]');
-    expect(solve('e^{x}=2')).toBe('\\left[0.6931471806\\right]');
-    expect(solve('\\ln\\left(x\\right)=3')).toBe('\\left[20.08553692\\right]');
+  it('gives an empty list when no root is real', async () => {
+    expect(await solve('x^{2}=-1')).toBe('\\left[\\right]');
+    expect(await solve('e^{x}=-1')).toBe('\\left[\\right]');
   });
 
-  it('gives each root in a period, in the current angle unit', () => {
-    expect(deg('\\operatorname{solve}\\left(\\sin\\left(x\\right)=0.5,x\\right)')).toBe('\\left[30,\\ 150\\right]');
+  it('solves cubics, exponentials and logarithms', async () => {
+    expect(await solve('x^{3}-x=0')).toBe('\\left[-1,\\ 0,\\ 1\\right]');
+    expect(await solve('e^{x}=2')).toBe('\\left[0.6931471806\\right]');
+    expect(await solve('\\ln\\left(x\\right)=3')).toBe('\\left[20.08553692\\right]');
+    // log is base 10, which Giac calls log10: its own log is ln.
+    expect(await solve('\\log\\left(x\\right)=2')).toBe('\\left[100\\right]');
+    expect(await solve('\\log_{2}\\left(x\\right)=3')).toBe('\\left[8\\right]');
   });
 
-  it('fails where the CE finds no roots, rather than claiming there are none', () => {
-    expect(solve('\\cos\\left(x\\right)=x')).toBeNull();
+  it('inverts a function of an expression of x', async () => {
+    expect(await solveIn('DEG', '\\tan^{-1}\\left(2x\\right)=45')).toBe('\\left[0.5\\right]');
+    expect(await solveIn('DEG', '\\sin^{-1}\\left(2x\\right)=30')).toBe('\\left[0.25\\right]');
+    expect(await solve('\\tan^{-1}\\left(2x\\right)=0.5')).toBe('\\left[0.2731512449\\right]');
+  });
+
+  it('knows the range of an inverse function', async () => {
+    expect(await solveIn('DEG', '\\tan^{-1}\\left(2x\\right)=100')).toBe('\\left[\\right]');
+  });
+
+  it('gives each root in a period, in the current angle unit', async () => {
+    expect(await solveIn('DEG', '\\sin\\left(x\\right)=0.5')).toBe('\\left[30,\\ 150\\right]');
+    expect(await solve('\\tan\\left(x\\right)=1')).toBe('\\left[0.7853981634\\right]');
+  });
+
+  it('finds roots with no closed form numerically', async () => {
+    expect(await solve('\\cos\\left(x\\right)=x')).toBe('\\left[0.7390851332\\right]');
+    expect(await solveIn('DEG', '\\cos\\left(x\\right)=x')).toBe('\\left[0.9998477415\\right]');
+  });
+
+  it('drops the noise of numeric roots', async () => {
+    // Giac gives -359.999999999 and 4.86e-13 for −360 and 0.
+    expect(await solveIn('DEG', '\\sin\\left(x\\right)+\\cos\\left(x\\right)=1')).toBe(
+      '\\left[-360,\\ -270,\\ 0,\\ 90\\right]'
+    );
+  });
+
+  it('takes real roots and decimals exactly', async () => {
+    expect(await solve('\\sqrt[3]{x}=-2')).toBe('\\left[-8\\right]');
+    expect(await solve('\\sqrt{x+3}=x-3')).toBe('\\left[6\\right]');
+    expect(await solve('0.1x=3')).toBe('\\left[30\\right]');
+    expect(await solve('\\left(x-0.000001\\right)\\left(x-1\\right)=0')).toBe('\\left[1\\times10^{-6},\\ 1\\right]');
+  });
+
+  it('knows τ as 2π', async () => {
+    expect(await solve('x=\\tau')).toBe('\\left[6.283185307\\right]');
+    expect(await solve('x=2\\pi')).toBe('\\left[6.283185307\\right]');
+  });
+
+  it('fails where no root is found, rather than claiming there are none', async () => {
+    expect(await solve('\\operatorname{floor}\\left(x\\right)=3')).toBeNull();
+    // True of every x: no list of roots says that.
+    expect(await solve('x=x')).toBeNull();
+    // Its root is 1/a, which no number says.
+    expect(await solve('ax=1')).toBeNull();
   });
 });
 
