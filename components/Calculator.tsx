@@ -4,9 +4,11 @@ import { useState, useRef, useEffect, useCallback, useMemo, useSyncExternalStore
 import HistoryArea from './HistoryArea';
 import Keypad from './Keypad';
 import { evaluateRows, type Row, type RowResult } from '@/lib/evaluateRows';
-import { giacVersion, subscribeToGiac } from '@/lib/giac/client';
+import { giacVersion, subscribeToGiac, warmUpGiac } from '@/lib/giac/client';
 import { UndoHistory, type Change } from '@/lib/undoHistory';
 import type { FieldHandle } from '@/types/mathfield';
+
+const SOLVE_LATEX = '\\operatorname{solve}';
 
 /** A row with its result, as the history shows it. */
 export type Entry = Row & RowResult;
@@ -26,6 +28,13 @@ export default function Calculator() {
     const results = evaluateRows(rows, angleMode);
     return rows.map((row, i) => ({ ...row, ...results[i] }));
   }, [rows, angleMode, giacAnswers]);
+
+  // Once solve is typed (MathQuill makes the word \operatorname{solve}), Giac
+  // starts loading while the equation is still being written.
+  const typedSolve = rows.some((row) => row.latex.includes(SOLVE_LATEX));
+  useEffect(() => {
+    if (typedSolve) warmUpGiac();
+  }, [typedSolve]);
 
   // The FieldHandle for the currently-focused row — Keypad always writes here
   const activeMfRef = useRef<FieldHandle | null>(null);

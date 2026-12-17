@@ -47,6 +47,21 @@ export function askGiac(request: GiacRequest): string | null {
   return null;
 }
 
+let warmedUp = false;
+
+/**
+ * Starts loading Giac before it is needed: called when the user types solve,
+ * so the download overlaps the typing of the equation. Once is enough.
+ */
+export function warmUpGiac() {
+  if (warmedUp) return;
+  const giac = backend();
+  if (!giac) return;
+  warmedUp = true;
+  // Any request loads Giac; this one is quick and nothing waits on its answer.
+  giac.run({ angle: 'rad', command: '0' });
+}
+
 // Where Giac runs: a worker, made the first time it is asked something, or
 // what a test gave (setGiacBackend).
 let current: GiacBackend | null = null;
@@ -61,6 +76,7 @@ export function setGiacBackend(next: GiacBackend) {
   current = next;
   answers.clear();
   asked.clear();
+  warmedUp = false;
 }
 
 // Past Giac's own timeout (engine.ts), a request that still hasn't answered is
