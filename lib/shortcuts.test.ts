@@ -17,7 +17,7 @@ describe('typed functions', () => {
   const ARGUMENTS = ['0.5', '2', '6,4'];
 
   it.each(TYPED_FUNCTIONS)('%s computes a number', (name) => {
-    const values = ARGUMENTS.map((args) => evaluateLatex(`${asMathQuillWrites(name)}\\left(${args}\\right)`, { angle: 'RAD', numbers: 'DEC' }));
+    const values = ARGUMENTS.map((args) => evaluateLatex(`${asMathQuillWrites(name)}\\left(${args}\\right)`, 'RAD'));
     expect(values.some((v) => v !== null && typeof v !== 'string' && v.value !== null)).toBe(true);
   });
 

@@ -1,4 +1,4 @@
-import { evaluateLatex, symbolName, type Variables } from './computeEngine';
+import { evaluateLatex, symbolName, type Value, type Variables } from './computeEngine';
 import type { Modes } from './modes';
 
 /** A row of the calculator: what the user typed. */
@@ -24,7 +24,7 @@ const ANS_LATEX = '\\operatorname{ans}';
 // `a=3` or `x_{1}=2`: a name, then a value.
 const DEFINITION = /^\s*([a-zA-Z](?:_\{[a-zA-Z0-9]+\}|_[a-zA-Z0-9])?)\s*=([^=]+)$/;
 
-type Outcome = { result: RowResult; value: number | null; defines?: string };
+type Outcome = { result: RowResult; value: Value | null; defines?: string };
 
 const blank: RowResult = { result: '', source: '' };
 const nothing: Outcome = { result: blank, value: null };
@@ -56,7 +56,7 @@ export function evaluateRows(rows: Row[], modes: Modes): RowResult[] {
 
 function evaluateInOrder(rows: Row[], modes: Modes, variables: Variables): Outcome[] {
   const outcomes: Outcome[] = [];
-  let ans: number | null = null;
+  let ans: Value | null = null;
   for (const row of rows) {
     const outcome = evaluateRow(row, modes, ans === null ? variables : { ...variables, ans });
     outcomes.push(outcome);
@@ -74,15 +74,16 @@ function evaluateRow(row: Row, modes: Modes, variables: Variables): Outcome {
   const defines = match ? symbolName(match[1]) : null;
   // A definition evaluates its right side, which can't use its own name (a=a+1).
   const [expression, scope] = match && defines ? [match[2], without(variables, defines)] : [latex, variables];
-  const evaluation = evaluateLatex(expression, modes, scope);
+  const evaluation = evaluateLatex(expression, modes.angle, scope);
 
   if (evaluation === 'Unfinished') return nothing;
   if (evaluation === 'Pending') return { result: { result: '', source: 'pending' }, value: null };
   if (evaluation === null) return failure(row);
   if (evaluation === 'Undefined') return { result: { result: 'undefined', source: 'undefined' }, value: null };
+  const shown = (modes.numberFormat === 'EXACT' && evaluation.exact) || evaluation.display;
   return {
     // Desmos shows nothing after a row that is already its own value (42, −5).
-    result: { result: evaluation.display === latex ? '' : evaluation.display, source: 'ce' },
+    result: { result: shown === latex ? '' : shown, source: 'ce' },
     value: evaluation.value,
     defines: defines ?? undefined,
   };
@@ -104,5 +105,6 @@ function definedBy(outcomes: Outcome[]): Variables {
 
 function sameVariables(a: Variables, b: Variables) {
   const names = Object.keys(a);
-  return names.length === Object.keys(b).length && names.every((name) => a[name] === b[name]);
+  // Values are numbers or MathJSON: the same value is the same JSON.
+  return names.length === Object.keys(b).length && names.every((name) => JSON.stringify(a[name]) === JSON.stringify(b[name]));
 }

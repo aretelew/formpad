@@ -21,18 +21,24 @@ describe('readSolution', () => {
   it('reads each root, exact where Giac found it exactly, smallest first', () => {
     expect(readSolution('[["3","-\\sqrt{2}"],list[3.0,-1.41421356237]]')).toEqual({
       roots: [
-        { value: -1.41421356237, exact: '-\\sqrt{2}' },
-        { value: 3, exact: '3' },
+        { value: -1.41421356237, latex: '-\\sqrt{2}' },
+        { value: 3, latex: '3' },
       ],
     });
     expect(readSolution('[[],[]]')).toEqual({ roots: [] });
   });
 
+  it('reads Giac’s negative numbers, \\mathrm{-2}, as LaTeX', () => {
+    expect(readSolution('[["\\frac{\\mathrm{-2}}{3}"],list[-0.666666666667]]')).toEqual({
+      roots: [{ value: -0.666666666667, latex: '\\frac{{-2}}{3}' }],
+    });
+  });
+
   it('keeps exact roots as they are, however small', () => {
     expect(readSolution('[["\\frac{1}{1000000000000}","1"],list[1e-12,1.0]]')).toEqual({
       roots: [
-        { value: 1e-12, exact: '\\frac{1}{1000000000000}' },
-        { value: 1, exact: '1' },
+        { value: 1e-12, latex: '\\frac{1}{1000000000000}' },
+        { value: 1, latex: '1' },
       ],
     });
   });
@@ -41,11 +47,13 @@ describe('readSolution', () => {
     const found = ['-359.999999999', '-270.0', '4.85791564534e-13', '90.0'];
     const output = `[[${found.map((root) => `"${root}"`).join(',')}],list[${found.join(',')}]]`;
     expect(readSolution(output)).toEqual({
-      roots: [-359.999999999, -270, 0, 90].map((value) => ({ value, exact: null })),
+      roots: [-359.999999999, -270, 0, 90].map((value) => ({ value, latex: null })),
     });
     expect(readSolution('[["3.0","-1.0","3.00000000001"],list[3.0,-1.0,3.00000000001]]')).toEqual({
-      roots: [-1, 3].map((value) => ({ value, exact: null })),
+      roots: [-1, 3].map((value) => ({ value, latex: null })),
     });
+    // Of two copies of a root, the symbolic one is kept.
+    expect(readSolution('[["1.0","1"],list[1.0,1.0]]')).toEqual({ roots: [{ value: 1, latex: '1' }] });
   });
 
   it('fails on an error, or anything that is not a number', () => {

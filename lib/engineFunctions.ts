@@ -3,7 +3,8 @@
 import { isExpression, isSymbol, type ComputeEngine, type Expression } from '@cortex-js/compute-engine';
 import { DESMOS_FUNCTIONS } from './desmosFunctions';
 import { askGiac } from './giac/client';
-import { readSolution, solveCommand } from './giac/solve';
+import { hasDecimal } from './exactForm';
+import { readSolution, rootExpression, solveCommand } from './giac/solve';
 
 /**
  * The error a solve() still waiting for Giac evaluates to. The CE carries it
@@ -42,7 +43,7 @@ export function extendEngine(ce: ComputeEngine): void {
   }
 
   // τ = 2π.
-  ce.assign('tau', ce.box(['Multiply', 2, 'Pi']).N());
+  ce.assign('tau', ce.box(['Multiply', 2, 'Pi']));
 
   // Symbolic helpers offered by the signature help. Undeclared, the CE reads
   // `simplify(x+x)` as the product simplify·(x+x).
@@ -56,8 +57,10 @@ export function extendEngine(ce: ComputeEngine): void {
   ce.declare('factor', symbolic((arg) => ce.box(['Factor', arg]).evaluate()));
 
   // solve(equation, variable): the real roots, as a list, from Giac (lib/giac),
-  // in the angle unit the calculator is set to. A root Giac found exactly is
-  // given exactly (−√2), so the number mode can show it. Until Giac has
+  // in the angle unit the calculator is set to, smallest first. A root Giac
+  // found exactly is given exactly (−√2), so exact mode can show it; unless
+  // the equation has a decimal in it, which makes its roots decimals, as it
+  // would any other result. Until Giac has
   // answered, it is the PENDING error. An equation that can't be written in
   // Giac's syntax is the CE's to solve. Where no roots are found, that's an
   // error rather than a claim that there are none.
@@ -72,7 +75,8 @@ export function extendEngine(ce: ComputeEngine): void {
         if (output === null) return ce.error(PENDING);
         const answer = readSolution(output);
         if ('error' in answer) return ce.error('unsolved');
-        return ce.box(['List', ...answer.roots.map(({ value, exact }) => exactRoot(exact) ?? ce.number(value))]);
+        const decimal = hasDecimal(equation.json);
+        return ce.box(['List', ...answer.roots.map((root) => rootExpression(ce, decimal ? { ...root, latex: null } : root))]);
       }
       const solved = equation.canonical.solve(variable.symbol);
       // For one variable, solve gives its roots as expressions.
@@ -81,15 +85,10 @@ export function extendEngine(ce: ComputeEngine): void {
       // A root in other letters (1/a for ax = 1) is no number to list.
       if (!roots.length || roots.some((root) => root.unknowns.length)) return ce.error('unsolved');
       // Like Desmos with complex mode off: only real roots, so x²=−1 has none.
-      return ce.box(['List', ...roots.filter((root) => typeof root.N().valueOf() === 'number')]);
+      const real = roots
+        .map((root) => ({ root, value: root.N().valueOf() }))
+        .filter((item): item is { root: Expression; value: number } => typeof item.value === 'number');
+      return ce.box(['List', ...real.sort((a, b) => a.value - b.value).map(({ root }) => root)]);
     },
   });
-
-  // Giac's LaTeX for an exact root, read as the CE writes it, so it looks like
-  // any other exact result; null if the CE can't read it.
-  function exactRoot(latex: string | null): Expression | null {
-    if (latex === null) return null;
-    const root = ce.parse(latex);
-    return root.isValid && !root.unknowns.length ? root.evaluate() : null;
-  }
 }

@@ -4,8 +4,8 @@
 export type AngleMode = 'RAD' | 'DEG';
 
 /** Whether results with a simple exact form (5/6, 2√2, π/4) show it, or decimals. */
-export type NumberMode = 'EXACT' | 'DEC';
+export type NumberFormat = 'EXACT' | 'DEC';
 
-export type Modes = { angle: AngleMode; numbers: NumberMode };
+export type Modes = { angle: AngleMode; numberFormat: NumberFormat };
 
-export const DEFAULT_MODES: Modes = { angle: 'DEG', numbers: 'DEC' };
+export const DEFAULT_MODES: Modes = { angle: 'DEG', numberFormat: 'DEC' };

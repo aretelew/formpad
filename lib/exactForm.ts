@@ -3,14 +3,16 @@
 import type { Expression, MathJsonExpression } from '@cortex-js/compute-engine';
 
 // An exact form is shown when it is built from integers, fractions, roots,
-// powers, π and e (5/6, 2√2, (1+√5)/2, π/4), as a TI calculator shows them.
-// Anything else (ln 2, sin 1, a decimal typed in) is shown as a decimal:
-// writing it back unevaluated says nothing the row didn't.
+// rational powers, π and e (5/6, 2√2, (1+√5)/2, π/4), as a TI calculator
+// shows them. Anything else (ln 2, sin 1, 2^π, a decimal typed in) is shown as
+// a decimal: writing it back unevaluated says nothing the row didn't.
 const OPERATORS = new Set(['Add', 'Subtract', 'Negate', 'Multiply', 'Divide', 'Rational', 'Sqrt', 'Root', 'Power']);
 const CONSTANTS = new Set(['Pi', 'ExponentialE']);
 
-// Past this many numbers and constants, the decimal is easier to read.
+// Past this many numbers and constants, or an integer this long, the decimal
+// is easier to read: 2^-100 is better as 7.888609052×10^-31.
 const MAX_LEAVES = 8;
+const MAX_DIGITS = 6;
 
 /**
  * The LaTeX of `value`'s exact form, if it has one worth showing; else null.
@@ -18,20 +20,41 @@ const MAX_LEAVES = 8;
  */
 export function exactForm(value: Expression): string | null {
   const json = value.json;
-  if (typeof json === 'number' || (typeof json === 'object' && 'num' in json)) return null;
+  if (isNumber(json)) return null;
   const leaves = countLeaves(json);
-  return leaves !== null && leaves <= MAX_LEAVES ? value.latex : null;
+  if (leaves === null || leaves > MAX_LEAVES) return null;
+  // The CE groups digits (1\,000); the calculator's numbers never are.
+  return value.latex.replace(/(\d)\\,(?=\d)/g, '$1');
+}
+
+/** Whether `json` holds a decimal (0.5, 1e-7): what is typed with one is shown in decimals. */
+export function hasDecimal(json: MathJsonExpression): boolean {
+  if (typeof json === 'number') return !Number.isInteger(json);
+  if (Array.isArray(json)) return (json.slice(1) as MathJsonExpression[]).some(hasDecimal);
+  return typeof json === 'object' && 'num' in json && !isInteger(json.num);
+}
+
+function isNumber(json: MathJsonExpression): boolean {
+  return typeof json === 'number' || (typeof json === 'object' && !Array.isArray(json) && 'num' in json);
+}
+
+function isInteger(text: string): boolean {
+  return /^-?\d+$/.test(text);
 }
 
 // The numbers and constants in `json`; null if it holds anything else.
 function countLeaves(json: MathJsonExpression): number | null {
-  if (typeof json === 'number') return Number.isInteger(json) ? 1 : null;
+  if (typeof json === 'number') {
+    return Number.isInteger(json) && String(Math.abs(json)).length <= MAX_DIGITS ? 1 : null;
+  }
   if (typeof json === 'string') return CONSTANTS.has(json) ? 1 : null;
   if (!Array.isArray(json)) {
-    return 'num' in json && /^-?\d+$/.test(json.num) ? 1 : null;
+    return 'num' in json && isInteger(json.num) && json.num.replace('-', '').length <= MAX_DIGITS ? 1 : null;
   }
   const [op, ...args] = json;
   if (typeof op !== 'string' || !OPERATORS.has(op)) return null;
+  // A power is exact to a rational power only: 2^π is a decimal.
+  if (op === 'Power' && !isRational(args[1])) return null;
   let leaves = 0;
   for (const arg of args) {
     const count = countLeaves(arg);
@@ -39,4 +62,12 @@ function countLeaves(json: MathJsonExpression): number | null {
     leaves += count;
   }
   return leaves;
+}
+
+function isRational(json: MathJsonExpression | undefined): boolean {
+  if (typeof json === 'number') return Number.isInteger(json);
+  if (!Array.isArray(json)) return false;
+  const [op, ...args] = json;
+  if (op === 'Negate') return isRational(args[0]);
+  return (op === 'Rational' || op === 'Divide') && args.every((arg) => typeof arg === 'number' && Number.isInteger(arg));
 }

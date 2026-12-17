@@ -111,20 +111,24 @@ function Sup({ children }: { children: React.ReactNode }) {
 // ── Segmented control ────────────────────────────────────────────────────────
 
 /** A row of buttons, one per option, the chosen one lit: the keypad tabs and modes. */
-function Segmented<T extends string>({ options, value, onChange, className }: {
+function Segmented<T extends string>({ label, options, value, onChange, className }: {
+  label: string;
   options: readonly T[];
   value: T;
   onChange: (option: T) => void;
   className?: string;
 }) {
   return (
-    <div className={cn('flex rounded overflow-hidden border border-border text-[10px]', className)}>
+    <div role="radiogroup" aria-label={label} className={cn('flex rounded overflow-hidden border border-border text-[10px]', className)}>
       {options.map((option, i) => (
         <button
           key={option}
-          aria-pressed={value === option}
-          // On pointer down, so the math field keeps its focus.
+          role="radio"
+          aria-checked={value === option}
+          // On pointer down, so the math field keeps its focus; a click with
+          // no pointer (detail 0) is the keyboard's Enter or Space.
           onPointerDown={(e) => { e.preventDefault(); onChange(option); }}
+          onClick={(e) => { if (e.detail === 0) onChange(option); }}
           className={cn(
             'flex-1 px-2.5 py-1.5 cursor-pointer',
             i > 0 && 'border-l border-border',
@@ -157,16 +161,17 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
 
   const toolbar = (
     // On a phone the row is too narrow for everything: the modes go to a row
-    // of their own below, each taking half of it.
+    // of their own below, each taking half of it. (So there they come last in
+    // sight, but not in tab order.)
     <div className="flex flex-wrap items-center px-2 py-2 border-b border-border bg-card gap-2 sm:gap-2.5 text-xs">
-      <Segmented className="font-medium" options={['main', 'abc', 'advanced'] as const} value={tab} onChange={setTab} />
+      <Segmented label="Keys" className="font-medium" options={['main', 'abc', 'advanced'] as const} value={tab} onChange={setTab} />
 
       <div className="flex-1" />
 
       <div className="flex gap-2 sm:gap-2.5 order-last basis-full sm:order-none sm:basis-auto">
-        <Segmented className="font-bold flex-1 sm:flex-none" options={['EXACT', 'DEC'] as const} value={modes.numbers}
-          onChange={(numbers) => onModesChange({ ...modes, numbers })} />
-        <Segmented className="font-bold flex-1 sm:flex-none" options={['RAD', 'DEG'] as const} value={modes.angle}
+        <Segmented label="Number format" className="font-bold flex-1 sm:flex-none" options={['EXACT', 'DEC'] as const} value={modes.numberFormat}
+          onChange={(numberFormat) => onModesChange({ ...modes, numberFormat })} />
+        <Segmented label="Angle unit" className="font-bold flex-1 sm:flex-none" options={['RAD', 'DEG'] as const} value={modes.angle}
           onChange={(angle) => onModesChange({ ...modes, angle })} />
       </div>
 

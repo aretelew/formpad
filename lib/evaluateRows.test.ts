@@ -2,10 +2,27 @@ import { describe, expect, it } from 'vitest';
 import { evaluateRows } from './evaluateRows';
 import type { Modes } from './modes';
 
-const RAD: Modes = { angle: 'RAD', numbers: 'DEC' };
+const RAD: Modes = { angle: 'RAD', numberFormat: 'DEC' };
+const EXACT: Modes = { angle: 'RAD', numberFormat: 'EXACT' };
 
 const rows = (...latex: string[]) => latex.map((l, id) => ({ id, latex: l, committed: true }));
 const results = (...latex: string[]) => evaluateRows(rows(...latex), RAD).map((r) => r.result);
+const exactResults = (...latex: string[]) => evaluateRows(rows(...latex), EXACT).map((r) => r.result);
+
+describe('evaluateRows in exact mode', () => {
+  it('shows exact forms, and decimals where there are none', () => {
+    expect(exactResults('\\frac{1}{2}+\\frac{1}{3}', '\\sin\\left(1\\right)')).toEqual(['\\frac{5}{6}', '0.8414709848']);
+  });
+
+  it('shows the decimal of a row already exact', () => {
+    expect(exactResults('\\frac{1}{2}', '\\pi')).toEqual(['0.5', '3.141592654']);
+  });
+
+  it('keeps ans and variables exact', () => {
+    expect(exactResults('\\frac{1}{3}', '\\operatorname{ans}+\\frac{1}{6}')).toEqual(['0.3333333333', '\\frac{1}{2}']);
+    expect(exactResults('a=\\sqrt{2}', 'a\\cdot a', 'a+1')).toEqual(['1.414213562', '2', '1+\\sqrt{2}']);
+  });
+});
 
 describe('evaluateRows', () => {
   it('reads ans as the row directly above', () => {
