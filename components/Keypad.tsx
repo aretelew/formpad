@@ -20,6 +20,7 @@ interface Props {
   modes: Modes;
   onModesChange: (modes: Modes) => void;
   onClearHistory: () => void;
+  canClear: boolean;
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -111,9 +112,12 @@ function Sup({ children }: { children: React.ReactNode }) {
   return <sup className="text-[0.6em] leading-none">{children}</sup>;
 }
 
+/** Undo, redo and clear all: greyed out while their `disabled` is set. */
+const barButton = 'enabled:hover:text-foreground enabled:hover:bg-secondary/50 enabled:cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed';
+
 // ── Main component ───────────────────────────────────────────────────────────
 
-export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, onClearHistory, canUndo, canRedo, onUndo, onRedo }: Props) {
+export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, onClearHistory, canClear, canUndo, canRedo, onUndo, onRedo }: Props) {
   const [tab, setTab] = useState<Tab>('main');
   const [shifted, setShifted] = useState(false);
 
@@ -141,10 +145,7 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
         <button
           {...pressHandlers(onUndo)}
           disabled={!canUndo}
-          className={cn(
-            'px-2.5 py-1.5 border-r border-border',
-            canUndo ? 'hover:text-foreground hover:bg-secondary/50 cursor-pointer' : 'opacity-35 cursor-not-allowed',
-          )}
+          className={cn('px-2.5 py-1.5 border-r border-border', barButton)}
           aria-label="Undo"
         >
           <Undo2 size={12} />
@@ -152,10 +153,7 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
         <button
           {...pressHandlers(onRedo)}
           disabled={!canRedo}
-          className={cn(
-            'px-2.5 py-1.5',
-            canRedo ? 'hover:text-foreground hover:bg-secondary/50 cursor-pointer' : 'opacity-35 cursor-not-allowed',
-          )}
+          className={cn('px-2.5 py-1.5', barButton)}
           aria-label="Redo"
         >
           <Redo2 size={12} />
@@ -164,7 +162,8 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
 
       <button
         {...pressHandlers(onClearHistory)}
-        className="border border-border rounded px-2.5 py-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground cursor-pointer whitespace-nowrap"
+        disabled={!canClear}
+        className={cn('border border-border rounded px-2.5 py-1.5 text-[10px] font-medium text-muted-foreground whitespace-nowrap', barButton)}
       >
         clear all
       </button>

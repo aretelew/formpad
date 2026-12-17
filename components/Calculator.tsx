@@ -19,6 +19,9 @@ function makeRow(): Row {
   return { id: Date.now() + Math.floor(Math.random() * 1e6), latex: '', committed: false };
 }
 
+/** One empty row: nothing for clear all to clear. */
+const isBlank = (rows: Row[]) => rows.length === 1 && !rows[0].latex.trim();
+
 export default function Calculator() {
   const [rows, setRowsState] = useState<Row[]>(() => [makeRow()]);
   // The rows as of the last change, read by handlers without waiting for a render.
@@ -143,7 +146,10 @@ export default function Calculator() {
     };
   }, [handleCommit]);
 
+  const canClear = !isBlank(rows);
+
   const handleClearHistory = useCallback(() => {
+    if (isBlank(rowsRef.current)) return;
     change([makeRow()], { kind: 'step' });
   }, [change]);
 
@@ -200,6 +206,7 @@ export default function Calculator() {
         modes={modes}
         onModesChange={handleModesChange}
         onClearHistory={handleClearHistory}
+        canClear={canClear}
         canUndo={canUndo}
         canRedo={canRedo}
         onUndo={handleUndo}
