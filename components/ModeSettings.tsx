@@ -34,19 +34,28 @@ export default function ModeSettings({ modes, onModesChange, className }: {
     };
   }, [open]);
 
-  const row = 'flex items-center justify-between gap-6 text-sm text-muted-foreground';
-  const seg = 'w-48 text-[13px] font-medium [&>button]:py-2';
-
-  const inline = 'font-medium [&>button]:px-2';
-
-  return (
-    <div ref={rootRef} className={cn('flex items-center gap-1.5 sm:gap-2.5', className)}>
-      <Segmented label="Number format" className={cn('hidden sm:flex', inline)} quiet
+  // The two toggles, built once for both places they appear: in the bar
+  // (short angle labels) and in the phone's sheet (full ones).
+  const toggles = (className: string, angleLabels: Record<Modes['angle'], string>) => ({
+    numberFormat: (
+      <Segmented label="Number format" className={className} quiet
         options={['EXACT', 'DEC'] as const} labels={{ EXACT: 'exact', DEC: 'decimal' }}
         value={modes.numberFormat} onChange={(numberFormat) => onModesChange({ ...modes, numberFormat })} />
-      <Segmented label="Angle unit" className={cn('hidden sm:flex', inline)} quiet
-        options={['RAD', 'DEG'] as const} labels={{ RAD: 'rad', DEG: 'deg' }}
+    ),
+    angle: (
+      <Segmented label="Angle unit" className={className} quiet
+        options={['RAD', 'DEG'] as const} labels={angleLabels}
         value={modes.angle} onChange={(angle) => onModesChange({ ...modes, angle })} />
+    ),
+  });
+  const bar = toggles('hidden sm:flex font-medium [&>button]:px-2', { RAD: 'rad', DEG: 'deg' });
+  const sheet = toggles('w-48 text-[13px] font-medium [&>button]:py-2', { RAD: 'radians', DEG: 'degrees' });
+  const row = 'flex items-center justify-between gap-6 text-sm text-muted-foreground';
+
+  return (
+    <div ref={rootRef} className={cn('flex items-center gap-2.5', className)}>
+      {bar.numberFormat}
+      {bar.angle}
 
       <button
         aria-label="Settings"
@@ -54,7 +63,7 @@ export default function ModeSettings({ modes, onModesChange, className }: {
         aria-controls={panelId}
         {...pressHandlers(() => setOpen((o) => !o))}
         className={cn(
-          'sm:hidden flex items-center border border-border rounded px-2 sm:px-2.5 py-1.5 cursor-pointer',
+          'sm:hidden flex items-center border border-border rounded px-2 py-1.5 cursor-pointer',
           open ? 'text-foreground bg-secondary' : 'text-muted-foreground hover:text-foreground',
         )}
       >
@@ -73,18 +82,8 @@ export default function ModeSettings({ modes, onModesChange, className }: {
           )}
         >
           <span aria-hidden className="self-center w-9 h-1 rounded-full bg-muted-foreground/40" />
-          <div className={row}>
-            Results
-            <Segmented label="Number format" className={seg} quiet
-              options={['EXACT', 'DEC'] as const} labels={{ EXACT: 'exact', DEC: 'decimal' }}
-              value={modes.numberFormat} onChange={(numberFormat) => onModesChange({ ...modes, numberFormat })} />
-          </div>
-          <div className={row}>
-            Angles
-            <Segmented label="Angle unit" className={seg} quiet
-              options={['RAD', 'DEG'] as const} labels={{ RAD: 'radians', DEG: 'degrees' }}
-              value={modes.angle} onChange={(angle) => onModesChange({ ...modes, angle })} />
-          </div>
+          <div className={row}>Results{sheet.numberFormat}</div>
+          <div className={row}>Angles{sheet.angle}</div>
         </div>
       )}
     </div>
