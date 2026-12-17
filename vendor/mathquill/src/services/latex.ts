@@ -533,18 +533,11 @@ class Controller_latex extends Controller_keystroke {
       .or(all.result<false>(false))
       .parse(latex);
 
-    root.setEnds({ [L]: 0, [R]: 0 });
-
     if (block) {
-      block.children().adopt(root, 0, 0);
-    }
-
-    if (block) {
-      const frag = root.domFrag();
-      frag.children().remove();
-      frag.oneElement().appendChild(block.html());
+      root.replaceContents(block);
       root.finalizeInsert(cursor.options, cursor);
     } else {
+      root.setEnds({ [L]: 0, [R]: 0 });
       root.domFrag().empty();
     }
   }

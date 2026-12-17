@@ -837,6 +837,10 @@ var Fraction =
         ])
       );
       textTemplate = ['(', ')/(', ')'];
+      // formpad: every edit inside the fraction reflows it on the way up
+      reflow() {
+        syncDerivativeOrders(this);
+      }
       finalizeTree() {
         const endsL = this.getEnd(L);
         const endsR = this.getEnd(R);
