@@ -7,6 +7,9 @@ import type { FieldHandle } from '@/types/mathfield';
 import { insertFunctionCall, operatorName } from '@/lib/functionHints';
 import type { Modes } from '@/lib/modes';
 import StaticMath from './StaticMath';
+import Segmented from './Segmented';
+import ModeSettings from './ModeSettings';
+import { pressHandlers } from './press';
 
 type Tab = 'main' | 'abc' | 'advanced';
 type Variant = 'fn' | 'op' | 'dark' | 'blue';
@@ -79,7 +82,7 @@ function Key({
   return (
     <button
       aria-label={face.ariaLabel}
-      onPointerDown={(e) => { e.preventDefault(); onPress(); }}
+      {...pressHandlers(onPress)}
       className={cn(
         'flex items-center justify-center rounded font-math text-base select-none cursor-pointer',
         'h-11 active:brightness-75',
@@ -108,40 +111,6 @@ function Sup({ children }: { children: React.ReactNode }) {
   return <sup className="text-[0.6em] leading-none">{children}</sup>;
 }
 
-// ── Segmented control ────────────────────────────────────────────────────────
-
-/** A row of buttons, one per option, the chosen one lit: the keypad tabs and modes. */
-function Segmented<T extends string>({ label, options, value, onChange, className }: {
-  label: string;
-  options: readonly T[];
-  value: T;
-  onChange: (option: T) => void;
-  className?: string;
-}) {
-  return (
-    <div role="radiogroup" aria-label={label} className={cn('flex rounded overflow-hidden border border-border text-[10px]', className)}>
-      {options.map((option, i) => (
-        <button
-          key={option}
-          role="radio"
-          aria-checked={value === option}
-          // On pointer down, so the math field keeps its focus; a click with
-          // no pointer (detail 0) is the keyboard's Enter or Space.
-          onPointerDown={(e) => { e.preventDefault(); onChange(option); }}
-          onClick={(e) => { if (e.detail === 0) onChange(option); }}
-          className={cn(
-            'flex-1 px-2.5 py-1.5 cursor-pointer',
-            i > 0 && 'border-l border-border',
-            value === option ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          {option}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 // ── Main component ───────────────────────────────────────────────────────────
 
 export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, onClearHistory, canUndo, canRedo, onUndo, onRedo }: Props) {
@@ -160,25 +129,17 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
   // ── Toolbar ────────────────────────────────────────────────────────────────
 
   const toolbar = (
-    // On a phone the row is too narrow for everything: the modes go to a row
-    // of their own below, each taking half of it. (So there they come last in
-    // sight, but not in tab order.)
-    <div className="flex flex-wrap items-center px-2 py-2 border-b border-border bg-card gap-2 sm:gap-2.5 text-xs">
+    // One row even on a phone, with no room to spare: nothing shrinks, and
+    // ml-auto (not a spacer, which would add a gap) pushes the rest right.
+    <div className="flex items-center px-2 py-2 border-b border-border bg-card gap-1.5 sm:gap-2.5 text-xs [&>*]:shrink-0">
       <Segmented label="Keys" className="font-medium" options={['main', 'abc', 'advanced'] as const} value={tab} onChange={setTab} />
 
-      <div className="flex-1" />
-
-      <div className="flex gap-2 sm:gap-2.5 order-last basis-full sm:order-none sm:basis-auto">
-        <Segmented label="Number format" className="font-bold flex-1 sm:flex-none" options={['EXACT', 'DEC'] as const} value={modes.numberFormat}
-          onChange={(numberFormat) => onModesChange({ ...modes, numberFormat })} />
-        <Segmented label="Angle unit" className="font-bold flex-1 sm:flex-none" options={['RAD', 'DEG'] as const} value={modes.angle}
-          onChange={(angle) => onModesChange({ ...modes, angle })} />
-      </div>
+      <ModeSettings className="ml-auto" modes={modes} onModesChange={onModesChange} />
 
       {/* Undo / Redo pair */}
       <div className="flex rounded overflow-hidden border border-border text-muted-foreground">
         <button
-          onPointerDown={(e) => { e.preventDefault(); onUndo(); }}
+          {...pressHandlers(onUndo)}
           disabled={!canUndo}
           className={cn(
             'px-2.5 py-1.5 border-r border-border',
@@ -189,7 +150,7 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
           <Undo2 size={12} />
         </button>
         <button
-          onPointerDown={(e) => { e.preventDefault(); onRedo(); }}
+          {...pressHandlers(onRedo)}
           disabled={!canRedo}
           className={cn(
             'px-2.5 py-1.5',
@@ -202,7 +163,7 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
       </div>
 
       <button
-        onPointerDown={(e) => { e.preventDefault(); onClearHistory(); }}
+        {...pressHandlers(onClearHistory)}
         className="border border-border rounded px-2.5 py-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground cursor-pointer whitespace-nowrap"
       >
         clear all
