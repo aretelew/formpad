@@ -126,7 +126,7 @@ function Segmented<T extends string>({ options, value, onChange, className }: {
           // On pointer down, so the math field keeps its focus.
           onPointerDown={(e) => { e.preventDefault(); onChange(option); }}
           className={cn(
-            'px-2.5 py-1.5 cursor-pointer',
+            'flex-1 px-2.5 py-1.5 cursor-pointer',
             i > 0 && 'border-l border-border',
             value === option ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
           )}
@@ -156,15 +156,19 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
   // ── Toolbar ────────────────────────────────────────────────────────────────
 
   const toolbar = (
-    <div className="flex items-center px-2 py-2 border-b border-border bg-card gap-2.5 text-xs">
+    // On a phone the row is too narrow for everything: the modes go to a row
+    // of their own below, each taking half of it.
+    <div className="flex flex-wrap items-center px-2 py-2 border-b border-border bg-card gap-2 sm:gap-2.5 text-xs">
       <Segmented className="font-medium" options={['main', 'abc', 'advanced'] as const} value={tab} onChange={setTab} />
 
       <div className="flex-1" />
 
-      <Segmented className="font-bold" options={['EXACT', 'DEC'] as const} value={modes.numbers}
-        onChange={(numbers) => onModesChange({ ...modes, numbers })} />
-      <Segmented className="font-bold" options={['RAD', 'DEG'] as const} value={modes.angle}
-        onChange={(angle) => onModesChange({ ...modes, angle })} />
+      <div className="flex gap-2 sm:gap-2.5 order-last basis-full sm:order-none sm:basis-auto">
+        <Segmented className="font-bold flex-1 sm:flex-none" options={['EXACT', 'DEC'] as const} value={modes.numbers}
+          onChange={(numbers) => onModesChange({ ...modes, numbers })} />
+        <Segmented className="font-bold flex-1 sm:flex-none" options={['RAD', 'DEG'] as const} value={modes.angle}
+          onChange={(angle) => onModesChange({ ...modes, angle })} />
+      </div>
 
       {/* Undo / Redo pair */}
       <div className="flex rounded overflow-hidden border border-border text-muted-foreground">
@@ -194,7 +198,7 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
 
       <button
         onPointerDown={(e) => { e.preventDefault(); onClearHistory(); }}
-        className="border border-border rounded px-2.5 py-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+        className="border border-border rounded px-2.5 py-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground cursor-pointer whitespace-nowrap"
       >
         clear all
       </button>
