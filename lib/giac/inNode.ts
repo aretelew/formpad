@@ -2,15 +2,28 @@
 
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { setGiacBackend, subscribeToGiac } from './client';
+import { GiacError, setGiacBackend, subscribeToGiac } from './client';
 import { evaluate, loadGiac } from './engine';
 import { GIAC_ENGINE_DIR } from './engineUrl';
 
-/** Loads the build in public/ and makes it the one Giac is asked in. */
+/**
+ * Loads the build in public/ and makes it the one Giac is asked in. As in
+ * the worker, a Giac that crashes is a GiacError, and is loaded anew: a
+ * WebAssembly trap leaves it broken for every later request.
+ */
 export async function useGiacInNode(): Promise<void> {
-  const file = path.join(process.cwd(), 'public', GIAC_ENGINE_DIR, 'giac.mjs');
-  const caseval = await loadGiac(pathToFileURL(file).href);
-  setGiacBackend({ run: async (request) => evaluate(caseval, request) });
+  const url = pathToFileURL(path.join(process.cwd(), 'public', GIAC_ENGINE_DIR, 'giac.mjs')).href;
+  let caseval = await loadGiac(url);
+  setGiacBackend({
+    run: async (request) => {
+      try {
+        return evaluate(caseval, request);
+      } catch (error) {
+        caseval = await loadGiac(url);
+        throw new GiacError('crash', String(error));
+      }
+    },
+  });
 }
 
 /** Calls `attempt` until no solve in it is waiting for Giac. */

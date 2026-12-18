@@ -110,9 +110,9 @@ export function extendEngine(ce: ComputeEngine): void {
       if (!isSymbol(variable)) return ce.error('expected-symbol');
       const command = solveCommand(equation.canonical.json, variable.symbol);
       if (command) {
-        const output = askGiac({ command, angle: ce.angularUnit === 'deg' ? 'deg' : 'rad' });
-        if (output === null) return ce.error(PENDING);
-        const answer = readSolution(output);
+        const reply = askGiac({ command, angle: ce.angularUnit === 'deg' ? 'deg' : 'rad' });
+        if (reply === null) return ce.error(PENDING);
+        const answer = readSolution(reply);
         if ('failed' in answer) return failedSolve(ce, answer.failed);
         const decimal = hasDecimal(equation.json);
         return ce.box(['List', ...answer.roots.map((root) => rootExpression(ce, decimal ? { ...root, latex: null } : root))]);

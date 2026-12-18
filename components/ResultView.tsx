@@ -5,6 +5,15 @@ import { Tooltip } from '@base-ui/react/tooltip';
 import StaticMath from './StaticMath';
 import { pressHandlers } from './press';
 import type { RowResult } from '@/lib/evaluateRows';
+import type { SolveFailure } from '@/lib/giac/solve';
+
+// Why a row's solve found no roots, as its error's tooltip says it.
+const SOLVE_FAILURE_REASONS: Record<SolveFailure, string> = {
+  'too-large': 'The numbers are too large to solve.',
+  'timed-out': 'Solving took too long.',
+  unavailable: 'The solver couldn’t load. Check your connection.',
+  unsolved: 'No solution found.',
+};
 
 /**
  * A row's result, after "=". While a solve waits for Giac, the row keeps
@@ -38,8 +47,8 @@ export default function ResultView({
       data-result
       className={`flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-opacity ${pending ? 'opacity-50' : ''}`}
     >
-      {shown.reason ? (
-        <ExplainedError text={shown.result} reason={shown.reason} style={style} />
+      {shown.source === 'error' && shown.reason ? (
+        <ExplainedError text={shown.result} reason={SOLVE_FAILURE_REASONS[shown.reason]} style={style} />
       ) : shown.source === 'error' || shown.source === 'undefined' ? (
         <span className={`math-font ${shown.source === 'error' ? 'text-destructive' : 'text-foreground'}`} style={style}>
           = {shown.result}
@@ -54,17 +63,31 @@ export default function ResultView({
 
 /**
  * An error that knows why it happened (a solve that failed): red as any
- * error, underlined, with `reason` on hover or focus.
+ * error, underlined, with `reason` while hovered or focused, or after a tap
+ * (a touch screen has no hover) until the next.
  */
 function ExplainedError({ text, reason, style }: { text: string; reason: string; style: CSSProperties }) {
+  const [open, setOpen] = useState(false);
+  const toggle = () => setOpen((was) => !was);
   return (
-    <Tooltip.Root>
+    <Tooltip.Root open={open} onOpenChange={setOpen}>
       <Tooltip.Trigger
         delay={0}
+        // A click keeps it open; hover already opened it.
+        closeOnClick={false}
         aria-label={`${text}: ${reason}`}
-        // Keeps the caret in the input when clicked.
-        onMouseDown={(event) => event.preventDefault()}
-        className="math-font cursor-help text-destructive underline decoration-destructive/40 decoration-dotted underline-offset-4 hover:decoration-solid hover:decoration-destructive data-[popup-open]:decoration-solid data-[popup-open]:decoration-destructive"
+        // As pressHandlers, keeping the caret in the input; but a mouse press
+        // doesn't toggle, since hovering has opened it.
+        onPointerDown={(event) => {
+          event.preventDefault();
+          if (event.pointerType !== 'mouse') toggle();
+        }}
+        onClick={(event) => event.detail === 0 && toggle()}
+        // Solid while open, however it opened: Base UI marks the trigger only
+        // when it opened the tooltip itself, not when a tap did.
+        className={`math-font cursor-help text-destructive underline underline-offset-4 ${
+          open ? 'decoration-destructive decoration-solid' : 'decoration-destructive/40 decoration-dotted'
+        }`}
         style={style}
       >
         = {text}

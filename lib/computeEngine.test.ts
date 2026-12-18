@@ -427,11 +427,15 @@ describe('solve', () => {
     expect(await solve('ax=1')).toBe('unsolved');
   });
 
-  it('says when the numbers are too large for Giac', async () => {
+  it('says when a root is past the largest double', async () => {
+    // Giac finds the root, 2.5×10^346, without crashing.
+    expect(await solve('2x^{73}=902234^{4234}')).toBe('too-large');
+  });
+
+  it('says when the numbers are too large for Giac, and solves again after', async () => {
     // Giac writes the root out as an integer of ~30,000 digits, and crashes.
     expect(await solve('2x^{73}=9022342^{4234}')).toBe('too-large');
-    // Giac finds the root, 2.5×10^346, but it is past the largest double.
-    expect(await solve('2x^{73}=902234^{4234}')).toBe('too-large');
+    expect(await solve('x^{2}=4')).toBe('\\left[-2,\\ 2\\right]');
   });
 });
 
