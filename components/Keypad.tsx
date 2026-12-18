@@ -25,6 +25,12 @@ interface Props {
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  /** Extra controls at the start and end of the toolbar (the sidebar and
+   *  full-screen buttons in lab/sidebar). */
+  toolbarStart?: React.ReactNode;
+  toolbarEnd?: React.ReactNode;
+  /** Classes for the box around the keys, such as a max width in full screen. */
+  keysClassName?: string;
 }
 
 // ── MathQuill helpers ────────────────────────────────────────────────────────
@@ -117,7 +123,7 @@ const barButton = 'enabled:hover:text-foreground enabled:hover:bg-secondary/50 e
 
 // ── Main component ───────────────────────────────────────────────────────────
 
-export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, onClearHistory, canClear, canUndo, canRedo, onUndo, onRedo }: Props) {
+export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, onClearHistory, canClear, canUndo, canRedo, onUndo, onRedo, toolbarStart, toolbarEnd, keysClassName }: Props) {
   const [tab, setTab] = useState<Tab>('main');
   const [shifted, setShifted] = useState(false);
 
@@ -136,6 +142,7 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
     // One row even on a phone, with no room to spare: nothing shrinks, and
     // ml-auto (not a spacer, which would add a gap) pushes the rest right.
     <div className="flex items-center px-2 py-2 border-b border-border bg-card gap-1.5 sm:gap-2.5 text-xs [&>*]:shrink-0">
+      {toolbarStart}
       <Segmented label="Keys" className="font-medium" options={['main', 'abc', 'advanced'] as const} value={tab} onChange={setTab} />
 
       <ModeSettings className="ml-auto" modes={modes} onModesChange={onModesChange} />
@@ -167,6 +174,8 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
       >
         clear all
       </button>
+
+      {toolbarEnd}
     </div>
   );
 
@@ -420,9 +429,11 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
   return (
     <div className="flex flex-col bg-card border-t border-border">
       {toolbar}
-      {tab === 'main'     && mainTab}
-      {tab === 'abc'      && abcTab}
-      {tab === 'advanced' && advancedTab}
+      <div className={cn('w-full', keysClassName)}>
+        {tab === 'main'     && mainTab}
+        {tab === 'abc'      && abcTab}
+        {tab === 'advanced' && advancedTab}
+      </div>
     </div>
   );
 }

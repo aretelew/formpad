@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@/lib/utils';
 import { useState, useRef, useEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
 import HistoryArea from './HistoryArea';
 import Keypad from './Keypad';
@@ -22,11 +23,40 @@ function makeRow(): Row {
 /** One empty row: nothing for clear all to clear. */
 const isBlank = (rows: Row[]) => rows.length === 1 && !rows[0].latex.trim();
 
-export default function Calculator() {
-  const [rows, setRowsState] = useState<Row[]>(() => [makeRow()]);
+interface Props {
+  /** The rows to start with: a saved sheet's. Read once, on mount; to show
+   *  another sheet, mount a new Calculator (key it by the sheet). */
+  initialRows?: Row[];
+  /** Called after every change to the rows, with all of them, to save them. */
+  onRowsChange?: (rows: Row[]) => void;
+  /** The number format and angle unit, when the app keeps them (they're a
+   *  preference, not part of a sheet). Without them, Calculator keeps its own. */
+  modes?: Modes;
+  onModesChange?: (modes: Modes) => void;
+  /** Merged over the default size and frame (e.g. full screen). */
+  className?: string;
+  toolbarStart?: React.ReactNode;
+  toolbarEnd?: React.ReactNode;
+  keysClassName?: string;
+}
+
+export default function Calculator({ initialRows, onRowsChange, modes: modesProp, onModesChange, className, toolbarStart, toolbarEnd, keysClassName }: Props = {}) {
+  const [rows, setRowsState] = useState<Row[]>(() => initialRows?.length ? initialRows : [makeRow()]);
   // The rows as of the last change, read by handlers without waiting for a render.
   const rowsRef = useRef(rows);
-  const [modes, setModes] = useState<Modes>(DEFAULT_MODES);
+  const [ownModes, setOwnModes] = useState<Modes>(DEFAULT_MODES);
+  const modes = modesProp ?? ownModes;
+  const setModes = onModesChange ?? setOwnModes;
+
+  // Report changes to the rows (not the first render: those came in).
+  const onRowsChangeRef = useRef(onRowsChange);
+  useEffect(() => { onRowsChangeRef.current = onRowsChange; });
+  const reportedRows = useRef(rows);
+  useEffect(() => {
+    if (rows === reportedRows.current) return;
+    reportedRows.current = rows;
+    onRowsChangeRef.current?.(rows);
+  }, [rows]);
   // Rows switched to the form the number format doesn't pick (their icon after
   // the result). Changing the number format starts every row over from it.
   const [switched, setSwitched] = useState<Switched>(() => new Set());
@@ -40,7 +70,7 @@ export default function Calculator() {
   const handleModesChange = useCallback((next: Modes) => {
     if (next.numberFormat !== modes.numberFormat) setSwitched(new Set());
     setModes(next);
-  }, [modes.numberFormat]);
+  }, [modes.numberFormat, setModes]);
 
   const handleSwitchForm = useCallback((id: number) => {
     setSwitched((current) => {
@@ -189,7 +219,7 @@ export default function Calculator() {
   }, []);
 
   return (
-    <div className="w-full max-w-[780px] h-[min(calc(100vh-2rem),860px)] flex flex-col bg-background rounded overflow-hidden border border-border">
+    <div className={cn('w-full max-w-[780px] h-[min(calc(100vh-2rem),860px)] flex flex-col bg-background rounded overflow-hidden border border-border', className)}>
       <HistoryArea
         entries={entries}
         onCommit={handleCommit}
@@ -211,6 +241,9 @@ export default function Calculator() {
         canRedo={canRedo}
         onUndo={handleUndo}
         onRedo={handleRedo}
+        toolbarStart={toolbarStart}
+        toolbarEnd={toolbarEnd}
+        keysClassName={keysClassName}
       />
     </div>
   );
