@@ -1,32 +1,48 @@
 'use client';
 
+import { cn } from '@/lib/utils';
 import { useState, useRef, useEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
 import HistoryArea from './HistoryArea';
 import Keypad from './Keypad';
-import { evaluateRows, type Row, type RowResult, type Switched } from '@/lib/evaluateRows';
+import { evaluateRows, makeRow, type Row, type RowResult, type Switched } from '@/lib/evaluateRows';
 import { giacVersion, subscribeToGiac, warmUpGiac } from '@/lib/giac/client';
 import { operatorName } from '@/lib/functionHints';
-import { DEFAULT_MODES, type Modes } from '@/lib/modes';
+import type { Modes } from '@/lib/modes';
 import { UndoHistory, type Change } from '@/lib/undoHistory';
 import type { FieldHandle } from '@/types/mathfield';
+import { useModes } from './useModes';
 
 const SOLVE_LATEX = operatorName('solve');
 
 /** A row with its result, as the history shows it. */
 export type Entry = Row & RowResult;
 
-function makeRow(): Row {
-  return { id: Date.now() + Math.floor(Math.random() * 1e6), latex: '', committed: false };
-}
-
 /** One empty row: nothing for clear all to clear. */
 const isBlank = (rows: Row[]) => rows.length === 1 && !rows[0].latex.trim();
 
-export default function Calculator() {
-  const [rows, setRowsState] = useState<Row[]>(() => [makeRow()]);
+interface Props {
+  /** The rows to start with: a saved sheet's. Read once, on mount; to show
+   *  another sheet, mount a new Calculator (key it by the sheet). */
+  initialRows?: Row[];
+  /** Called after every change to the rows, with all of them, to save them. */
+  onRowsChange?: (rows: Row[]) => void;
+  /** Merged over the default size and frame (full screen, in app/lab/sidebar). */
+  className?: string;
+  toolbarStart?: React.ReactNode;
+  toolbarEnd?: React.ReactNode;
+  keysClassName?: string;
+}
+
+/** The calculator's size and frame, for anything standing in for it. */
+export const CALCULATOR_FRAME = 'w-full max-w-[780px] h-[min(calc(100vh-2rem),860px)] rounded border border-border bg-background';
+
+export default function Calculator({ initialRows, onRowsChange, className, toolbarStart, toolbarEnd, keysClassName }: Props) {
+  const [rows, setRowsState] = useState<Row[]>(() => initialRows?.length ? initialRows : [makeRow()]);
   // The rows as of the last change, read by handlers without waiting for a render.
   const rowsRef = useRef(rows);
-  const [modes, setModes] = useState<Modes>(DEFAULT_MODES);
+  const [modes, setModes] = useModes();
+  const onRowsChangeRef = useRef(onRowsChange);
+  useEffect(() => { onRowsChangeRef.current = onRowsChange; });
   // Rows switched to the form the number format doesn't pick (their icon after
   // the result). Changing the number format starts every row over from it.
   const [switched, setSwitched] = useState<Switched>(() => new Set());
@@ -40,7 +56,7 @@ export default function Calculator() {
   const handleModesChange = useCallback((next: Modes) => {
     if (next.numberFormat !== modes.numberFormat) setSwitched(new Set());
     setModes(next);
-  }, [modes.numberFormat]);
+  }, [modes.numberFormat, setModes]);
 
   const handleSwitchForm = useCallback((id: number) => {
     setSwitched((current) => {
@@ -76,6 +92,7 @@ export default function Calculator() {
     rowsRef.current = next;
     if (focusId !== undefined) pendingFocusId.current = focusId;
     setRowsState(next);
+    onRowsChangeRef.current?.(next);
     setCanUndo(history.canUndo);
     setCanRedo(history.canRedo);
   }, [history]);
@@ -189,7 +206,7 @@ export default function Calculator() {
   }, []);
 
   return (
-    <div className="w-full max-w-[780px] h-[min(calc(100vh-2rem),860px)] flex flex-col bg-background rounded overflow-hidden border border-border">
+    <div className={cn(CALCULATOR_FRAME, 'flex flex-col overflow-hidden', className)}>
       <HistoryArea
         entries={entries}
         onCommit={handleCommit}
@@ -211,6 +228,9 @@ export default function Calculator() {
         canRedo={canRedo}
         onUndo={handleUndo}
         onRedo={handleRedo}
+        toolbarStart={toolbarStart}
+        toolbarEnd={toolbarEnd}
+        keysClassName={keysClassName}
       />
     </div>
   );
