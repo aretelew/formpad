@@ -109,7 +109,7 @@ describe('sheets', () => {
   });
 
   describe('saving', () => {
-    it('round-trips, leaving out empty sheets that are not current', () => {
+    it('round-trips; reading drops empty sheets that are not current', () => {
       const s = state('a', sheet('a', '1', T, 'Named'), sheet('e', ''), sheet('b', 'x'));
       const back = parseSheets(serializeSheets(s), T);
       expect(back).toEqual({ ok: true, state: state('a', sheet('a', '1', T, 'Named'), sheet('b', 'x')) });
@@ -139,6 +139,11 @@ describe('sheets', () => {
     const merged = mergeFromOtherTab(mine, theirs);
     expect(merged.currentId).toBe('a');
     expect(merged.sheets.map((s) => [s.id, s.rows[0].latex])).toEqual([['a', 'typing here'], ['b', 'new'], ['c', 'added']]);
+  });
+
+  it("drops the other tab's empty current sheet: only this tab's may be empty", () => {
+    const merged = mergeFromOtherTab(state('a', sheet('a', '')), state('e', sheet('e', ''), sheet('b', 'x')));
+    expect(merged.sheets.map((s) => s.id)).toEqual(['a', 'b']);
   });
 });
 

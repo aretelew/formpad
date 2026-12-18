@@ -25,8 +25,8 @@ interface Props {
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
-  /** Extra controls at the start and end of the toolbar (the sidebar and
-   *  full-screen buttons in lab/sidebar). */
+  /** Extra controls at the start and end of the toolbar: the sidebar button,
+   *  and the full-screen button in app/lab/sidebar. */
   toolbarStart?: React.ReactNode;
   toolbarEnd?: React.ReactNode;
   /** Classes for the box around the keys, such as a max width in full screen. */

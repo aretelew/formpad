@@ -12,6 +12,11 @@ export type Row = {
   committed: boolean;
 };
 
+/** A new, empty row. */
+export function makeRow(): Row {
+  return { id: Date.now() + Math.floor(Math.random() * 1e6), latex: '', committed: false };
+}
+
 export type RowResult = {
   /** LaTeX shown after "=", or '' for none. */
   result: string;

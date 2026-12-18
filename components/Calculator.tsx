@@ -4,21 +4,18 @@ import { cn } from '@/lib/utils';
 import { useState, useRef, useEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
 import HistoryArea from './HistoryArea';
 import Keypad from './Keypad';
-import { evaluateRows, type Row, type RowResult, type Switched } from '@/lib/evaluateRows';
+import { evaluateRows, makeRow, type Row, type RowResult, type Switched } from '@/lib/evaluateRows';
 import { giacVersion, subscribeToGiac, warmUpGiac } from '@/lib/giac/client';
 import { operatorName } from '@/lib/functionHints';
-import { DEFAULT_MODES, type Modes } from '@/lib/modes';
+import type { Modes } from '@/lib/modes';
 import { UndoHistory, type Change } from '@/lib/undoHistory';
 import type { FieldHandle } from '@/types/mathfield';
+import { useModes } from './useModes';
 
 const SOLVE_LATEX = operatorName('solve');
 
 /** A row with its result, as the history shows it. */
 export type Entry = Row & RowResult;
-
-function makeRow(): Row {
-  return { id: Date.now() + Math.floor(Math.random() * 1e6), latex: '', committed: false };
-}
 
 /** One empty row: nothing for clear all to clear. */
 const isBlank = (rows: Row[]) => rows.length === 1 && !rows[0].latex.trim();
@@ -29,34 +26,23 @@ interface Props {
   initialRows?: Row[];
   /** Called after every change to the rows, with all of them, to save them. */
   onRowsChange?: (rows: Row[]) => void;
-  /** The number format and angle unit, when the app keeps them (they're a
-   *  preference, not part of a sheet). Without them, Calculator keeps its own. */
-  modes?: Modes;
-  onModesChange?: (modes: Modes) => void;
-  /** Merged over the default size and frame (e.g. full screen). */
+  /** Merged over the default size and frame (full screen, in app/lab/sidebar). */
   className?: string;
   toolbarStart?: React.ReactNode;
   toolbarEnd?: React.ReactNode;
   keysClassName?: string;
 }
 
-export default function Calculator({ initialRows, onRowsChange, modes: modesProp, onModesChange, className, toolbarStart, toolbarEnd, keysClassName }: Props = {}) {
+/** The calculator's size and frame, for anything standing in for it. */
+export const CALCULATOR_FRAME = 'w-full max-w-[780px] h-[min(calc(100vh-2rem),860px)] rounded border border-border bg-background';
+
+export default function Calculator({ initialRows, onRowsChange, className, toolbarStart, toolbarEnd, keysClassName }: Props) {
   const [rows, setRowsState] = useState<Row[]>(() => initialRows?.length ? initialRows : [makeRow()]);
   // The rows as of the last change, read by handlers without waiting for a render.
   const rowsRef = useRef(rows);
-  const [ownModes, setOwnModes] = useState<Modes>(DEFAULT_MODES);
-  const modes = modesProp ?? ownModes;
-  const setModes = onModesChange ?? setOwnModes;
-
-  // Report changes to the rows (not the first render: those came in).
+  const [modes, setModes] = useModes();
   const onRowsChangeRef = useRef(onRowsChange);
   useEffect(() => { onRowsChangeRef.current = onRowsChange; });
-  const reportedRows = useRef(rows);
-  useEffect(() => {
-    if (rows === reportedRows.current) return;
-    reportedRows.current = rows;
-    onRowsChangeRef.current?.(rows);
-  }, [rows]);
   // Rows switched to the form the number format doesn't pick (their icon after
   // the result). Changing the number format starts every row over from it.
   const [switched, setSwitched] = useState<Switched>(() => new Set());
@@ -106,6 +92,7 @@ export default function Calculator({ initialRows, onRowsChange, modes: modesProp
     rowsRef.current = next;
     if (focusId !== undefined) pendingFocusId.current = focusId;
     setRowsState(next);
+    onRowsChangeRef.current?.(next);
     setCanUndo(history.canUndo);
     setCanRedo(history.canRedo);
   }, [history]);
@@ -219,7 +206,7 @@ export default function Calculator({ initialRows, onRowsChange, modes: modesProp
   }, []);
 
   return (
-    <div className={cn('w-full max-w-[780px] h-[min(calc(100vh-2rem),860px)] flex flex-col bg-background rounded overflow-hidden border border-border', className)}>
+    <div className={cn(CALCULATOR_FRAME, 'flex flex-col overflow-hidden', className)}>
       <HistoryArea
         entries={entries}
         onCommit={handleCommit}

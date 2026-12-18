@@ -5,13 +5,14 @@
 //
 // Rules:
 // - There is always a current sheet, and it is always in the list.
-// - Only the current sheet may be empty. Leaving an empty sheet drops it, and
-//   "New sheet" on an empty sheet stays on it, so the list never fills with
+// - Only the current sheet may be empty. Leaving an empty sheet drops it,
+//   "New sheet" on an empty sheet stays on it, and reading saved sheets or
+//   another tab's drops any other empty one, so the list never fills with
 //   blank "Untitled" sheets.
 // - A sheet's name is null until the user renames it; the sidebar then shows
 //   its first expression instead.
 
-import type { Row } from './evaluateRows';
+import { makeRow, type Row } from './evaluateRows';
 
 export type Sheet = {
   id: string;
@@ -36,12 +37,8 @@ export function makeSheetId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function makeBlankRow(): Row {
-  return { id: Date.now() + Math.floor(Math.random() * 1e6), latex: '', committed: false };
-}
-
 export function createSheet(now: number, id: string = makeSheetId()): Sheet {
-  return { id, name: null, rows: [makeBlankRow()], createdAt: now, updatedAt: now };
+  return { id, name: null, rows: [makeRow()], createdAt: now, updatedAt: now };
 }
 
 export function initialSheets(now: number, id?: string): SheetsState {
@@ -62,6 +59,19 @@ export function sheetPreview(sheet: Sheet): string | null {
   return sheet.rows.find((row) => row.latex.trim())?.latex ?? null;
 }
 
+/** Most recently changed first. */
+const newestFirst = (sheets: Sheet[]) => [...sheets].sort((a, b) => b.updatedAt - a.updatedAt);
+
+/** Changes one sheet and marks it changed now. */
+function updateSheet(state: SheetsState, id: string, patch: Partial<Sheet>, now: number): SheetsState {
+  return { ...state, sheets: state.sheets.map((s) => (s.id === id ? { ...s, ...patch, updatedAt: now } : s)) };
+}
+
+/** Holds the rule that only the current sheet may be empty. */
+function dropStrayEmpty(state: SheetsState): SheetsState {
+  return { ...state, sheets: state.sheets.filter((s) => s.id === state.currentId || !isEmptySheet(s)) };
+}
+
 const sameRows = (a: Row[], b: Row[]) =>
   a.length === b.length && a.every((row, i) => row.id === b[i].id && row.latex === b[i].latex && row.committed === b[i].committed);
 
@@ -69,7 +79,7 @@ const sameRows = (a: Row[], b: Row[]) =>
 export function setSheetRows(state: SheetsState, id: string, rows: Row[], now: number): SheetsState {
   const sheet = state.sheets.find((s) => s.id === id);
   if (!sheet || sameRows(sheet.rows, rows)) return state;
-  return { ...state, sheets: state.sheets.map((s) => (s.id === id ? { ...s, rows, updatedAt: now } : s)) };
+  return updateSheet(state, id, { rows }, now);
 }
 
 /** Drops the current sheet if it's empty and something else is about to be current. */
@@ -97,7 +107,7 @@ export function renameSheet(state: SheetsState, id: string, name: string, now: n
   const trimmed = name.trim().slice(0, 120) || null;
   const sheet = state.sheets.find((s) => s.id === id);
   if (!sheet || sheet.name === trimmed) return state;
-  return { ...state, sheets: state.sheets.map((s) => (s.id === id ? { ...s, name: trimmed, updatedAt: now } : s)) };
+  return updateSheet(state, id, { name: trimmed }, now);
 }
 
 /** Deleting the current sheet moves to the most recently changed one, or to a new sheet. */
@@ -106,8 +116,7 @@ export function deleteSheet(state: SheetsState, id: string, now: number, newId?:
   const rest = state.sheets.filter((s) => s.id !== id);
   if (id !== state.currentId) return { ...state, sheets: rest };
   if (rest.length === 0) return initialSheets(now, newId);
-  const next = [...rest].sort((a, b) => b.updatedAt - a.updatedAt)[0];
-  return { currentId: next.id, sheets: rest };
+  return { currentId: newestFirst(rest)[0].id, sheets: rest };
 }
 
 // ── The sidebar's list ───────────────────────────────────────────────────────
@@ -134,7 +143,7 @@ export function groupSheets(state: SheetsState, now: number): SheetGroup[] {
     ['Older', -Infinity],
   ];
   const groups: SheetGroup[] = [];
-  for (const sheet of [...state.sheets].sort((a, b) => b.updatedAt - a.updatedAt)) {
+  for (const sheet of newestFirst(state.sheets)) {
     const label = bounds.find(([, from]) => sheet.updatedAt >= from)![0];
     const last = groups[groups.length - 1];
     if (last?.label === label) last.sheets.push(sheet);
@@ -145,10 +154,8 @@ export function groupSheets(state: SheetsState, now: number): SheetGroup[] {
 
 // ── Saving ───────────────────────────────────────────────────────────────────
 
-/** Empty sheets other than the current one are never saved. */
 export function serializeSheets(state: SheetsState): string {
-  const sheets = state.sheets.filter((s) => s.id === state.currentId || !isEmptySheet(s));
-  return JSON.stringify({ version: SHEETS_VERSION, currentId: state.currentId, sheets });
+  return JSON.stringify({ version: SHEETS_VERSION, currentId: state.currentId, sheets: state.sheets });
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
@@ -167,7 +174,7 @@ function parseSheet(v: unknown): Sheet | null {
   return {
     id: v.id,
     name: typeof v.name === 'string' && v.name.trim() ? v.name : null,
-    rows: rows.length ? (rows as Row[]) : [makeBlankRow()],
+    rows: rows.length ? (rows as Row[]) : [makeRow()],
     createdAt,
     updatedAt,
   };
@@ -197,15 +204,13 @@ export function parseSheets(raw: string | null, now: number): ParseResult {
   if (sheets.length === 0) return { ok: true, state: initialSheets(now) };
   const currentId = typeof data.currentId === 'string' && seen.has(data.currentId)
     ? data.currentId
-    : [...sheets].sort((a, b) => b.updatedAt - a.updatedAt)[0].id;
-  return { ok: true, state: { currentId, sheets } };
+    : newestFirst(sheets)[0].id;
+  return { ok: true, state: dropStrayEmpty({ currentId, sheets }) };
 }
 
 /** Another tab saved: take its sheets, but keep this tab's current sheet as
  *  this tab has it, so typing here is never overwritten from elsewhere. */
 export function mergeFromOtherTab(mine: SheetsState, theirs: SheetsState): SheetsState {
-  const myCurrent = mine.sheets.find((s) => s.id === mine.currentId);
-  const sheets = theirs.sheets.filter((s) => s.id !== mine.currentId);
-  if (!myCurrent) return { currentId: theirs.currentId, sheets: theirs.sheets };
-  return { currentId: myCurrent.id, sheets: [myCurrent, ...sheets] };
+  const others = theirs.sheets.filter((s) => s.id !== mine.currentId);
+  return dropStrayEmpty({ currentId: mine.currentId, sheets: [currentSheet(mine), ...others] });
 }
