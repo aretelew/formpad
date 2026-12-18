@@ -7,8 +7,20 @@ export type AngleUnit = 'rad' | 'deg';
 /** A command in Giac's syntax, and the unit Giac reads its angles in. */
 export type GiacRequest = { angle: AngleUnit; command: string };
 
-/** The worker's reply: Giac's answer, or why Giac couldn't be run (it didn't load). */
-export type GiacReply = { output: string } | { failed: string };
+/**
+ * Why Giac gave no answer to a request:
+ * - 'load': it couldn't be loaded (a dropped connection, say);
+ * - 'crash': it trapped running the command, as its WebAssembly build does
+ *   printing an integer of ~25,000 digits; the same command always does;
+ * - 'stuck': it ran past the time it may take (client.ts).
+ */
+export type GiacFault = 'load' | 'crash' | 'stuck';
+
+/** Giac's answer to a request, or why it gave none. */
+export type GiacAnswer = { output: string } | { fault: GiacFault };
+
+/** The worker's reply: Giac's answer, or why it gave none, with the error for the console. */
+export type GiacReply = { output: string } | { fault: GiacFault; detail: string };
 
 /** Evaluates a command in Giac's syntax: `solve(x^2=4,x)` → `list[-2,2]`. */
 export type Caseval = (command: string) => string;

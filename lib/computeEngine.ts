@@ -1,12 +1,12 @@
 import {
   ComputeEngine,
   isFunction,
-  isString,
   isSymbol,
   type Expression,
   type MathJsonExpression,
 } from '@cortex-js/compute-engine';
-import { extendEngine, PENDING } from './engineFunctions';
+import { extendEngine, solveStatus } from './engineFunctions';
+import type { Failed } from './giac/solve';
 import { exactForm } from './exactForm';
 import type { AngleMode } from './modes';
 import { isStillTyping, toComputeEngineLatex } from './inputLatex';
@@ -81,11 +81,6 @@ function parse(latex: string, options?: { form: 'raw' }): Expression {
   return getCE().parse(toComputeEngineLatex(latex), options);
 }
 
-// A solve still waiting for Giac, wherever it sits in the expression.
-function isPending(error: Expression): boolean {
-  return isFunction(error) && isString(error.op1) && error.op1.string === PENDING;
-}
-
 // Unreadable `latex` that a number at the end would make readable is only
 // unfinished: `2+`, `x=`. Empty slots are isStillTyping's to catch.
 function readableOnceFinished(latex: string): boolean {
@@ -97,14 +92,15 @@ function readableOnceFinished(latex: string): boolean {
  * value (1/0); 'Unfinished' for one still being typed (`2+`, `x^{ }`,
  * `\operatorname{nCr}` without its arguments: see isStillTyping); and null
  * for one no further typing could make readable (`2+*3`, `2)`) or a function
- * that failed (a solve with no roots found). 'Pending' is a solve still
- * waiting for Giac: evaluate again once it answers (subscribeToGiac).
+ * that failed. 'Pending' is a solve still waiting for Giac: evaluate again
+ * once it answers (subscribeToGiac). `{ failed }` is a solve that found no
+ * roots, and why.
  */
 export function evaluateLatex(
   latex: string,
   angle: AngleMode,
   variables: Variables = {},
-): Evaluation | 'Undefined' | 'Unfinished' | 'Pending' | null {
+): Evaluation | Failed | 'Undefined' | 'Unfinished' | 'Pending' | null {
   try {
     if (isStillTyping(latex)) return 'Unfinished';
     const ce = getCE();
@@ -119,8 +115,11 @@ export function evaluateLatex(
     // The CE evaluates exactly (1/2 + 1/3 is 5/6); a closed result is also
     // approximated. A symbolic one stays exact: N() would show √(2x) as 1.414√x.
     const exact = expr.evaluate();
-    if (exact.errors.some(isPending)) return 'Pending';
-    // A function that failed, such as a solve the CE couldn't do.
+    // A solve, wherever it sits in the expression, waiting for Giac or failed.
+    const solve = solveStatus(exact.errors);
+    if (solve === 'pending') return 'Pending';
+    if (solve) return { failed: solve };
+    // Any other function that failed.
     if (!exact.isValid) return null;
 
     // A list of numbers, such as solve's roots: [2, −2]. (Not approximated

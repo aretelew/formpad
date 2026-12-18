@@ -1,6 +1,7 @@
 // solve() in Giac: the command that asks for the roots, and how its answer is read.
 
 import type { ComputeEngine, Expression, MathJsonExpression } from '@cortex-js/compute-engine';
+import type { GiacAnswer, GiacFault } from './engine';
 import { toGiac, Untranslatable } from './toGiac';
 
 /**
@@ -9,8 +10,25 @@ import { toGiac, Untranslatable } from './toGiac';
  */
 export type Root = { value: number; latex: string | null };
 
+/**
+ * Why a solve gave no roots, to tell the user:
+ * - 'too-large': Giac crashed on it, which in practice is its numbers being
+ *   past what Giac can write out (an integer of ~25,000 digits); or a root
+ *   is past the largest double (10^308).
+ * - 'timed-out': Giac gave up after its timeout, or got stuck.
+ * - 'unavailable': Giac couldn't be loaded.
+ * - 'unsolved': Giac, or the CE, found no roots it could give as numbers.
+ */
+export const SOLVE_FAILURES = ['too-large', 'timed-out', 'unavailable', 'unsolved'] as const;
+export type SolveFailure = (typeof SOLVE_FAILURES)[number];
+
+/** A solve that gave no roots, and why. */
+export type Failed = { failed: SolveFailure };
+
 /** What solve() shows: the real roots, smallest first, or a failure. */
-export type Solution = { roots: Root[] } | { error: string };
+export type Solution = { roots: Root[] } | Failed;
+
+const FAULTS: Record<GiacFault, SolveFailure> = { crash: 'too-large', stuck: 'timed-out', load: 'unavailable' };
 
 /**
  * The Giac command that solves `equation` (the CE's MathJSON) for `variable`;
@@ -34,16 +52,19 @@ const DECIMAL = /\d\.\d|\de[+-]?\d/i;
 
 /**
  * Reads Giac's answer to solveCommand: `[["-\sqrt{2}","\sqrt{2}"],list[-1.414…,1.414…]]`.
- * Anything else is a failure: an error (`GIAC_ERROR: Unable to isolate
- * function floor`), or a root that isn't a number, such as `x` for x = x,
- * true of every x.
+ * Anything else is a failure, with why: no answer (GiacFault), an error
+ * (`GIAC_ERROR: Unable to isolate function floor`; `User interrupt` past
+ * Giac's timeout), a root that isn't a number, such as `x` for x = x, true
+ * of every x, or a root past the largest double, which fails the solve
+ * rather than leave out a root.
  */
-export function readSolution(output: string): Solution {
-  const text = output.trim();
-  if (text.startsWith('GIAC_ERROR')) return { error: text.replace(/^GIAC_ERROR:\s*/, '') };
+export function readSolution(answer: GiacAnswer): Solution {
+  if ('fault' in answer) return { failed: FAULTS[answer.fault] };
+  const text = answer.output.trim();
+  if (text.startsWith('GIAC_ERROR')) return { failed: /user interrupt/i.test(text) ? 'timed-out' : 'unsolved' };
   // The decimals come last and hold no brackets, so the match can't misplace them.
   const match = /^\[\[([^]*)\],(?:list)?\[([^[\]]*)\]\]$/.exec(text);
-  if (!match) return { error: `unexpected answer: ${text}` };
+  if (!match) return { failed: 'unsolved' };
   const [, found, decimals] = match;
   // Giac writes each root's LaTeX as a string, unescaped (LaTeX holds no
   // quote), and a negative number as \mathrm{-2}, which is no LaTeX for it.
@@ -52,7 +73,11 @@ export function readSolution(output: string): Solution {
   );
   const values = decimals.trim() ? decimals.split(',').map((root) => root.trim()) : [];
   if (forms.length !== values.length || !values.every((value) => NUMBER.test(value))) {
-    return { error: `not a number: ${found}` };
+    return { failed: 'unsolved' };
+  }
+  // A root past the largest double (0.25e346) has no value to show or use.
+  if (!values.every((value) => Number.isFinite(Number(value)))) {
+    return { failed: 'too-large' };
   }
   const roots = values
     .map((value, i) => ({ value: Number(value), latex: DECIMAL.test(forms[i]) ? null : forms[i] }))

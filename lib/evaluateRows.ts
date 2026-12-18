@@ -1,5 +1,6 @@
 import { evaluateLatex, symbolName, type Value, type Variables } from './computeEngine';
 import type { Modes } from './modes';
+import type { SolveFailure } from './giac/solve';
 
 /** A row of the calculator: what the user typed. */
 export type Row = {
@@ -22,6 +23,8 @@ export type RowResult = {
   result: string;
   /** 'pending': a solve still waiting for Giac, with no result yet. */
   source: 'ce' | 'error' | 'undefined' | 'pending' | '';
+  /** Set on an error from a solve that found no roots: why. */
+  reason?: SolveFailure;
   /**
    * Set only on a row with both an exact form and a decimal to show (5/6 and
    * 0.8333333333), which can switch between them: whether `result` is the
@@ -97,6 +100,13 @@ function evaluateRow(row: Row, modes: Modes, switched: boolean, variables: Varia
   if (evaluation === 'Pending') return { result: { result: '', source: 'pending' }, value: null };
   if (evaluation === null) return failure(row);
   if (evaluation === 'Undefined') return { result: { result: 'undefined', source: 'undefined' }, value: null };
+  if ('failed' in evaluation) {
+    // Numbers too large stay too large as more digits are typed: say so at
+    // once. Other failures can pass while typing (x=x on the way to x=x^2-2,
+    // or a dropped connection), so show only once entered, as other errors.
+    const shown = row.committed || evaluation.failed === 'too-large';
+    return { result: shown ? { result: 'error', source: 'error', reason: evaluation.failed } : blank, value: null };
+  }
   // Desmos shows nothing after a row that is already its own value (42, −5).
   const shown = (form: string) => (form === latex ? '' : form);
   const decimal = shown(evaluation.display);

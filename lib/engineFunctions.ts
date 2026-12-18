@@ -1,16 +1,31 @@
 // What the calculator adds to the Compute Engine.
 
-import { isExpression, isFunction, isSymbol, type ComputeEngine, type Expression, type MathJsonExpression } from '@cortex-js/compute-engine';
+import { isExpression, isFunction, isString, isSymbol, type ComputeEngine, type Expression, type MathJsonExpression } from '@cortex-js/compute-engine';
 import { DESMOS_FUNCTIONS, LIST_PARAMS } from './desmosFunctions';
 import { askGiac } from './giac/client';
 import { hasDecimal } from './exactForm';
-import { readSolution, rootExpression, solveCommand } from './giac/solve';
+import { readSolution, rootExpression, solveCommand, SOLVE_FAILURES, type SolveFailure } from './giac/solve';
+
+// A solve() with no roots to give evaluates to an error the CE carries
+// through whatever contains it (solve(…)+1) to the result's errors: PENDING
+// while it waits for Giac, or the reason it failed. solveStatus reads them.
+const PENDING = 'formpad-giac-pending';
+const FAILED = 'formpad-solve-failed:';
+const failedSolve = (ce: ComputeEngine, reason: SolveFailure) => ce.error(`${FAILED}${reason}`);
 
 /**
- * The error a solve() still waiting for Giac evaluates to. The CE carries it
- * through whatever contains the solve (solve(…)+1), to the result's errors.
+ * Whether a solve in a result's `errors` is still waiting for Giac
+ * ('pending'), and if not, why the first that failed did; null for neither.
  */
-export const PENDING = 'formpad-giac-pending';
+export function solveStatus(errors: readonly Expression[]): 'pending' | SolveFailure | null {
+  const messages = errors.flatMap((error) => (isFunction(error) && isString(error.op1) ? [error.op1.string] : []));
+  if (messages.includes(PENDING)) return 'pending';
+  for (const message of messages) {
+    const reason = SOLVE_FAILURES.find((failure) => message === `${FAILED}${failure}`);
+    if (reason) return reason;
+  }
+  return null;
+}
 
 // A list argument stands for its items: stdev([1,2,3]) is stdev(1,2,3).
 function spreadLists(args: readonly Expression[]): Expression[] {
@@ -85,7 +100,7 @@ export function extendEngine(ce: ComputeEngine): void {
   // found exactly is given exactly (−√2), so exact mode can show it; unless
   // the equation has a decimal in it, which makes its roots decimals, as it
   // would any other result. Until Giac has
-  // answered, it is the PENDING error. An equation that can't be written in
+  // answered, it is the pending error. An equation that can't be written in
   // Giac's syntax is the CE's to solve. Where no roots are found, that's an
   // error rather than a claim that there are none.
   ce.declare('solve', {
@@ -95,10 +110,10 @@ export function extendEngine(ce: ComputeEngine): void {
       if (!isSymbol(variable)) return ce.error('expected-symbol');
       const command = solveCommand(equation.canonical.json, variable.symbol);
       if (command) {
-        const output = askGiac({ command, angle: ce.angularUnit === 'deg' ? 'deg' : 'rad' });
-        if (output === null) return ce.error(PENDING);
-        const answer = readSolution(output);
-        if ('error' in answer) return ce.error('unsolved');
+        const reply = askGiac({ command, angle: ce.angularUnit === 'deg' ? 'deg' : 'rad' });
+        if (reply === null) return ce.error(PENDING);
+        const answer = readSolution(reply);
+        if ('failed' in answer) return failedSolve(ce, answer.failed);
         const decimal = hasDecimal(equation.json);
         return ce.box(['List', ...answer.roots.map((root) => rootExpression(ce, decimal ? { ...root, latex: null } : root))]);
       }
@@ -107,7 +122,7 @@ export function extendEngine(ce: ComputeEngine): void {
       const roots: Expression[] = [];
       for (const root of Array.isArray(solved) ? solved : []) if (isExpression(root)) roots.push(root.evaluate());
       // A root in other letters (1/a for ax = 1) is no number to list.
-      if (!roots.length || roots.some((root) => root.unknowns.length)) return ce.error('unsolved');
+      if (!roots.length || roots.some((root) => root.unknowns.length)) return failedSolve(ce, 'unsolved');
       // Like Desmos with complex mode off: only real roots, so x²=−1 has none.
       const real = roots
         .map((root) => ({ root, value: root.N().valueOf() }))

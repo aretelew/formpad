@@ -1,9 +1,19 @@
 'use client';
 
 import { useState, type CSSProperties } from 'react';
+import { Tooltip } from '@base-ui/react/tooltip';
 import StaticMath from './StaticMath';
 import { pressHandlers } from './press';
 import type { RowResult } from '@/lib/evaluateRows';
+import type { SolveFailure } from '@/lib/giac/solve';
+
+// Why a row's solve found no roots, as its error's tooltip says it.
+const SOLVE_FAILURE_REASONS: Record<SolveFailure, string> = {
+  'too-large': 'The numbers are too large to solve.',
+  'timed-out': 'Solving took too long.',
+  unavailable: 'The solver couldn’t load. Check your connection.',
+  unsolved: 'No solution found.',
+};
 
 /**
  * A row's result, after "=". While a solve waits for Giac, the row keeps
@@ -13,14 +23,17 @@ import type { RowResult } from '@/lib/evaluateRows';
 export default function ResultView({
   result,
   source,
+  reason,
   showsExact,
   onSwitchForm,
   style,
 }: RowResult & { onSwitchForm: () => void; style: CSSProperties }) {
   const pending = source === 'pending';
-  const [settled, setSettled] = useState({ result, source });
-  if (!pending && (settled.result !== result || settled.source !== source)) setSettled({ result, source });
-  const shown = pending ? settled : { result, source };
+  const [settled, setSettled] = useState({ result, source, reason });
+  if (!pending && (settled.result !== result || settled.source !== source || settled.reason !== reason)) {
+    setSettled({ result, source, reason });
+  }
+  const shown = pending ? settled : { result, source, reason };
 
   if (!shown.result) {
     return pending ? (
@@ -34,7 +47,9 @@ export default function ResultView({
       data-result
       className={`flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-opacity ${pending ? 'opacity-50' : ''}`}
     >
-      {shown.source === 'error' || shown.source === 'undefined' ? (
+      {shown.source === 'error' && shown.reason ? (
+        <ExplainedError text={shown.result} reason={SOLVE_FAILURE_REASONS[shown.reason]} style={style} />
+      ) : shown.source === 'error' || shown.source === 'undefined' ? (
         <span className={`math-font ${shown.source === 'error' ? 'text-destructive' : 'text-foreground'}`} style={style}>
           = {shown.result}
         </span>
@@ -43,6 +58,48 @@ export default function ResultView({
       )}
       {showsExact !== undefined && !pending && <FormSwitch exact={showsExact} onSwitch={onSwitchForm} />}
     </span>
+  );
+}
+
+/**
+ * An error that knows why it happened (a solve that failed): red as any
+ * error, underlined, with `reason` while hovered or focused, or after a tap
+ * (a touch screen has no hover) until the next.
+ */
+function ExplainedError({ text, reason, style }: { text: string; reason: string; style: CSSProperties }) {
+  const [open, setOpen] = useState(false);
+  const toggle = () => setOpen((was) => !was);
+  return (
+    <Tooltip.Root open={open} onOpenChange={setOpen}>
+      <Tooltip.Trigger
+        delay={0}
+        // A click keeps it open; hover already opened it.
+        closeOnClick={false}
+        aria-label={`${text}: ${reason}`}
+        // As pressHandlers, keeping the caret in the input; but a mouse press
+        // doesn't toggle, since hovering has opened it.
+        onPointerDown={(event) => {
+          event.preventDefault();
+          if (event.pointerType !== 'mouse') toggle();
+        }}
+        onClick={(event) => event.detail === 0 && toggle()}
+        // Solid while open, however it opened: Base UI marks the trigger only
+        // when it opened the tooltip itself, not when a tap did.
+        className={`math-font cursor-help text-destructive underline underline-offset-4 ${
+          open ? 'decoration-destructive decoration-solid' : 'decoration-destructive/40 decoration-dotted'
+        }`}
+        style={style}
+      >
+        = {text}
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Positioner side="top" sideOffset={8}>
+          <Tooltip.Popup className="rounded-md border bg-popover px-2.5 py-1.5 text-sm text-popover-foreground shadow-md">
+            {reason}
+          </Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
   );
 }
 

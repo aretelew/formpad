@@ -2,24 +2,34 @@
 // request with no answer yet is sent off; the answer, when it comes, is kept
 // and announced (subscribeToGiac), so the rows are evaluated again and find it.
 
-import type { GiacReply, GiacRequest } from './engine';
+import type { GiacAnswer, GiacFault, GiacReply, GiacRequest } from './engine';
+
+/** Why Giac gave no answer (GiacFault), as an error a backend's run rejects with. */
+export class GiacError extends Error {
+  constructor(
+    readonly fault: GiacFault,
+    message: string
+  ) {
+    super(message);
+  }
+}
 
 /**
  * Runs a request in Giac. The promise holds Giac's answer; or null if a newer
- * request took the request's place before it ran; or rejects if Giac couldn't
- * be run (it didn't load, or got stuck).
+ * request took the request's place before it ran; or rejects with a
+ * GiacError if Giac gave no answer.
  */
 export type GiacBackend = { run(request: GiacRequest): Promise<string | null> };
 
-// Giac's answers, by request: the same request always gets the same answer.
-// Typing asks about every equation on the way to the finished one, so only
-// the latest are kept.
+// Giac's answers, by request: the same request always gets the same answer,
+// and so does one that crashed Giac. Typing asks about every equation on the
+// way to the finished one, so only the latest are kept.
 const MAX_ANSWERS = 1000;
-const answers = new Map<string, string>();
-// Requests Giac couldn't be run for, which are asked again after a while: a
-// dropped connection is no answer.
+const answers = new Map<string, GiacAnswer>();
+// Requests Giac didn't load or got stuck on, which are asked again after a
+// while: a dropped connection is no answer.
 const RETRY_AFTER_MS = 5_000;
-const failures = new Map<string, { output: string; at: number }>();
+const failures = new Map<string, { answer: GiacAnswer; at: number }>();
 const asked = new Set<string>();
 
 let version = 0;
@@ -36,17 +46,13 @@ export function giacVersion(): number {
   return version;
 }
 
-/**
- * Giac's answer to `request` if it has come; else null, having asked for it.
- * A request Giac couldn't be run for answers as Giac's own failures do:
- * `GIAC_ERROR: …`.
- */
-export function askGiac(request: GiacRequest): string | null {
+/** Giac's answer to `request`, or why it gave none, if that has come; else null, having asked for it. */
+export function askGiac(request: GiacRequest): GiacAnswer | null {
   const key = `${request.angle} ${request.command}`;
   const answer = answers.get(key);
   if (answer !== undefined) return answer;
   const failure = failures.get(key);
-  if (failure && Date.now() - failure.at < RETRY_AFTER_MS) return failure.output;
+  if (failure && Date.now() - failure.at < RETRY_AFTER_MS) return failure.answer;
   const giac = backend();
   // On the server, with no worker, the request waits until the page runs.
   if (!giac || asked.has(key)) return null;
@@ -57,18 +63,25 @@ export function askGiac(request: GiacRequest): string | null {
       asked.delete(key);
       // Replaced by a newer request: if this one is still wanted, the rows ask again.
       if (output === null) return;
-      answers.set(key, output);
-      if (answers.size > MAX_ANSWERS) answers.delete(answers.keys().next().value!);
-      failures.delete(key);
+      remember(key, { output });
       announce();
     },
     (error: unknown) => {
       asked.delete(key);
-      failures.set(key, { output: `GIAC_ERROR: ${error instanceof Error ? error.message : error}`, at: Date.now() });
+      // Anything but a GiacError is the backend failing to start.
+      const fault = error instanceof GiacError ? error.fault : 'load';
+      if (fault === 'crash') remember(key, { fault });
+      else failures.set(key, { answer: { fault }, at: Date.now() });
       announce();
     }
   );
   return null;
+}
+
+function remember(key: string, answer: GiacAnswer) {
+  answers.set(key, answer);
+  if (answers.size > MAX_ANSWERS) answers.delete(answers.keys().next().value!);
+  failures.delete(key);
 }
 
 function announce() {
@@ -143,14 +156,18 @@ export class WorkerBackend implements GiacBackend {
     const job = (this.running = this.waiting);
     this.waiting = null;
     this.worker ??= this.start();
-    this.timer = setTimeout(() => this.restart('The solver took too long.'), this.loaded ? STUCK_MS : LOADING_MS);
+    // Past LOADING_MS, Giac never loaded; past STUCK_MS, it is stuck on the request.
+    this.timer = setTimeout(
+      () => (this.loaded ? this.restart('stuck', 'The solver took too long.') : this.restart('load', 'The solver took too long to load.')),
+      this.loaded ? STUCK_MS : LOADING_MS
+    );
     this.worker.postMessage(job.request);
   }
 
   private start(): Worker {
     const worker = new Worker(new URL('./giac.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }: MessageEvent<GiacReply>) => this.settle(data);
-    worker.onerror = (event) => this.restart(event.message || 'The solver failed to start.');
+    worker.onerror = (event) => this.restart('load', event.message || 'The solver failed to start.');
     return worker;
   }
 
@@ -162,16 +179,16 @@ export class WorkerBackend implements GiacBackend {
       this.loaded = true;
       job?.resolve(reply.output);
     } else {
-      job?.reject(new Error(reply.failed));
+      job?.reject(new GiacError(reply.fault, reply.detail));
     }
     this.next();
   }
 
   // The worker is stuck or broken: end it; the next request starts another.
-  private restart(reason: string) {
+  private restart(fault: GiacFault, detail: string) {
     this.worker?.terminate();
     this.worker = null;
     this.loaded = false;
-    this.settle({ failed: reason });
+    this.settle({ fault, detail });
   }
 }
