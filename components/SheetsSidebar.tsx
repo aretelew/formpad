@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
-import { MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
+import { MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { groupSheets, sheetPreview, type Sheet, type SheetsState } from '@/lib/sheets';
 import StaticMath from './StaticMath';
@@ -36,7 +36,7 @@ export default function SheetsSidebar({ state, onSelect, onAdd, onRename, onDele
         {groups.map((group) => (
           <section key={group.label} aria-label={group.label}>
             <h3 className="px-2.5 pb-1 pt-3 text-[11px] font-normal text-muted-foreground/70">{group.label}</h3>
-            <ul>
+            <ul className="flex flex-col gap-0.5">
               {group.sheets.map((sheet) => (
                 <li key={sheet.id}>
                   {editing === sheet.id ? (
@@ -90,6 +90,10 @@ function SheetTitle({ sheet }: { sheet: Sheet }) {
   );
 }
 
+// The row and the rename field that takes its place: the same box, so the
+// name stays put when one swaps for the other.
+const ROW_BOX = 'h-8 pl-2.5 pr-8';
+
 function SheetRow({ sheet, current, onSelect, onRename, onDelete }: {
   sheet: Sheet;
   current: boolean;
@@ -102,14 +106,14 @@ function SheetRow({ sheet, current, onSelect, onRename, onDelete }: {
     <div className={cn('group relative flex items-center rounded-md',
       current ? 'bg-secondary text-foreground' : 'text-foreground/80 hover:bg-[#222]')}>
       <button onClick={onSelect} aria-current={current ? 'page' : undefined}
-        className="min-w-0 flex-1 cursor-pointer overflow-hidden whitespace-nowrap py-1.5 pl-2.5 pr-8 text-left [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)]">
+        className={cn(ROW_BOX, 'flex min-w-0 flex-1 cursor-pointer items-center overflow-hidden whitespace-nowrap text-left [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)]')}>
         <SheetTitle sheet={sheet} />
       </button>
       <Menu.Root open={menuOpen} onOpenChange={setMenuOpen}>
         <Menu.Trigger aria-label="Sheet options"
-          className={cn('absolute right-1 flex size-6 items-center justify-center rounded text-muted-foreground hover:text-foreground cursor-pointer',
+          className={cn('absolute right-1 flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-white/10 hover:text-foreground data-[popup-open]:bg-white/10 data-[popup-open]:text-foreground cursor-pointer',
             'opacity-0 focus-visible:opacity-100 group-hover:opacity-100', (current || menuOpen) && 'opacity-100')}>
-          <MoreHorizontal size={15} />
+          <MoreVertical size={15} />
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner side="bottom" align="start" sideOffset={4} className="z-40">
@@ -151,6 +155,6 @@ function RenameField({ sheet, onDone }: { sheet: Sheet; onDone: (name: string | 
         else if (e.key === 'Escape') { e.stopPropagation(); finish(null); }
       }}
       onBlur={(e) => finish(e.currentTarget.value)}
-      className="w-full rounded-md border border-primary bg-background px-2.5 py-[5px] text-foreground outline-none" />
+      className={cn(ROW_BOX, 'block w-full rounded-md bg-secondary text-foreground outline-none ring-1 ring-inset ring-primary/70 placeholder:text-muted-foreground')} />
   );
 }
