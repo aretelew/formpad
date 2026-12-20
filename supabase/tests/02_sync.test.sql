@@ -1,7 +1,7 @@
 -- Push, pull, conflicts and tombstones.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(32);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@example.test'),
@@ -218,6 +218,17 @@ select is(
 
 select is((select count(distinct seq) from public.sheets), (select count(*) from public.sheets),
   'every sheet has its own seq');
+
+-- ── one owner lock ───────────────────────────────────────────────────────────
+-- Every writer must lock the same key, so only private.lock_owner may take the lock itself.
+reset role;
+select is_empty(
+  $$select n.nspname || '.' || p.proname
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname in ('public', 'private')
+      and p.prosrc like '%pg_advisory_xact_lock%'
+      and (n.nspname, p.proname) <> ('private', 'lock_owner')$$,
+  'only private.lock_owner takes the owner''s advisory lock');
 
 select * from finish();
 rollback;

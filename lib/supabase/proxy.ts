@@ -6,6 +6,7 @@
 
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import type { Database } from './database.types';
 import { supabaseEnv } from './env';
 
 export async function updateSession(request: NextRequest) {
@@ -14,7 +15,7 @@ export async function updateSession(request: NextRequest) {
   const env = supabaseEnv();
   if (!env) return response;
 
-  const supabase = createServerClient(env.url, env.publishableKey, {
+  const supabase = createServerClient<Database>(env.url, env.publishableKey, {
     cookies: {
       getAll() {
         return request.cookies.getAll();

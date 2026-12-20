@@ -19,9 +19,10 @@ revoke all on schema private from public;
 -- Supabase's own per-schema defaults grant by name; every function in these
 -- migrations revokes and grants explicitly anyway, and keeps doing so.
 alter default privileges for role postgres revoke execute on functions from public;
--- Signed-in users reach three things here, all through public tables or
--- functions: the rows validator, the seq sequence, and (next migration) the
--- shared-sheet reader. Nothing in this schema is served by the Data API.
+-- Signed-in users reach a few things here, all through public tables,
+-- policies or functions: the rows validator, the seq sequence, the helpers
+-- below, the plan helpers (billing migration) and the shared-sheet reader
+-- (next migration). Nothing in this schema is served by the Data API.
 grant usage on schema private to authenticated, service_role;
 
 create sequence private.sheets_seq as bigint;
@@ -52,6 +53,36 @@ as $$
 $$;
 revoke all on function private.sheet_rows_valid(jsonb) from public;
 grant execute on function private.sheet_rows_valid(jsonb) to authenticated, service_role;
+
+-- The owner's write lock, held until commit. Every writer of an owner's sheets
+-- must take it: the write trigger, push_sheets() and the trash purge all do,
+-- through this one function, so they all lock the same key. With it, an
+-- owner's seq values become visible in increasing order, so a sync reader at
+-- cursor N can never later find a change numbered below N that it missed.
+-- Called by functions that run as the caller, hence the grants.
+create function private.lock_owner(p_owner uuid)
+returns void
+language sql
+set search_path = ''
+as $$
+  select pg_advisory_xact_lock(hashtextextended(p_owner::text, 0));
+$$;
+revoke all on function private.lock_owner(uuid) from public;
+grant execute on function private.lock_owner(uuid) to authenticated, service_role;
+
+-- True for a user from an anonymous sign-in. A token with no is_anonymous
+-- claim is a normal user. Policies call it as (select private.is_anonymous()),
+-- so it is evaluated once per statement, not per row.
+create function private.is_anonymous()
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select (auth.jwt() ->> 'is_anonymous')::boolean is true;
+$$;
+revoke all on function private.is_anonymous() from public;
+grant execute on function private.is_anonymous() to authenticated;
 
 -- ── sheets ───────────────────────────────────────────────────────────────────
 
@@ -97,10 +128,8 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  -- One writer per owner at a time, until commit. With it, an owner's seq
-  -- values become visible in increasing order, so a reader at cursor N can
-  -- never later find a change numbered below N that it missed.
-  perform pg_advisory_xact_lock(hashtextextended(new.owner_id::text, 0));
+  -- One writer per owner at a time, until commit.
+  perform private.lock_owner(new.owner_id);
 
   if tg_op = 'INSERT' then
     new.created_at := now();
@@ -149,7 +178,7 @@ declare
   v_uid uuid := (select auth.uid());
 begin
   if v_uid is not null then
-    perform pg_advisory_xact_lock(hashtextextended(v_uid::text, 0));
+    perform private.lock_owner(v_uid);
   end if;
   return null;
 end;
@@ -199,13 +228,13 @@ create policy "Owners change their sheets"
 create policy "Anonymous users cannot create sheets"
   on public.sheets as restrictive for insert
   to authenticated
-  with check ((((select auth.jwt()) ->> 'is_anonymous')::boolean) is not true);
+  with check ((select private.is_anonymous()) is not true);
 
 create policy "Anonymous users cannot change sheets"
   on public.sheets as restrictive for update
   to authenticated
-  using ((((select auth.jwt()) ->> 'is_anonymous')::boolean) is not true)
-  with check ((((select auth.jwt()) ->> 'is_anonymous')::boolean) is not true);
+  using ((select private.is_anonymous()) is not true)
+  with check ((select private.is_anonymous()) is not true);
 
 -- ── sync ─────────────────────────────────────────────────────────────────────
 
@@ -236,7 +265,7 @@ $$;
 --   conflict   the sheet changed since base_seq; `sheet` is the server's row, nothing written
 --   missing    base_seq given but no such sheet; nothing written
 --   id_taken   the id belongs to someone else; push again under a new id
---   rejected   breaks a size limit or the plan's sheet limit; `error` says which
+--   rejected   breaks a size limit or the plan's sheet limit (billing migration); `error` says which
 create function public.push_sheets(p_changes jsonb)
 returns table (sheet_id uuid, status text, error text, sheet public.sheets)
 language plpgsql
@@ -258,7 +287,7 @@ begin
     raise exception 'not signed in' using errcode = '28000';
   end if;
   -- Refused here, for the whole call, instead of by the sheets policy halfway through.
-  if (auth.jwt() ->> 'is_anonymous')::boolean is true then
+  if private.is_anonymous() then
     raise exception 'anonymous users cannot sync' using errcode = '28000';
   end if;
   if jsonb_typeof(p_changes) is distinct from 'array' then
@@ -273,7 +302,7 @@ begin
 
   -- The same lock the trigger takes, taken before any row lock so two pushes
   -- from one account queue up instead of deadlocking.
-  perform pg_advisory_xact_lock(hashtextextended(v_uid::text, 0));
+  perform private.lock_owner(v_uid);
 
   for v_change in select c.value from jsonb_array_elements(p_changes) as c loop
     sheet_id := (v_change ->> 'id')::uuid;

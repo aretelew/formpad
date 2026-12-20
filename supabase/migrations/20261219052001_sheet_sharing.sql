@@ -54,7 +54,7 @@ create policy "Owners share their own sheets"
 create policy "Anonymous users cannot share sheets"
   on public.sheet_shares as restrictive for insert
   to authenticated
-  with check ((((select auth.jwt()) ->> 'is_anonymous')::boolean) is not true);
+  with check ((select private.is_anonymous()) is not true);
 
 create policy "Owners revoke their share links"
   on public.sheet_shares for delete

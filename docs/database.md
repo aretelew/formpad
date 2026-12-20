@@ -23,7 +23,7 @@ The schema is four migrations in `supabase/migrations/`, tested by pgTAP files i
 | `public.billing_subscriptions` | A mirror of the user's Stripe subscriptions | Server only (webhook) |
 | `private.stripe_events` | Stripe event ids already handled | Server only (webhook) |
 
-The `private` schema is not served by the Data API. It also holds the trigger functions, the rows validator, the `seq` sequence and the one function that reads a sheet for someone who isn't its owner.
+The `private` schema is not served by the Data API. It also holds the trigger functions, the rows validator, the `seq` sequence, small helpers (`lock_owner`, `is_anonymous`, `live_sheet_count`, the plan lookups) and the one function that reads a sheet for someone who isn't its owner.
 
 Deleting a user (`auth.users`) deletes their sheets, links and billing rows by cascade. Cancel the Stripe subscription in the account-deletion route first; the database only drops its copy.
 
@@ -90,7 +90,7 @@ Every insert or update of a sheet gets a new `seq` from one database sequence, s
 
 Client clocks are never used for ordering. The app's `createdAt` and `updatedAt` are stored as `client_created_at` and `client_updated_at`, as data, so the sidebar sorts the same on every device. `created_at`, `updated_at` and `deleted_at` are the server's clock.
 
-Writes to one account's sheets are serialized by a per-owner advisory lock held until commit. That is what makes the cursor safe: an account's `seq` values become visible in increasing order, so a device at cursor N can never later miss a change numbered below N.
+Writes to one account's sheets are serialized by a per-owner advisory lock held until commit. Every writer takes it through `private.lock_owner(owner_id)`, the only function that touches the lock (a test checks this). That is what makes the cursor safe: an account's `seq` values become visible in increasing order, so a device at cursor N can never later miss a change numbered below N.
 
 ### Pull
 
@@ -198,7 +198,7 @@ In recent Stripe API versions the period end is on the subscription item (`items
 - `authenticated` on `sheets`: select; insert and update only on the client-owned columns (`id`, `name`, `rows`, the two client timestamps, `deleted_at`, `purged_at`). `owner_id`, `seq` and the server timestamps cannot be written, so a sheet cannot be reassigned. No delete.
 - `authenticated` can read `plans` and its own billing rows, and write neither.
 - `anon` can execute `get_shared_sheet` and nothing else.
-- **Anonymous users store nothing.** People without a real account keep sheets on the device only. Anonymous sign-ins are off; if they are turned on, such a user has the `authenticated` role, so restrictive policies refuse insert and update on `sheets` and insert on `sheet_shares` when the token's `is_anonymous` claim is true, and `push_sheets` raises `anonymous users cannot sync` (SQLSTATE 28000) before doing anything.
+- **Anonymous users store nothing.** People without a real account keep sheets on the device only. Anonymous sign-ins are off; if they are turned on, such a user has the `authenticated` role, so restrictive policies refuse insert and update on `sheets` and insert on `sheet_shares` when the token's `is_anonymous` claim is true (`private.is_anonymous()`), and `push_sheets` raises `anonymous users cannot sync` (SQLSTATE 28000) before doing anything.
 - Functions are not executable by default. The first migration turns off Postgres's default `execute` grant to everyone for functions created by `postgres` (the role that runs migrations), so a function added to `private` later is callable by nobody until it is granted. Each function still revokes and grants explicitly.
 - `service_role` (the secret key) bypasses RLS. It is only for the webhook route and account deletion; never ship it to the browser.
 - The rules live in constraints, triggers and policies, not in the RPCs. `pull_sheets` and `push_sheets` run as the caller, so writing to the table directly with supabase-js is just as safe; the RPCs are there for batching and conflict reporting.
@@ -229,7 +229,7 @@ Nothing in the current design has to be undone:
 1. Add `workspaces` and `workspace_members (workspace_id, user_id, role)`.
 2. Add `sheets.workspace_id`, create a personal workspace per user, backfill, make it not null. `owner_id` stays as "created by".
 3. Replace the three `sheets` policies: `workspace_id in (select workspace_id from workspace_members where user_id = (select auth.uid()))`, with role checks for writes.
-4. Key the write lock and the pull on the workspace instead of the owner (one line each in the trigger and in `pull_sheets`; the index becomes `(workspace_id, seq)`). A device then keeps one cursor per workspace.
+4. Key the write lock and the pull on the workspace instead of the owner (the callers of `private.lock_owner` and one line in `pull_sheets`; the index becomes `(workspace_id, seq)`). A device then keeps one cursor per workspace.
 5. `sheet_shares` and the billing tables get a `workspace_id` the same way; subscriptions gain a seat quantity, and the plan limit is counted per workspace.
 
 Sheet ids, share tokens, `seq` and the push and pull contract stay as they are.
