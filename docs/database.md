@@ -1,0 +1,247 @@
+# Database
+
+formpad's cloud side is one Supabase project (Postgres 17). It is where a signed-in user's sheets are stored, synced, shared and billed.
+
+The schema is four migrations in `supabase/migrations/`, tested by pgTAP files in `supabase/tests/`. Nothing here has been applied to the hosted project yet.
+
+## Where sheets live
+
+- **Signed out:** sheets exist only in the browser's local storage. Nothing is sent to the database.
+- **Signed in:** the database holds the sheets. Local storage is a cache of them, so the app still opens and edits offline, and it is cleared on sign-out.
+- **How much an account can hold** depends on its plan (see Plans).
+
+**The first sign-in on a device** imports the sheets already in local storage into the account: the client pushes each as a new sheet, most recently changed first. If the account's plan has room for only some, the rest come back `rejected` with `sheet_limit_reached`. Those stay in local storage, marked as not saved to the account, and the app tells the user: they can upgrade, delete other sheets, or leave them. They are never dropped silently. Because sign-out clears the cache, the app must warn before signing out while any such sheet (or any unsent edit) remains.
+
+## Tables
+
+| Table | Holds | Who writes |
+| --- | --- | --- |
+| `public.sheets` | One row per sheet: name, the expressions as one JSON document, trash state, sync counter | Its owner |
+| `public.sheet_shares` | One row per live public link to a sheet | The sheet's owner |
+| `public.plans` | One row per plan: its rank, how many sheets it allows, which features it has | Server only |
+| `public.billing_customers` | Which Stripe customer a user is | Server only |
+| `public.billing_subscriptions` | A mirror of the user's Stripe subscriptions | Server only (webhook) |
+| `private.stripe_events` | Stripe event ids already handled | Server only (webhook) |
+
+The `private` schema is not served by the Data API. It also holds the trigger functions, the rows validator, the `seq` sequence and the one function that reads a sheet for someone who isn't its owner.
+
+Deleting a user (`auth.users`) deletes their sheets, links and billing rows by cascade. Cancel the Stripe subscription in the account-deletion route first; the database only drops its copy.
+
+## How a sheet's rows are stored
+
+Each sheet's rows are one `jsonb` document in `sheets.rows`, the same array the app already keeps: `[{ "id": number, "latex": string, "committed": boolean }, ...]`.
+
+The alternative was a table row per expression. I chose the document because:
+
+- **It matches how the app works.** The app loads, edits and saves a sheet as a whole. Nothing queries single expressions across sheets.
+- **Sync stays simple and predictable.** One sheet is one unit with one revision number. A row-per-expression table needs an order column, a tombstone per expression, and several rows changing in one transaction for a single edit, and conflicts could then leave a sheet half from one device and half from another.
+- **Writes are small.** A typical sheet is a few kilobytes, so a debounced save rewrites one small row and two index entries. Per-expression rows would save bytes only on large sheets, at the price of more rows, more index entries and more round trips.
+- **Row ids need no change.** Ids only have to be unique inside one sheet, which the app's `Date.now()`-based numbers already are.
+
+The cost: two devices editing different expressions of the same sheet while both are offline produce a conflict on the whole sheet, not a merge. The server reports it and the client decides (see below). Live collaboration, if it comes, would want an operation log or a CRDT document next to this table; neither storage choice gives it for free, and the document is the easier one to move from.
+
+Limits, all check constraints:
+
+- name: 1 to 120 characters, not blank (null means unnamed)
+- rows: an array of at most 500 rows, at most 256 KB as text
+- each row: `id` a number, `latex` a string of at most 4,000 characters, `committed` a boolean; ids unique within the sheet; extra keys are allowed
+
+How many sheets an account may hold is set by its plan, below.
+
+## Plans
+
+`plans` has one row per plan. The design assumes there will be more than one paid plan.
+
+| Column | Meaning |
+| --- | --- |
+| `plan` | The name, e.g. `free`, `pro`. `billing_subscriptions.plan` must be one of these (foreign key). |
+| `rank` | Higher is the better plan. Unique, 0 or more. `free` is 0, `pro` is 10; the gaps leave room to put a plan between two others. |
+| `max_sheets` | How many sheets the account may hold. |
+| `ai_explanations` | Feature: AI step-by-step explanations. |
+| `available` | `false` once a plan is retired: it is no longer offered to new customers, but its subscribers keep it. The database only stores the flag; the pricing page and checkout are what must skip unavailable plans. |
+
+It ships with `free` (rank 0, 100 sheets, no AI explanations) and `pro` (rank 10, 2,000 sheets, AI explanations). The rows are data: change a number, add a plan or retire one with an `update` or `insert`, from the dashboard or with the secret key. No migration is needed, and the change applies to the next write.
+
+- **An account's plan** is the highest-ranked plan among its live subscriptions (`active` or `trialing`), otherwise `free`. A subscription whose payment failed (`past_due`) or that ended (`canceled`) does not count. `rank` decides, not the sheet limit: with a live `pro` and a live lower-ranked plan that allows more sheets, the account is on `pro`.
+- **Features are columns.** Each feature that depends on the plan gets a boolean (or a number, for a limit) column, added by the migration that ships the feature, with a value for every plan. The same migration adds the column to `my_plan`. Sharing and sync are not tied to a plan today.
+- **Checking a feature from the app:** `rpc('my_plan')` returns one row for the signed-in user, `{ plan, rank, max_sheets, ai_explanations, sheet_count }`. Test the feature column (`ai_explanations`), not the plan name, so a new plan needs no code change. For "this plan or better", compare `rank`. Check on the server for anything that matters. It also shows usage, to warn before the sheet limit.
+- **Checking in SQL:** `private.plan_row_for(user_id)` returns the account's `plans` row, for a future policy, trigger or limit, e.g. `(select (private.plan_row_for((select auth.uid()))).ai_explanations)`. `private.plan_for(user_id)` returns just the name. Both run as the caller, so a signed-in user can only ask about themselves; the server can ask about anyone.
+- **What counts:** every sheet that is not permanently deleted, including the trash. Trashed sheets count because they still hold their content and can be restored at any time; if they didn't, restoring could put an account over its limit, or the trash would be free extra storage. To make room, a user deletes sheets for good, or waits for the trash to empty.
+- **Only creating a sheet is checked.** After a downgrade an account can be over its limit: every sheet stays readable, editable, trashable and restorable. New sheets are refused until the account is back under the limit or upgrades.
+- **What the client sees:** `push_sheets` returns `rejected` with an `error` starting `sheet_limit_reached:` (a direct insert fails with the same message, SQLSTATE 23514).
+
+The check runs in a trigger on insert, under the account's write lock, so two devices can't both take the last slot.
+
+Rules for whoever edits the table:
+
+- The `free` row must exist. Without it, creating sheets is refused (`sheet_limit_unknown`), not unlimited, and `my_plan` returns no row.
+- A plan must have a row before it is sold. A subscription naming an unknown plan is refused by the foreign key, so the webhook fails and Stripe retries until the row is added.
+- Retire a plan by setting `available = false`; don't delete it. A plan that any subscription row names (live or ended) cannot be deleted.
+- Two plans cannot share a `rank`.
+
+## Sync
+
+### The counter
+
+Every insert or update of a sheet gets a new `seq` from one database sequence, set by trigger. `seq` does two jobs:
+
+- **Cursor.** A device remembers the highest `seq` it has pulled. "What changed?" is "my sheets with `seq` above my cursor".
+- **Revision.** A device remembers the `seq` each sheet had when it last saw it, and sends that as `base_seq` when it pushes a change. The server applies the change only if the sheet still has that `seq`.
+
+Client clocks are never used for ordering. The app's `createdAt` and `updatedAt` are stored as `client_created_at` and `client_updated_at`, as data, so the sidebar sorts the same on every device. `created_at`, `updated_at` and `deleted_at` are the server's clock.
+
+Writes to one account's sheets are serialized by a per-owner advisory lock held until commit. That is what makes the cursor safe: an account's `seq` values become visible in increasing order, so a device at cursor N can never later miss a change numbered below N.
+
+### Pull
+
+`rpc('pull_sheets', { p_since: cursor, p_limit: 100 })` returns the caller's sheets with `seq > p_since`, lowest first, including trashed and permanently deleted ones. The new cursor is the `seq` of the last row. Fewer rows than the limit means the device is caught up. A new device starts at 0.
+
+### Push
+
+`rpc('push_sheets', { p_changes: [...] })` takes up to 50 changes per call (more is refused; send several calls). Each change is applied in its own subtransaction so one bad change can't undo the others, and Postgres caches only 64 subtransactions per transaction before it slows down. Each change:
+
+```json
+{
+  "id": "uuid",
+  "base_seq": 1234,
+  "name": "string or null",
+  "rows": [],
+  "client_created_at": "ISO time, used on create only",
+  "client_updated_at": "ISO time",
+  "deleted": false,
+  "purged": false
+}
+```
+
+`base_seq` is null for a sheet the server has never had. Each change is judged on its own and comes back as `{ sheet_id, status, error, sheet }`:
+
+| Status | Meaning | Client does |
+| --- | --- | --- |
+| `applied` | Written. `sheet` is the new server row. | Store `sheet.seq` as the sheet's revision, clear its dirty flag |
+| `unchanged` | The server already holds exactly this. Nothing written. | Same as `applied`. This is what a retry after a lost response gets. |
+| `conflict` | The sheet changed since `base_seq`. `sheet` is the server's row. Nothing written. | Resolve, see below |
+| `missing` | `base_seq` was given but there is no such sheet | Push again with `base_seq: null` to recreate, or drop it |
+| `id_taken` | The id belongs to another account | Give the local sheet a new id and push again |
+| `rejected` | Breaks a limit. `error` names the constraint. | Show the user; don't retry unchanged |
+
+One bad change never blocks the others in the batch.
+
+### A sync round
+
+1. Pull until caught up. For each returned sheet: if the local copy has no unsent edits, replace it (or remove it if `deleted_at` or `purged_at` is set). If it has unsent edits and the returned `seq` differs from the local revision, that is a conflict; resolve it now.
+2. Push every sheet with unsent edits.
+3. Handle the statuses.
+
+A device's own pushes come back on its next pull. It recognizes them because the `seq` equals the revision it already stored, and skips them.
+
+### Conflicts
+
+The server never merges. It tells the client and returns its own copy. The suggested rules, which keep every edit:
+
+- Both sides edited: the server's copy keeps the id; the local edits are saved as a new sheet (a copy). A finer option is a three-way merge by row id, since the client knows the base it started from.
+- Local edit, server trashed: restore and apply the edit (push again with the new `base_seq` and `deleted: false`).
+- Local trash, server edited: keep the server's edit and drop the local delete.
+- Server permanently deleted: that is final. Keep the local edits as a new sheet if there are any, otherwise remove the sheet.
+
+### Trash and tombstones
+
+- **Trash** is `deleted_at` set (push `deleted: true`). The content stays, and `deleted: false` restores it.
+- **Delete for good** is `purged_at` set (push `purged: true`). The server erases the name and rows and keeps the empty row as a tombstone so other devices learn of it. A purged sheet can never change again.
+- Clients cannot hard-delete: there is no `DELETE` grant on `sheets`.
+
+**The trash empties itself after 30 days.** A pg_cron job, `purge-expired-trash`, runs every 15 minutes and calls `private.purge_expired_trash()`, which permanently deletes sheets whose `deleted_at` is more than 30 days old. It purges exactly as a user does, by setting `purged_at`, so the same trigger erases the content, issues a new `seq` (other devices pull the tombstone) and drops the share link. It works oldest first, about 1,000 sheets per run, owner by owner, and running it twice does nothing the second time. Restoring a sheet before the job reaches it saves it. The 30 days and the batch size are the function's parameters.
+
+**Tombstones are kept forever** for now. They are tiny: the content is gone. Removing old ones later needs three things: a retention period (say 180 days after `purged_at`); a job that hard-deletes tombstones older than that; and a rule for stale devices, because a device whose cursor is older than the oldest tombstone still kept can no longer learn what was deleted. Such a device must throw away its cache and pull again from 0, so the server would have to expose the oldest `seq` it still vouches for, and the client compare its cursor with it before each pull.
+
+## Sharing by link
+
+The owner creates a link by inserting `{ sheet_id }` into `sheet_shares`. The server fills in the token: 32 random bytes from `gen_random_bytes`, base64url, 43 characters. A client cannot supply or change a token (the only insertable column is `sheet_id`, and there is no update grant). There is one link per sheet; to rotate it, delete and insert.
+
+Anyone with the token, signed in or not, calls `rpc('get_shared_sheet', { p_token })` and gets `name`, `rows` and `updated_at`. No ids and no owner come back. No rows means the token is wrong, the link was revoked, or the sheet is in the trash; the caller cannot tell which.
+
+- **Revoking** is deleting the `sheet_shares` row. The next call finds nothing: there is no cache or expiry to wait for.
+- **The link is live**, not a snapshot: one lasting link that always shows the sheet as it is now.
+- **Trash:** while the sheet is in the trash the link returns nothing. Restoring the sheet makes the same link work again.
+- **Deleting for good**, by the user or by the 30-day job, deletes the `sheet_shares` row. The token never works again.
+- **Copying into your own account** needs no server code. The client reads the shared sheet, makes a new local sheet from it with a new id, and it syncs like any other. Signed-out visitors can copy it into local storage the same way.
+
+`anon` has no access to `sheets` or `sheet_shares`. The read goes through `private.get_shared_sheet`, the schema's only `SECURITY DEFINER` function, with a fixed `search_path`, the token as its only input, and a thin `public.get_shared_sheet` wrapper as the part the Data API serves. It deliberately has no `auth.uid()` check: the token is the credential.
+
+Tokens are stored as plain text so the owner can show the link again later. Only the owner can read them.
+
+A frozen "snapshot" link, one that keeps showing the sheet as it was when shared (useful for things like handing in work), is not built. It could be added later as a separate table holding a copy of the rows and its own token, without changing live links.
+
+## Billing
+
+Stripe is the source of truth; these tables are a read-only copy for the app. No card or payment-method data is stored.
+
+1. Before the first checkout, the server creates the Stripe customer and inserts `billing_customers (user_id, stripe_customer_id)` with the secret key.
+2. The webhook route verifies Stripe's signature, then for each `customer.subscription.*` event calls `rpc('apply_stripe_subscription_event', {...})` with the secret key: event id, type and `created`, customer id, subscription id, status, price id, the app's plan name (e.g. `pro`, taken from the price's lookup key or metadata), period end, and the cancel and trial fields.
+3. The function records the event id and upserts the subscription in one transaction, and returns:
+   - `applied`: written
+   - `duplicate`: this event id was already handled; nothing changes
+   - `stale`: a newer event was already applied (Stripe can deliver out of order); the subscription is left alone
+   - `unknown_customer`: no user has that customer id, e.g. the account was deleted; nothing is recorded
+
+   The route answers Stripe with 200 for all four. If the function throws, answer 500 so Stripe retries; the event id is not recorded in that case.
+
+Users can `select` their own `billing_customers` and `billing_subscriptions` rows and nothing else. They have no insert, update or delete grant, and cannot execute the webhook function.
+
+**Entitlement:** what a subscription gives its user is decided by its plan: see Plans. The app reads `rpc('my_plan')` and tests a feature column. A failed payment (`past_due`) drops the account to the next live subscription, or to `free`.
+
+In recent Stripe API versions the period end is on the subscription item (`items.data[0].current_period_end`), not the subscription.
+
+## Access rules
+
+- RLS is on for every table. Every policy names its role (`to authenticated`) and compares the owner column to `(select auth.uid())`. Update policies have both `using` and `with check`.
+- Grants are explicit, because new tables are no longer exposed to the Data API by default. Each migration first revokes everything from `anon`, `authenticated` and `service_role`, then grants exactly what is needed, so the result is the same whatever the project's default privileges are.
+- `authenticated` on `sheets`: select; insert and update only on the client-owned columns (`id`, `name`, `rows`, the two client timestamps, `deleted_at`, `purged_at`). `owner_id`, `seq` and the server timestamps cannot be written, so a sheet cannot be reassigned. No delete.
+- `authenticated` can read `plans` and its own billing rows, and write neither.
+- `anon` can execute `get_shared_sheet` and nothing else.
+- **Anonymous users store nothing.** People without a real account keep sheets on the device only. Anonymous sign-ins are off; if they are turned on, such a user has the `authenticated` role, so restrictive policies refuse insert and update on `sheets` and insert on `sheet_shares` when the token's `is_anonymous` claim is true, and `push_sheets` raises `anonymous users cannot sync` (SQLSTATE 28000) before doing anything.
+- Functions are not executable by default. The first migration turns off Postgres's default `execute` grant to everyone for functions created by `postgres` (the role that runs migrations), so a function added to `private` later is callable by nobody until it is granted. Each function still revokes and grants explicitly.
+- `service_role` (the secret key) bypasses RLS. It is only for the webhook route and account deletion; never ship it to the browser.
+- The rules live in constraints, triggers and policies, not in the RPCs. `pull_sheets` and `push_sheets` run as the caller, so writing to the table directly with supabase-js is just as safe; the RPCs are there for batching and conflict reporting.
+
+Indexes: `sheets (owner_id, seq)` serves the pull, the RLS filter, the owner foreign key and the per-account count. `sheet_shares` has unique indexes on `sheet_id` and `token` and an index on `owner_id`. `billing_subscriptions` has indexes on `user_id` and `plan`. A small partial index on `sheets (deleted_at)` covers only the trash, for the purge job.
+
+## What the client must change
+
+- **Sheet ids must always be UUIDs.** `makeSheetId` falls back to a non-UUID string when `crypto.randomUUID` is missing; that fallback must build a UUID (from `crypto.getRandomValues`). Sheets already saved under a non-UUID id need a new id before their first push.
+- **Row ids need no change.** Numbers, unique within the sheet.
+- **Per-sheet sync state in local storage:** the `seq` last seen (the `base_seq`), a dirty flag, and trashed state. Per account: the pull cursor.
+- **Deleting must leave a local tombstone** until it is pushed. `deleteSheet` removes the sheet outright today, so a delete made offline would be lost.
+- **Timestamps:** the app's epoch milliseconds become ISO strings on the way out (`client_created_at`, `client_updated_at`) and back.
+- **Don't push empty sheets.** The app's rule that only the current sheet may be empty should stay local.
+- **Enforce the limits in the UI** (500 rows, 4,000 characters per expression) so users see them before a push is rejected.
+- **First sign-in:** push every local sheet with `base_seq: null`, most recently changed first, at most 50 per call. On `id_taken`, re-id and retry. On `sheet_limit_reached`, keep the sheet locally, mark it not saved, and tell the user.
+- **Sign-out clears the local cache.** Warn first if anything is unsent or was rejected.
+- **Show plan usage** from `my_plan`, gate plan features on its feature columns (`ai_explanations`), and handle `sheet_limit_reached` when creating a sheet.
+- **Types:** pass `Database` from `lib/supabase/database.types.ts` to `createBrowserClient` and `createServerClient`. In the generated type for `push_sheets`, `error` and `sheet` are not marked nullable, but they are null for some statuses.
+- **A server-only client with the secret key** for the webhook route. It does not exist yet.
+
+To regenerate types after a schema change: `supabase gen types --lang typescript > lib/supabase/database.types.ts`.
+
+## Adding teams later
+
+Nothing in the current design has to be undone:
+
+1. Add `workspaces` and `workspace_members (workspace_id, user_id, role)`.
+2. Add `sheets.workspace_id`, create a personal workspace per user, backfill, make it not null. `owner_id` stays as "created by".
+3. Replace the three `sheets` policies: `workspace_id in (select workspace_id from workspace_members where user_id = (select auth.uid()))`, with role checks for writes.
+4. Key the write lock and the pull on the workspace instead of the owner (one line each in the trigger and in `pull_sheets`; the index becomes `(workspace_id, seq)`). A device then keeps one cursor per workspace.
+5. `sheet_shares` and the billing tables get a `workspace_id` the same way; subscriptions gain a seat quantity, and the plan limit is counted per workspace.
+
+Sheet ids, share tokens, `seq` and the push and pull contract stay as they are.
+
+## Why migrations, not declarative schema files
+
+The schema is written as ordinary migrations made with `supabase migration new`. The declarative workflow (`supabase/schemas/` plus a generated diff) is still a public alpha, and this schema depends on exact grants, revokes, cross-schema functions and triggers, which are what a diff tool is most likely to reorder or miss. With hand-written migrations, what was reviewed is what runs.
+
+## Open questions
+
+1. **Removing old tombstones.** Kept forever for now; see Trash and tombstones for what removing them takes.
+2. **Anonymous sign-ins** are off. If turned on, anonymous users count as `authenticated`, but still cannot store or share sheets (see Access rules); letting them would mean dropping those policies and deciding their plan.
+3. **Other Stripe events** (e.g. `customer.deleted`) have no idempotency helper; only subscription events are handled.
+4. **Own pushes are downloaded again** on the next pull. For small sheets this is cheap. If it matters, the pull can be made to skip them.
+5. **Failed scheduled runs.** Nothing alerts if the purge job fails; `cron.job_run_details` records each run.
