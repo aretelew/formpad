@@ -53,12 +53,18 @@ describe('sheets', () => {
       const s = state('a', sheet('a', ''));
       expect(addSheet(s, T, 'b')).toBe(s);
     });
+    it('reopens the blank draft instead of making a second one', () => {
+      const s = addSheet(state('a', sheet('a', '1', T), sheet('e', '', T - 100)), T + 5, 'b');
+      expect(s.currentId).toBe('e');
+      expect(s.sheets.map((x) => x.id)).toEqual(['a', 'e']);
+      expect(s.sheets.find((x) => x.id === 'e')!.updatedAt).toBe(T + 5);
+    });
   });
 
   describe('selectSheet', () => {
-    it('drops the sheet it leaves when that sheet is empty', () => {
+    it('keeps the sheet it leaves even when that sheet is empty', () => {
       const s = selectSheet(state('a', sheet('a', ''), sheet('b', '1')), 'b');
-      expect(s).toEqual(state('b', sheet('b', '1')));
+      expect(s).toEqual(state('b', sheet('a', ''), sheet('b', '1')));
     });
     it('keeps the sheet it leaves when it has something', () => {
       expect(selectSheet(state('a', sheet('a', '1'), sheet('b', '2')), 'b').sheets).toHaveLength(2);
@@ -66,6 +72,22 @@ describe('sheets', () => {
     it('ignores an unknown id', () => {
       const s = state('a', sheet('a', '1'));
       expect(selectSheet(s, 'zzz')).toBe(s);
+    });
+  });
+
+  describe('one blank draft', () => {
+    const draft = () => sheet('d', '', T - 5);
+    it('clearing a sheet makes it the draft; the old draft goes', () => {
+      const s = setSheetRows(state('a', sheet('a', '1'), draft()), 'a', [row('', 9)], T + 1);
+      expect(s.sheets.map((x) => x.id)).toEqual(['a']);
+    });
+    it('renaming an empty sheet back to nothing makes it the draft; the old draft goes', () => {
+      const s = renameSheet(state('a', { ...sheet('a', ''), name: 'Notes' }, draft()), 'a', '', T + 1);
+      expect(s.sheets.map((x) => x.id)).toEqual(['a']);
+    });
+    it('an edit that leaves nothing empty keeps the same draft', () => {
+      const s = setSheetRows(state('a', sheet('a', '1'), draft()), 'a', [row('2', 9)], T + 1);
+      expect(s.sheets.map((x) => x.id)).toEqual(['a', 'd']);
     });
   });
 
@@ -109,10 +131,16 @@ describe('sheets', () => {
   });
 
   describe('saving', () => {
-    it('round-trips; reading drops empty sheets that are not current', () => {
+    it('round-trips, keeping one blank draft', () => {
       const s = state('a', sheet('a', '1', T, 'Named'), sheet('e', ''), sheet('b', 'x'));
-      const back = parseSheets(serializeSheets(s), T);
-      expect(back).toEqual({ ok: true, state: state('a', sheet('a', '1', T, 'Named'), sheet('b', 'x')) });
+      expect(parseSheets(serializeSheets(s), T)).toEqual({ ok: true, state: s });
+    });
+    it('reading keeps only one empty sheet: the current one, else the newest', () => {
+      const old = sheet('e1', '', T - 10), recent = sheet('e2', '', T - 1);
+      const r1 = parseSheets(serializeSheets(state('a', sheet('a', '1'), old, recent)), T);
+      expect(r1.ok && r1.state.sheets.map((s) => s.id)).toEqual(['a', 'e2']);
+      const r2 = parseSheets(serializeSheets(state('e1', sheet('a', '1'), old, recent)), T);
+      expect(r2.ok && r2.state.sheets.map((s) => s.id)).toEqual(['a', 'e1']);
     });
     it('nothing saved: a fresh state', () => {
       const r = parseSheets(null, T);
@@ -141,9 +169,14 @@ describe('sheets', () => {
     expect(merged.sheets.map((s) => [s.id, s.rows[0].latex])).toEqual([['a', 'typing here'], ['b', 'new'], ['c', 'added']]);
   });
 
-  it("drops the other tab's empty current sheet: only this tab's may be empty", () => {
+  it("drops the other tab's empty sheet when this tab is on one: only one may be empty", () => {
     const merged = mergeFromOtherTab(state('a', sheet('a', '')), state('e', sheet('e', ''), sheet('b', 'x')));
     expect(merged.sheets.map((s) => s.id)).toEqual(['a', 'b']);
+  });
+
+  it("keeps the other tab's blank draft when this tab's sheet has something", () => {
+    const merged = mergeFromOtherTab(state('a', sheet('a', '1')), state('e', sheet('e', ''), sheet('a', '1')));
+    expect(merged.sheets.map((s) => s.id)).toEqual(['a', 'e']);
   });
 });
 
