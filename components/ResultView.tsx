@@ -54,7 +54,7 @@ export default function ResultView({
           = {shown.result}
         </span>
       ) : (
-        <StaticMath latex={'= ' + shown.result} className="math-font text-foreground" style={style} />
+        <StaticMath latex={'= ' + shown.result} groupDigits className="math-font text-foreground" style={style} />
       )}
       {showsExact !== undefined && !pending && <FormSwitch exact={showsExact} onSwitch={onSwitchForm} />}
     </span>
