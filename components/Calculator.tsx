@@ -7,6 +7,7 @@ import Keypad from './Keypad';
 import { evaluateRows, makeRow, type Row, type RowResult, type Switched } from '@/lib/evaluateRows';
 import { giacVersion, subscribeToGiac, warmUpGiac } from '@/lib/giac/client';
 import { operatorName } from '@/lib/functionHints';
+import { MAX_ROWS } from '@/lib/sheets';
 import type { Modes } from '@/lib/modes';
 import { UndoHistory, type Change } from '@/lib/undoHistory';
 import type { FieldHandle } from '@/types/mathfield';
@@ -128,6 +129,11 @@ export default function Calculator({ initialRows, onRowsChange, className }: Pro
     const next = updated[idx + 1];
     if (next && !next.latex.trim()) {
       change(updated, { kind: 'step' }, next.id);
+      return;
+    }
+    // A sheet holds at most MAX_ROWS rows (the database's limit): the row is entered, with no new one below.
+    if (updated.length >= MAX_ROWS) {
+      change(updated, { kind: 'step' });
       return;
     }
     const newRow = makeRow();

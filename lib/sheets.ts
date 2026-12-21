@@ -13,6 +13,9 @@
 //   stays listed while it's current, even if emptied again.
 // - A sheet's name is null until the user renames it; the sidebar then shows
 //   its first expression instead.
+//
+// Signed in, the sheets are also kept in the account: lib/sync/record.ts holds what
+// each one needs for that, beside the Sheet itself.
 
 import { makeRow, type Row } from './evaluateRows';
 
@@ -34,9 +37,33 @@ export type SheetsState = {
 /** Bumped when the saved shape changes; parse() migrates older versions. */
 export const SHEETS_VERSION = 1;
 
-/** Sheet ids: random, so two tabs never make the same one. */
+/** The limits the database holds a sheet to (docs/database.md). */
+export const MAX_NAME = 120;
+export const MAX_ROWS = 500;
+export const MAX_LATEX = 4000;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isUuid = (id: string) => UUID.test(id);
+
+/** 16 bytes as a version 4 UUID. */
+export function uuidFromBytes(bytes: ArrayLike<number>): string {
+  const hex = Array.from({ length: 16 }, (_, i) => {
+    const byte = i === 6 ? (bytes[i] & 0x0f) | 0x40 : i === 8 ? (bytes[i] & 0x3f) | 0x80 : bytes[i] & 0xff;
+    return byte.toString(16).padStart(2, '0');
+  }).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/** Sheet ids: random UUIDs, so two tabs never make the same one and the
+ *  database takes them as they are. randomUUID is missing outside secure
+ *  contexts (http on a LAN address); the id is still a UUID there. */
 export function makeSheetId(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const crypto = globalThis.crypto;
+  if (crypto?.randomUUID) return crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (crypto?.getRandomValues) crypto.getRandomValues(bytes);
+  else for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return uuidFromBytes(bytes);
 }
 
 export function createSheet(now: number, id: string = makeSheetId()): Sheet {
@@ -78,7 +105,7 @@ function dropStrayEmpty(state: SheetsState): SheetsState {
   return { ...state, sheets: state.sheets.filter((s) => s.id === state.currentId || !isEmptySheet(s)) };
 }
 
-const sameRows = (a: Row[], b: Row[]) =>
+export const sameRows = (a: Row[], b: Row[]) =>
   a.length === b.length && a.every((row, i) => row.id === b[i].id && row.latex === b[i].latex && row.committed === b[i].committed);
 
 /** The rows changed: keep them, and move the sheet to the top. */
@@ -108,9 +135,14 @@ export function addSheet(state: SheetsState, now: number, id?: string): SheetsSt
   return { currentId: sheet.id, sheets: [sheet, ...leaveCurrent(state, sheet.id)] };
 }
 
+/** A name cut to fit, never through the middle of an emoji: the database
+ *  refuses half of one, and the whole push with it. */
+export const clipName = (name: string, max = MAX_NAME) =>
+  name.trim().slice(0, max).replace(/[\uD800-\uDBFF]$/, '').trim();
+
 /** An empty or blank name goes back to showing the first expression. */
 export function renameSheet(state: SheetsState, id: string, name: string, now: number): SheetsState {
-  const trimmed = name.trim().slice(0, 120) || null;
+  const trimmed = clipName(name) || null;
   const sheet = state.sheets.find((s) => s.id === id);
   if (!sheet || sheet.name === trimmed) return state;
   return updateSheet(state, id, { name: trimmed }, now);
@@ -166,12 +198,12 @@ export function serializeSheets(state: SheetsState): string {
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
-function parseRow(v: unknown): Row | null {
+export function parseRow(v: unknown): Row | null {
   if (!isObject(v) || typeof v.id !== 'number' || !Number.isFinite(v.id) || typeof v.latex !== 'string') return null;
   return { id: v.id, latex: v.latex, committed: v.committed === true };
 }
 
-function parseSheet(v: unknown): Sheet | null {
+export function parseSheet(v: unknown): Sheet | null {
   if (!isObject(v) || typeof v.id !== 'string' || !v.id || !Array.isArray(v.rows)) return null;
   const rows = v.rows.map(parseRow);
   if (rows.some((r) => r === null)) return null;
@@ -212,11 +244,4 @@ export function parseSheets(raw: string | null, now: number): ParseResult {
     ? data.currentId
     : newestFirst(sheets)[0].id;
   return { ok: true, state: dropStrayEmpty({ currentId, sheets }) };
-}
-
-/** Another tab saved: take its sheets, but keep this tab's current sheet as
- *  this tab has it, so typing here is never overwritten from elsewhere. */
-export function mergeFromOtherTab(mine: SheetsState, theirs: SheetsState): SheetsState {
-  const others = theirs.sheets.filter((s) => s.id !== mine.currentId);
-  return dropStrayEmpty({ currentId: mine.currentId, sheets: [currentSheet(mine), ...others] });
 }

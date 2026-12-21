@@ -3,25 +3,26 @@
 // The sidebar's contents: "New sheet" and the sheets, newest first, grouped by
 // day. A new sheet joins the list once it's typed in; until then "New sheet"
 // is shown as the current page. Each sheet shows its title (SheetName.tsx);
-// its menu renames or deletes it.
+// its menu renames or deletes it. Deleting is at once: the app shell offers
+// Undo. A sheet the account couldn't take is marked, with why on hover.
 
 import { useState } from 'react';
 import { Menu } from '@base-ui/react/menu';
-import { AlertDialog } from '@base-ui/react/alert-dialog';
-import { MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CloudAlert, MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { currentSheet, groupSheets, isUntouched, type Sheet, type SheetsState } from '@/lib/sheets';
 import { RenameField, SheetTitle } from './SheetName';
 
-export default function SheetsSidebar({ state, onSelect, onAdd, onRename, onDelete }: {
+export default function SheetsSidebar({ state, notSaved, onSelect, onAdd, onRename, onDelete }: {
   state: SheetsState;
+  /** Sheets that are on this device only, by id, with why. */
+  notSaved: ReadonlyMap<string, string>;
   onSelect: (id: string) => void;
   onAdd: () => void;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<Sheet | null>(null);
   // Grouped against the time it renders; re-rendered on every change anyway.
   const groups = groupSheets(state, Date.now());
   const newSheetIsCurrent = isUntouched(currentSheet(state));
@@ -46,10 +47,10 @@ export default function SheetsSidebar({ state, onSelect, onAdd, onRename, onDele
                     <RenameField sheet={sheet} className={ROW_BOX}
                       onDone={(name) => { if (name !== null) onRename(sheet.id, name); setEditing(null); }} />
                   ) : (
-                    <SheetRow sheet={sheet} current={sheet.id === state.currentId}
+                    <SheetRow sheet={sheet} current={sheet.id === state.currentId} notSaved={notSaved.get(sheet.id)}
                       onSelect={() => onSelect(sheet.id)}
                       onRename={() => setEditing(sheet.id)}
-                      onDelete={() => setDeleting(sheet)} />
+                      onDelete={() => onDelete(sheet.id)} />
                   )}
                 </li>
               ))}
@@ -58,25 +59,6 @@ export default function SheetsSidebar({ state, onSelect, onAdd, onRename, onDele
         ))}
       </nav>
 
-      <AlertDialog.Root open={deleting !== null} onOpenChange={(open) => { if (!open) setDeleting(null); }}>
-        <AlertDialog.Portal>
-          <AlertDialog.Backdrop className="fixed inset-0 z-40 bg-black/50" />
-          <AlertDialog.Popup className="fixed left-1/2 top-1/2 z-50 w-[min(22rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-card p-5 text-sm shadow-2xl">
-            <AlertDialog.Title className="mb-1 text-[15px] font-medium">Delete this sheet?</AlertDialog.Title>
-            <AlertDialog.Description className="mb-5 text-muted-foreground">
-              {deleting && <SheetTitle sheet={deleting} />} and its rows will be gone. This can&apos;t be undone.
-            </AlertDialog.Description>
-            <div className="flex justify-end gap-2">
-              <AlertDialog.Close className="rounded-md border border-border px-3 py-1.5 hover:bg-secondary cursor-pointer">Cancel</AlertDialog.Close>
-              <button
-                onClick={() => { if (deleting) onDelete(deleting.id); setDeleting(null); }}
-                className="rounded-md bg-destructive/15 px-3 py-1.5 text-destructive hover:bg-destructive/25 cursor-pointer">
-                Delete
-              </button>
-            </div>
-          </AlertDialog.Popup>
-        </AlertDialog.Portal>
-      </AlertDialog.Root>
     </>
   );
 }
@@ -85,9 +67,10 @@ export default function SheetsSidebar({ state, onSelect, onAdd, onRename, onDele
 // name stays put when one swaps for the other.
 const ROW_BOX = 'h-8 pl-2.5 pr-8';
 
-function SheetRow({ sheet, current, onSelect, onRename, onDelete }: {
+function SheetRow({ sheet, current, notSaved, onSelect, onRename, onDelete }: {
   sheet: Sheet;
   current: boolean;
+  notSaved?: string;
   onSelect: () => void;
   onRename: () => void;
   onDelete: () => void;
@@ -102,6 +85,11 @@ function SheetRow({ sheet, current, onSelect, onRename, onDelete }: {
         <span className="min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]">
           <SheetTitle sheet={sheet} />
         </span>
+        {notSaved && (
+          <span title={notSaved} aria-label={notSaved} role="img" className="ml-1.5 shrink-0 text-amber-400">
+            <CloudAlert size={14} />
+          </span>
+        )}
       </button>
       <Menu.Root open={menuOpen} onOpenChange={setMenuOpen}>
         <Menu.Trigger aria-label="Sheet options"
