@@ -12,6 +12,7 @@ import { CloudAlert, MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { currentSheet, groupSheets, isUntouched, type Sheet, type SheetsState } from '@/lib/sheets';
 import { RenameField, SheetTitle } from './SheetName';
+import { FADE_OUT } from './useCutOff';
 
 export default function SheetsSidebar({ state, notSaved, onSelect, onAdd, onRename, onDelete }: {
   state: SheetsState;
@@ -82,7 +83,7 @@ function SheetRow({ sheet, current, notSaved, onSelect, onRename, onDelete }: {
       <button onClick={onSelect} aria-current={current ? 'page' : undefined}
         className={cn(ROW_BOX, 'flex min-w-0 flex-1 cursor-pointer items-center whitespace-nowrap text-left')}>
         {/* Clipped inside the padding, so a long title fades out before the menu button, not under it. */}
-        <span className="min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]">
+        <span className={cn('min-w-0 flex-1 overflow-hidden', FADE_OUT)}>
           <SheetTitle sheet={sheet} />
         </span>
         {notSaved && (
