@@ -2,7 +2,7 @@
 
 formpad's cloud side is one Supabase project (Postgres 17). It is where a signed-in user's sheets are stored, synced, shared and billed.
 
-The schema is four migrations in `supabase/migrations/`, tested by pgTAP files in `supabase/tests/`. Nothing here has been applied to the hosted project yet.
+The schema is four migrations in `supabase/migrations/`, tested by pgTAP files in `supabase/tests/`. All four are applied to the hosted project (checked with `supabase migration list --remote`).
 
 ## Where sheets live
 
@@ -10,7 +10,22 @@ The schema is four migrations in `supabase/migrations/`, tested by pgTAP files i
 - **Signed in:** the database holds the sheets. Local storage is a cache of them, so the app still opens and edits offline, and it is cleared on sign-out.
 - **How much an account can hold** depends on its plan (see Plans).
 
-**The first sign-in on a device** imports the sheets already in local storage into the account: the client pushes each as a new sheet, most recently changed first. If the account's plan has room for only some, the rest come back `rejected` with `sheet_limit_reached`. Those stay in local storage, marked as not saved to the account, and the app tells the user: they can upgrade, delete other sheets, or leave them. They are never dropped silently. Because sign-out clears the cache, the app must warn before signing out while any such sheet (or any unsent edit) remains.
+**The first sign-in on a device** that already has sheets asks whether to add them to the account or keep them on the device only. Added, the client pushes each as a new sheet, most recently changed first. If the account's plan has room for only some, the rest come back `rejected` with `sheet_limit_reached`. Those stay in local storage, marked in the sidebar as not saved to the account. They are never dropped silently. Kept on the device, they are set aside and come back at sign-out. Because sign-out clears the cache, the app warns before signing out while any sheet has changes the account doesn't have.
+
+The client's side of all this is described in [sync.md](sync.md).
+
+## Local stack
+
+A local copy of the whole project runs in Docker (Colima on macOS: `colima start` first). Its ports are 553xx, not the default 543xx, so it runs beside other projects' stacks.
+
+- `supabase start` starts it; `supabase stop` stops it and keeps the data.
+- `npm run dev:local` runs the app against it. `npm run dev` uses `.env.local`, the hosted project. Restart the dev server to switch: Next inlines the two `NEXT_PUBLIC_` values when it compiles.
+- Sign-in emails don't leave your machine: read them in Mailpit at http://127.0.0.1:55324.
+- Studio (tables, SQL, auth users) is at http://127.0.0.1:55323.
+- `supabase db reset` rebuilds the database from `supabase/migrations/`, wiping its data. Do this after a migration file changes or when the local schema looks wrong.
+- `supabase test db` runs the pgTAP tests in `supabase/tests/`.
+
+Analytics and the Edge Functions runtime are off in `supabase/config.jsonc`: under Colima the log collector can't mount the Docker socket, and there are no functions yet.
 
 ## Tables
 
@@ -38,7 +53,7 @@ The alternative was a table row per expression. I chose the document because:
 - **Writes are small.** A typical sheet is a few kilobytes, so a debounced save rewrites one small row and two index entries. Per-expression rows would save bytes only on large sheets, at the price of more rows, more index entries and more round trips.
 - **Row ids need no change.** Ids only have to be unique inside one sheet, which the app's `Date.now()`-based numbers already are.
 
-The cost: two devices editing different expressions of the same sheet while both are offline produce a conflict on the whole sheet, not a merge. The server reports it and the client decides (see below). Live collaboration, if it comes, would want an operation log or a CRDT document next to this table; neither storage choice gives it for free, and the document is the easier one to move from.
+The cost: two devices editing different expressions of the same sheet while both are offline produce a conflict on the whole sheet, not a merge, as far as the server is concerned. It reports the conflict and the client decides (see below); the app's client merges the two by row. Live collaboration, if it comes, would want an operation log or a CRDT document next to this table; neither storage choice gives it for free, and the document is the easier one to move from.
 
 Limits, all check constraints:
 
@@ -128,6 +143,8 @@ One bad change never blocks the others in the batch.
 
 ### A sync round
 
+(How the server expects to be used. The app's client pushes before it pulls and merges conflicts by row; see [sync.md](sync.md).)
+
 1. Pull until caught up. For each returned sheet: if the local copy has no unsent edits, replace it (or remove it if `deleted_at` or `purged_at` is set). If it has unsent edits and the returned `seq` differs from the local revision, that is a conflict; resolve it now.
 2. Push every sheet with unsent edits.
 3. Handle the statuses.
@@ -136,9 +153,9 @@ A device's own pushes come back on its next pull. It recognizes them because the
 
 ### Conflicts
 
-The server never merges. It tells the client and returns its own copy. The suggested rules, which keep every edit:
+The server never merges. It tells the client and returns its own copy. The rules the app follows, which keep every edit ([sync.md](sync.md) has the detail):
 
-- Both sides edited: the server's copy keeps the id; the local edits are saved as a new sheet (a copy). A finer option is a three-way merge by row id, since the client knows the base it started from.
+- Both sides edited: a three-way merge by row id, since the client knows the base it started from. If both changed the same row differently, the server's copy keeps the id and the local version is saved as a new sheet (a conflict copy).
 - Local edit, server trashed: restore and apply the edit (push again with the new `base_seq` and `deleted: false`).
 - Local trash, server edited: keep the server's edit and drop the local delete.
 - Server permanently deleted: that is final. Keep the local edits as a new sheet if there are any, otherwise remove the sheet.
@@ -205,20 +222,24 @@ In recent Stripe API versions the period end is on the subscription item (`items
 
 Indexes: `sheets (owner_id, seq)` serves the pull, the RLS filter, the owner foreign key and the per-account count. `sheet_shares` has unique indexes on `sheet_id` and `token` and an index on `owner_id`. `billing_subscriptions` has indexes on `user_id` and `plan`. A small partial index on `sheets (deleted_at)` covers only the trash, for the purge job.
 
-## What the client must change
+## What the client does
 
-- **Sheet ids must always be UUIDs.** `makeSheetId` falls back to a non-UUID string when `crypto.randomUUID` is missing; that fallback must build a UUID (from `crypto.getRandomValues`). Sheets already saved under a non-UUID id need a new id before their first push.
-- **Row ids need no change.** Numbers, unique within the sheet.
-- **Per-sheet sync state in local storage:** the `seq` last seen (the `base_seq`), a dirty flag, and trashed state. Per account: the pull cursor.
-- **Deleting must leave a local tombstone** until it is pushed. `deleteSheet` removes the sheet outright today, so a delete made offline would be lost.
-- **Timestamps:** the app's epoch milliseconds become ISO strings on the way out (`client_created_at`, `client_updated_at`) and back.
-- **Don't push empty sheets.** The app's rule that only the current sheet may be empty should stay local.
-- **Enforce the limits in the UI** (500 rows, 4,000 characters per expression) so users see them before a push is rejected.
-- **First sign-in:** push every local sheet with `base_seq: null`, most recently changed first, at most 50 per call. On `id_taken`, re-id and retry. On `sheet_limit_reached`, keep the sheet locally, mark it not saved, and tell the user.
-- **Sign-out clears the local cache.** Warn first if anything is unsent or was rejected.
-- **Show plan usage** from `my_plan`, gate plan features on its feature columns (`ai_explanations`), and handle `sheet_limit_reached` when creating a sheet.
-- **Types:** pass `Database` from `lib/supabase/database.types.ts` to `createBrowserClient` and `createServerClient`. In the generated type for `push_sheets`, `error` and `sheet` are not marked nullable, but they are null for some statuses.
-- **A server-only client with the secret key** for the webhook route. It does not exist yet.
+What this schema needs from the app, and where each is done. The design is in [sync.md](sync.md).
+
+- **Sheet ids are always UUIDs.** `makeSheetId` builds one from `crypto.getRandomValues` (or `Math.random`) when `crypto.randomUUID` is missing. Sheets saved before sync under another kind of id get a UUID when they are migrated (`migrateV1` in `lib/sync/saved.ts`).
+- **Row ids are unchanged.** Numbers, unique within the sheet.
+- **Per-sheet sync state** is kept with each sheet in local storage (`SheetRecord` in `lib/sync/record.ts`): the `seq` last in step with (the `base_seq`), the server's copy at that `seq` while the sheet differs from it (which is both the dirty flag and the base for merging), and the trashed state. Per account: the owner's user id and the pull cursor.
+- **Deleting leaves a local tombstone** until it is pushed: the sheet goes to the trash (`deleted: true`), with an Undo toast in place of a confirmation. There is no trash view and no "delete for good" yet, so the client never pushes `purged`.
+- **Timestamps** go out as ISO strings (`client_created_at`, `client_updated_at`) and come back as epoch milliseconds.
+- **Empty sheets are not pushed.** A sheet nobody typed in stays local, and isn't saved to local storage either.
+- **The limits are enforced where it is cheap:** ↵ adds no row past 500, and names stop at 120 characters. A sheet over a limit (an expression longer than 4,000 characters can still be typed or pasted) is not pushed and is marked "not saved" in the sidebar with the reason, as is one the server rejects.
+- **First sign-in** asks before adding the device's sheets. They are pushed with `base_seq: null`, most recently changed first, 50 per call; `id_taken` gives the sheet a new id and pushes again; `sheet_limit_reached` keeps it local, marked.
+- **Sign-out clears the local cache**, after a last push and a warning if anything is still unsent or was rejected.
+- **Plan usage** from `my_plan` is shown in the account menu ("12 of 100 sheets · Free"). Nothing is gated on `ai_explanations` yet because the feature doesn't exist; `loadPlan` in `components/useAccount.ts` returns the column for when it does.
+- **Types:** `Database` is passed to every client. The generated type for `push_sheets` marks `error` and `sheet` as never null; `lib/supabase/syncTransport.ts` casts the result to a type where they can be.
+- **A server-only client with the secret key**, for the webhook route, does not exist yet. Neither does the route.
+
+Not done: a trash view, deleting for good from the app, realtime, and comparing the cursor with the oldest tombstone (not needed while tombstones are kept forever).
 
 To regenerate types after a schema change: `supabase gen types --lang typescript > lib/supabase/database.types.ts`.
 

@@ -2,6 +2,8 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   transpilePackages: ['mathlive', '@cortex-js/compute-engine'],
+  // The dev badge's default corner, bottom left, is where the account pill sits.
+  devIndicators: { position: 'bottom-right' },
   turbopack: {
     root: __dirname,
   },

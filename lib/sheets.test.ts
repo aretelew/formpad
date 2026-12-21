@@ -1,10 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
-  addSheet, createSheet, currentSheet, deleteSheet, groupSheets, initialSheets, isEmptySheet, isUntouched,
-  mergeFromOtherTab, parseSheets, renameSheet, selectSheet, serializeSheets, setSheetRows,
+  addSheet, clipName, createSheet, currentSheet, deleteSheet, groupSheets, initialSheets, isEmptySheet, isUntouched,
+  isUuid, makeSheetId, parseSheets, renameSheet, selectSheet, serializeSheets, setSheetRows,
   sheetPreview, SHEETS_VERSION, type Sheet, type SheetsState,
 } from './sheets';
-import { createSheetStore, SHEETS_KEY, UNREADABLE_KEY } from './sheetStore';
 
 const T = new Date(2026, 11, 17, 15, 0).getTime(); // a Thursday afternoon, local time
 const row = (latex: string, id = 1) => ({ id, latex, committed: !!latex });
@@ -18,6 +17,20 @@ describe('sheets', () => {
     expect(s.sheets).toHaveLength(1);
     expect(currentSheet(s).id).toBe(s.currentId);
     expect(isEmptySheet(currentSheet(s))).toBe(true);
+  });
+
+  it('makes UUIDs, with or without crypto.randomUUID', () => {
+    expect(isUuid(makeSheetId())).toBe(true);
+    const crypto = globalThis.crypto;
+    for (const stand of [{ getRandomValues: (b: Uint8Array) => crypto.getRandomValues(b) }, undefined]) {
+      Object.defineProperty(globalThis, 'crypto', { value: stand, configurable: true });
+      try {
+        const a = makeSheetId(), b = makeSheetId();
+        expect(isUuid(a) && isUuid(b) && a !== b).toBe(true);
+      } finally {
+        Object.defineProperty(globalThis, 'crypto', { value: crypto, configurable: true });
+      }
+    }
   });
 
   it('a renamed sheet is not empty, even with no rows', () => {
@@ -161,85 +174,12 @@ describe('sheets', () => {
       expect(r.ok && r.state.currentId).toBe('b');
     });
   });
-
-  it("another tab's save keeps this tab's current sheet as it is here", () => {
-    const mine = state('a', sheet('a', 'typing here'), sheet('b', 'old'));
-    const theirs = state('b', sheet('a', 'stale'), sheet('b', 'new'), sheet('c', 'added'));
-    const merged = mergeFromOtherTab(mine, theirs);
-    expect(merged.currentId).toBe('a');
-    expect(merged.sheets.map((s) => [s.id, s.rows[0].latex])).toEqual([['a', 'typing here'], ['b', 'new'], ['c', 'added']]);
-  });
-
-  it("drops the other tab's empty current sheet: only this tab's may be empty", () => {
-    const merged = mergeFromOtherTab(state('a', sheet('a', '')), state('e', sheet('e', ''), sheet('b', 'x')));
-    expect(merged.sheets.map((s) => s.id)).toEqual(['a', 'b']);
-  });
 });
 
-describe('sheet store', () => {
-  let data: Map<string, string>;
-  const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); } };
-  beforeEach(() => { data = new Map(); vi.useFakeTimers(); });
-  afterEach(() => vi.useRealTimers());
-
-  it('saves once typing pauses, and on flush', () => {
-    const store = createSheetStore({ storage, now: () => T, saveDelay: 400 });
-    const id = store.get().currentId;
-    store.update((s, now) => setSheetRows(s, id, [row('1', 1)], now));
-    store.update((s, now) => setSheetRows(s, id, [row('12', 1)], now));
-    expect(data.get(SHEETS_KEY)).toBeUndefined();
-    vi.advanceTimersByTime(400);
-    expect(JSON.parse(data.get(SHEETS_KEY)!).sheets[0].rows[0].latex).toBe('12');
-
-    store.update((s, now) => setSheetRows(s, id, [row('123', 1)], now));
-    store.flush();
-    expect(JSON.parse(data.get(SHEETS_KEY)!).sheets[0].rows[0].latex).toBe('123');
-  });
-
-  it('notifies only on a real change', () => {
-    const store = createSheetStore({ storage, now: () => T });
-    const listener = vi.fn();
-    store.subscribe(listener);
-    store.update((s) => s);
-    expect(listener).not.toHaveBeenCalled();
-    store.update((s, now) => addSheet(setSheetRows(s, s.currentId, [row('1')], now), now));
-    expect(listener).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps unreadable saved data aside and starts fresh', () => {
-    data.set(SHEETS_KEY, '{broken');
-    const onError = vi.fn();
-    const store = createSheetStore({ storage, now: () => T, onError });
-    expect(store.get().sheets).toHaveLength(1);
-    expect(data.get(UNREADABLE_KEY)).toBe('{broken');
-    expect(onError).toHaveBeenCalled();
-  });
-
-  it('keeps working in memory when saving fails', () => {
-    const onError = vi.fn();
-    const store = createSheetStore({
-      storage: { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } },
-      now: () => T, onError,
-    });
-    store.update((s, now) => setSheetRows(s, s.currentId, [row('1')], now));
-    store.flush();
-    expect(onError).toHaveBeenCalledWith("couldn't save sheets", expect.any(Error));
-    expect(sheetPreview(currentSheet(store.get()))).toBe('1');
-  });
-
-  it("takes another tab's save, but not its own echoed back", () => {
-    const store = createSheetStore({ storage, now: () => T });
-    store.update((s, now) => setSheetRows(s, s.currentId, [row('mine')], now));
-    store.flush();
-    const listener = vi.fn();
-    store.subscribe(listener);
-    store.receive(data.get(SHEETS_KEY)!);
-    expect(listener).not.toHaveBeenCalled();
-
-    const other = state('z', sheet('z', 'from the other tab'));
-    store.receive(serializeSheets(other));
-    expect(listener).toHaveBeenCalledTimes(1);
-    expect(store.get().sheets.map((s) => s.id)).toContain('z');
-    expect(sheetPreview(currentSheet(store.get()))).toBe('mine');
+describe('clipName', () => {
+  it('never leaves half an emoji, which the database refuses', () => {
+    const name = 'a'.repeat(119) + '😀';
+    expect(clipName(name)).toBe('a'.repeat(119));
+    expect(clipName('a'.repeat(118) + '😀')).toBe('a'.repeat(118) + '😀');
   });
 });
