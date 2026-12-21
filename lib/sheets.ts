@@ -5,10 +5,11 @@
 //
 // Rules:
 // - There is always a current sheet, and it is always in the list.
-// - Only the current sheet may be empty. Leaving an empty sheet drops it,
-//   "New sheet" on an empty sheet stays on it, and reading saved sheets or
-//   another tab's drops any other empty one, so the list never fills with
-//   blank "Untitled" sheets.
+// - At most one sheet is empty: the blank draft. It stays in the list when
+//   you leave it, and "New sheet" goes back to it (moved to the top) instead
+//   of making another, so the list never fills with blank "Untitled" sheets.
+//   Reading saved sheets or another tab's keeps just one empty sheet: the
+//   current one if it's empty, else the newest.
 // - A sheet's name is null until the user renames it; the sidebar then shows
 //   its first expression instead.
 
@@ -62,14 +63,21 @@ export function sheetPreview(sheet: Sheet): string | null {
 /** Most recently changed first. */
 const newestFirst = (sheets: Sheet[]) => [...sheets].sort((a, b) => b.updatedAt - a.updatedAt);
 
-/** Changes one sheet and marks it changed now. */
-function updateSheet(state: SheetsState, id: string, patch: Partial<Sheet>, now: number): SheetsState {
-  return { ...state, sheets: state.sheets.map((s) => (s.id === id ? { ...s, ...patch, updatedAt: now } : s)) };
+/** Holds the rule that at most one sheet is empty: keeps the current one if
+ *  it's empty, else the most recently changed empty one. Nothing to drop:
+ *  the same state. */
+function keepOneEmpty(state: SheetsState): SheetsState {
+  const cur = currentSheet(state);
+  const keep = isEmptySheet(cur) ? cur : newestFirst(state.sheets).find(isEmptySheet);
+  const sheets = state.sheets.filter((s) => !isEmptySheet(s) || s === keep);
+  return sheets.length === state.sheets.length ? state : { ...state, sheets };
 }
 
-/** Holds the rule that only the current sheet may be empty. */
-function dropStrayEmpty(state: SheetsState): SheetsState {
-  return { ...state, sheets: state.sheets.filter((s) => s.id === state.currentId || !isEmptySheet(s)) };
+/** Changes one sheet and marks it changed now. Every edit comes through
+ *  here, so a sheet that the edit left empty (cleared, or renamed back to
+ *  nothing) becomes the one blank draft. */
+function updateSheet(state: SheetsState, id: string, patch: Partial<Sheet>, now: number): SheetsState {
+  return keepOneEmpty({ ...state, sheets: state.sheets.map((s) => (s.id === id ? { ...s, ...patch, updatedAt: now } : s)) });
 }
 
 const sameRows = (a: Row[], b: Row[]) =>
@@ -82,24 +90,21 @@ export function setSheetRows(state: SheetsState, id: string, rows: Row[], now: n
   return updateSheet(state, id, { rows }, now);
 }
 
-/** Drops the current sheet if it's empty and something else is about to be current. */
-function leaveCurrent(state: SheetsState, nextId: string): Sheet[] {
-  const cur = state.sheets.find((s) => s.id === state.currentId);
-  return cur && cur.id !== nextId && isEmptySheet(cur)
-    ? state.sheets.filter((s) => s.id !== cur.id)
-    : state.sheets;
-}
-
+/** Switches sheets. The one left behind stays, even when it's empty. */
 export function selectSheet(state: SheetsState, id: string): SheetsState {
   if (id === state.currentId || !state.sheets.some((s) => s.id === id)) return state;
-  return { currentId: id, sheets: leaveCurrent(state, id) };
+  return { ...state, currentId: id };
 }
 
-/** A new, empty sheet, made current. On an empty sheet already: stays there. */
+/** Opens the blank draft, moved to the top, or makes one if there isn't one.
+ *  On the draft already: stays there. */
 export function addSheet(state: SheetsState, now: number, id?: string): SheetsState {
-  if (isEmptySheet(currentSheet(state))) return state;
-  const sheet = createSheet(now, id);
-  return { currentId: sheet.id, sheets: [sheet, ...leaveCurrent(state, sheet.id)] };
+  const draft = state.sheets.find(isEmptySheet);
+  if (!draft) {
+    const sheet = createSheet(now, id);
+    return { currentId: sheet.id, sheets: [sheet, ...state.sheets] };
+  }
+  return draft.id === state.currentId ? state : { ...updateSheet(state, draft.id, {}, now), currentId: draft.id };
 }
 
 /** An empty or blank name goes back to showing the first expression. */
@@ -205,12 +210,12 @@ export function parseSheets(raw: string | null, now: number): ParseResult {
   const currentId = typeof data.currentId === 'string' && seen.has(data.currentId)
     ? data.currentId
     : newestFirst(sheets)[0].id;
-  return { ok: true, state: dropStrayEmpty({ currentId, sheets }) };
+  return { ok: true, state: keepOneEmpty({ currentId, sheets }) };
 }
 
 /** Another tab saved: take its sheets, but keep this tab's current sheet as
  *  this tab has it, so typing here is never overwritten from elsewhere. */
 export function mergeFromOtherTab(mine: SheetsState, theirs: SheetsState): SheetsState {
   const others = theirs.sheets.filter((s) => s.id !== mine.currentId);
-  return dropStrayEmpty({ currentId: mine.currentId, sheets: [currentSheet(mine), ...others] });
+  return keepOneEmpty({ currentId: mine.currentId, sheets: [currentSheet(mine), ...others] });
 }
