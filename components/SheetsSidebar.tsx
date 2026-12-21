@@ -2,8 +2,8 @@
 
 // The sidebar's contents: "New sheet" and the sheets, newest first, grouped by
 // day. A new sheet joins the list once it's typed in; until then "New sheet"
-// is shown as the current page. Each sheet shows its name, or until it has one its first expression,
-// drawn as math. Its menu renames or deletes it.
+// is shown as the current page. Each sheet shows its title (SheetName.tsx);
+// its menu renames or deletes it.
 
 import { useState } from 'react';
 import { Menu } from '@base-ui/react/menu';

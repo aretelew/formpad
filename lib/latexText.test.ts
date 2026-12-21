@@ -41,6 +41,8 @@ describe('latexToText', () => {
     ['\\lim_{x\\to0}', 'lim_(x→0)'],
     ['\\text{speed}=3', 'speed=3'],
     ['x\\ y', 'x y'],
+    ['x\\quad\\quad y', 'x y'],
+    ['\\sin\\ x', 'sin x'],
   ])('%s → %s', (latex, text) => {
     expect(latexToText(latex)).toBe(text);
   });

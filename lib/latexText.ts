@@ -122,7 +122,7 @@ export function latexToText(latex: string): string {
           append(radical + wrap(argument()));
         } else if (name === 'operatorname') appendFunction(argument());
         else if (TEXT_COMMANDS.has(name)) append(argument());
-        else if (SPACES.has(name)) out += ' ';
+        else if (SPACES.has(name)) { if (out && !out.endsWith(' ')) out += ' '; spaceBeforeWord = false; }
         else if (name in BIG_OPERATORS) appendFunction(BIG_OPERATORS[name]);
         else if (name in SYMBOLS) append(SYMBOLS[name]);
         else if (/^[a-zA-Z]+$/.test(name)) appendFunction(name); // \sin, \log, \lim, …

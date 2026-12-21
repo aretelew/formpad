@@ -29,10 +29,9 @@ export default function SheetTitleField({ sheet, onRename }: {
     if (!el) return;
     const measure = () => setCutOff(el.scrollWidth > el.clientWidth);
     measure();
-    // Its contents too: a title drawn as math renders a moment later.
+    // The bar narrowing or widening can cut it off too.
     const observer = new ResizeObserver(measure);
     observer.observe(el);
-    if (el.firstElementChild) observer.observe(el.firstElementChild);
     return () => observer.disconnect();
   }, [renaming, sheet]);
 
