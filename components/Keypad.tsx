@@ -142,7 +142,6 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
       <EdgeButton label="Undo" disabled={!canUndo} onPress={onUndo}><Undo2 size={14} /></EdgeButton>
       <EdgeButton label="Redo" disabled={!canRedo} onPress={onRedo}><Redo2 size={14} /></EdgeButton>
       <EdgeButton label="Clear all" disabled={!canClear} onPress={onClearHistory}><Trash2 size={14} /></EdgeButton>
-
     </div>
   );
 
@@ -396,11 +395,9 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
   return (
     <div className="flex flex-col bg-card border-t border-border">
       {toolbar}
-      <div>
-        {tab === 'main'     && mainTab}
-        {tab === 'abc'      && abcTab}
-        {tab === 'advanced' && advancedTab}
-      </div>
+      {tab === 'main'     && mainTab}
+      {tab === 'abc'      && abcTab}
+      {tab === 'advanced' && advancedTab}
     </div>
   );
 }

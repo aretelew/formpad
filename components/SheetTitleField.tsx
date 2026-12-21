@@ -5,6 +5,7 @@
 // Deleting is the sidebar's, beside the other sheets.
 
 import { useState } from 'react';
+import { cn } from '@/lib/utils';
 import type { Sheet } from '@/lib/sheets';
 import { RenameField, SheetTitle } from './SheetName';
 
@@ -28,7 +29,7 @@ export default function SheetTitleField({ sheet, onRename }: {
   }
   return (
     <button onClick={() => setRenaming(true)} title="Rename"
-      className={`${TITLE_BOX} min-w-0 max-w-[50%] truncate rounded-md text-foreground/90 hover:bg-white/[0.05] cursor-text`}>
+      className={cn(TITLE_BOX, 'min-w-0 max-w-[50%] truncate rounded-md text-foreground/90 hover:bg-white/[0.05] cursor-text')}>
       <SheetTitle sheet={sheet} />
     </button>
   );

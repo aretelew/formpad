@@ -8,9 +8,9 @@
 // - Only the current sheet may be empty. Leaving an empty sheet drops it, and
 //   reading saved sheets or another tab's drops any other empty one, so the
 //   list never fills with blank "Untitled" sheets.
-// - A new sheet isn't listed until it's typed in (isUntouched): "New sheet" stands
-//   for it, and pressing it again stays on it. Once listed, it stays listed
-//   while it's current, even if emptied again.
+// - A new sheet isn't listed until it's typed in or named (isUntouched): "New
+//   sheet" stands for it, and pressing it again stays on it. Once listed, it
+//   stays listed while it's current, even if emptied again.
 // - A sheet's name is null until the user renames it; the sidebar then shows
 //   its first expression instead.
 
@@ -101,7 +101,7 @@ export function selectSheet(state: SheetsState, id: string): SheetsState {
   return { currentId: id, sheets: leaveCurrent(state, id) };
 }
 
-/** A new sheet, made current. On a blank one already: stays there. */
+/** A new sheet, made current. On an untouched one already: stays there. */
 export function addSheet(state: SheetsState, now: number, id?: string): SheetsState {
   if (isUntouched(currentSheet(state))) return state;
   const sheet = createSheet(now, id);
@@ -138,7 +138,7 @@ function startOfDay(t: number): number {
 }
 
 /** Newest first, grouped by when each sheet last changed, in local time.
- *  A blank sheet isn't listed. */
+ *  An untouched sheet isn't listed. */
 export function groupSheets(state: SheetsState, now: number): SheetGroup[] {
   const today = startOfDay(now);
   const bounds: [string, number][] = [

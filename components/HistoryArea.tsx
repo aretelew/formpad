@@ -29,9 +29,9 @@ export default function HistoryArea({ entries, onCommit, onLiveChange, onDelete,
   useEffect(() => {
     const container = containerRef.current, content = contentRef.current;
     if (!container || !content) return;
-    const observer = new ResizeObserver((entries) => {
+    const observer = new ResizeObserver((resized) => {
       // New or taller rows scroll into view; resizing the window doesn't scroll.
-      if (entries.some((entry) => entry.target === content)) container.scrollTop = container.scrollHeight;
+      if (resized.some((r) => r.target === content)) container.scrollTop = container.scrollHeight;
       setFilled(content.offsetHeight >= container.clientHeight);
     });
     observer.observe(content);

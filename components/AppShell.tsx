@@ -19,7 +19,7 @@ import type { Row } from '@/lib/evaluateRows';
 
 export default function AppShell() {
   const sheets = useSheets();
-  const sidebar = useSidebar('formpad.sidebar.pinned');
+  const sidebar = useSidebar();
   const { closeDrawer } = sidebar;
   const column = placeColumn(sidebar.width, sidebar.inset);
   const edges = !column.fills && 'border-x border-border';

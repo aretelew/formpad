@@ -20,6 +20,8 @@ export function SheetTitle({ sheet }: { sheet: Sheet }) {
   );
 }
 
+const PLACEHOLDER = 'Name this sheet';
+
 /** Enter or leaving the field keeps the name; Escape keeps the old one (null).
  *  It opens with the whole name selected. `className` sizes it like what it
  *  stands in for, so the name stays put. */
@@ -46,8 +48,8 @@ export function RenameField({ sheet, onDone, className }: {
   const cell = 'col-start-1 row-start-1';
   return (
     <span className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
-      <span aria-hidden className={cn(cell, 'invisible overflow-hidden whitespace-pre', className)}>{value || 'Name this sheet'}</span>
-      <input ref={ref} aria-label="Sheet name" value={value} placeholder="Name this sheet" maxLength={120} size={1}
+      <span aria-hidden className={cn(cell, 'invisible overflow-hidden whitespace-pre', className)}>{value || PLACEHOLDER}</span>
+      <input ref={ref} aria-label="Sheet name" value={value} placeholder={PLACEHOLDER} maxLength={120} size={1}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') finish(value);

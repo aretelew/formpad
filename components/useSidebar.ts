@@ -34,6 +34,8 @@ const MIN_MS = 120;
 export const SIDEBAR_W = 248;
 /** Wide enough for the sidebar to push the sheet over rather than cover it. */
 const PUSH_MIN = 1100;
+/** Where whether the pushed sidebar was left open is saved. */
+const PINNED_KEY = 'formpad.sidebar.pinned';
 
 type SidebarMode = 'push' | 'overlay';
 export type ToggleSource = 'pointer' | 'keyboard';
@@ -56,10 +58,9 @@ const useWindowWidth = () =>
 
 const parseBoolean = (v: unknown) => (typeof v === 'boolean' ? v : null);
 
-/** `pinnedKey`: where whether the pushed sidebar was left open is saved. */
-export function useSidebar(pinnedKey: string) {
+export function useSidebar() {
   const width = useWindowWidth();
-  const [pinned, setPinned] = usePreference(pinnedKey, parseBoolean, false);
+  const [pinned, setPinned] = usePreference(PINNED_KEY, parseBoolean, false);
   const [drawer, setDrawer] = useState(false);
   const mode: SidebarMode = width >= PUSH_MIN ? 'push' : 'overlay';
   // A drawer left open doesn't come back after a trip through push mode.
