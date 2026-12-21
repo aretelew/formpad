@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { latexToText } from '@/lib/latexText';
+import { latexToTitle, type TitleNode } from '@/lib/latexText';
 import { sheetPreview, type Sheet } from '@/lib/sheets';
 
 /** The name, else the first expression as text (lib/latexText.ts), else "Untitled". */
@@ -13,7 +13,16 @@ export function SheetTitle({ sheet }: { sheet: Sheet }) {
   if (sheet.name) return <span>{sheet.name}</span>;
   const latex = sheetPreview(sheet);
   if (!latex) return <span className="text-muted-foreground">Untitled</span>;
-  return <span>{latexToText(latex)}</span>;
+  return <span><TitleNodes nodes={latexToTitle(latex)} /></span>;
+}
+
+/** Scripts as <sup> and <sub>, which the base styles keep from changing the line's height. */
+function TitleNodes({ nodes }: { nodes: TitleNode[] }) {
+  return nodes.map((node, i) => {
+    if (typeof node === 'string') return node;
+    const Script = node.script;
+    return <Script key={i}><TitleNodes nodes={node.children} /></Script>;
+  });
 }
 
 const PLACEHOLDER = 'Name this sheet';
