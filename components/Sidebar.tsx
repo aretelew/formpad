@@ -1,32 +1,18 @@
 'use client';
 
-// The sidebar's parts, driven by useSidebar: the panel with its scrim, and the
-// keypad-bar button for full screen, where the top bar's corner
-// (components/TopBar.tsx) is gone. Shared by the app (AppShell) and the lab
-// (app/lab/sidebar).
+// The sidebar's panel and its scrim, driven by useSidebar. Shared by the app
+// (AppShell) and the lab (app/lab/sidebar).
 //
 // The panel slides in under the top bar's corner, its top lined up with the
 // bar's. Without the corner, the drawer brings its own wordmark and close
 // button.
 
-import { PanelLeft, PanelLeftClose } from 'lucide-react';
+import { PanelLeftClose } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SIDEBAR_W, type Sidebar } from './useSidebar';
-import { EdgeButton } from './EdgeBar';
 
 export function Wordmark() {
   return <img src="/brand/formpad-wordmark-dark.svg" alt="formpad" draggable={false} className="h-5 w-auto select-none" />;
-}
-
-/** The sidebar button in the keypad bar, drawn like its undo and redo. It
- *  acts on press, as they do, so focus stays in the math field. */
-export function SidebarBarButton({ sidebar }: { sidebar: Sidebar }) {
-  return (
-    <EdgeButton label="Sheets" title="Sheets (⌘\)" aria-expanded={sidebar.open} aria-controls="sheets-sidebar"
-      onPress={() => sidebar.toggle()}>
-      <PanelLeft size={14} />
-    </EdgeButton>
-  );
 }
 
 /** The panel, under the corner when there is one, and the drawer's scrim. */
