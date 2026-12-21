@@ -1,14 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { Undo2, Redo2, ChevronUp } from 'lucide-react';
+import { Undo2, Redo2, ChevronUp, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { FieldHandle } from '@/types/mathfield';
 import { insertFunctionCall, operatorName } from '@/lib/functionHints';
 import type { Modes } from '@/lib/modes';
 import StaticMath from './StaticMath';
-import Segmented from './Segmented';
 import ModeSettings from './ModeSettings';
+import { EdgeButton, EdgeChoice, EdgeDivider } from './EdgeBar';
 import { pressHandlers } from './press';
 
 type Tab = 'main' | 'abc' | 'advanced';
@@ -26,7 +26,9 @@ interface Props {
   onUndo: () => void;
   onRedo: () => void;
   /** Extra controls at the start and end of the toolbar: the sidebar button,
-   *  and the full-screen button in app/lab/sidebar. */
+   *  and the full-screen button in app/lab/sidebar. The start gets the bar's
+   *  full height and a line after it, so it should be EdgeBar controls; the
+   *  end is centered, with room around it. */
   toolbarStart?: React.ReactNode;
   toolbarEnd?: React.ReactNode;
   /** Classes for the box around the keys, such as a max width in full screen. */
@@ -118,9 +120,6 @@ function Sup({ children }: { children: React.ReactNode }) {
   return <sup className="text-[0.6em] leading-none">{children}</sup>;
 }
 
-/** Undo, redo and clear all: greyed out while their `disabled` is set. */
-const barButton = 'enabled:hover:text-foreground enabled:hover:bg-secondary/50 enabled:cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed';
-
 // ── Main component ───────────────────────────────────────────────────────────
 
 export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, onClearHistory, canClear, canUndo, canRedo, onUndo, onRedo, toolbarStart, toolbarEnd, keysClassName }: Props) {
@@ -139,43 +138,21 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
   // ── Toolbar ────────────────────────────────────────────────────────────────
 
   const toolbar = (
-    // One row even on a phone, with no room to spare: nothing shrinks, and
-    // ml-auto (not a spacer, which would add a gap) pushes the rest right.
-    <div className="flex items-center px-2 py-2 border-b border-border bg-card gap-1.5 sm:gap-2.5 text-xs [&>*]:shrink-0">
-      {toolbarStart}
-      <Segmented label="Keys" className="font-medium" options={['main', 'abc', 'advanced'] as const} value={tab} onChange={setTab} />
+    // One row even on a phone, with no room to spare: nothing shrinks. Every
+    // control runs the bar's full height, so the tabs' rule and the buttons'
+    // hover sit on the line above the keys (components/EdgeBar.tsx).
+    <div className="flex items-stretch border-b border-border bg-card [&>*]:shrink-0">
+      {toolbarStart && <>{toolbarStart}<EdgeDivider /></>}
+      <EdgeChoice label="Keys" tone="tab" className="px-2.5 sm:px-3" options={['main', 'abc', 'advanced'] as const} value={tab} onChange={setTab} />
 
+      {/* ml-auto (not a spacer, which would add a gap) pushes the rest right. */}
       <ModeSettings className="ml-auto" modes={modes} onModesChange={onModesChange} />
+      <EdgeDivider />
+      <EdgeButton label="Undo" disabled={!canUndo} onPress={onUndo}><Undo2 size={14} /></EdgeButton>
+      <EdgeButton label="Redo" disabled={!canRedo} onPress={onRedo}><Redo2 size={14} /></EdgeButton>
+      <EdgeButton label="Clear all" disabled={!canClear} onPress={onClearHistory}><Trash2 size={14} /></EdgeButton>
 
-      {/* Undo / Redo pair */}
-      <div className="flex rounded overflow-hidden border border-border text-muted-foreground">
-        <button
-          {...pressHandlers(onUndo)}
-          disabled={!canUndo}
-          className={cn('px-2.5 py-1.5 border-r border-border', barButton)}
-          aria-label="Undo"
-        >
-          <Undo2 size={12} />
-        </button>
-        <button
-          {...pressHandlers(onRedo)}
-          disabled={!canRedo}
-          className={cn('px-2.5 py-1.5', barButton)}
-          aria-label="Redo"
-        >
-          <Redo2 size={12} />
-        </button>
-      </div>
-
-      <button
-        {...pressHandlers(onClearHistory)}
-        disabled={!canClear}
-        className={cn('border border-border rounded px-2.5 py-1.5 text-[10px] font-medium text-muted-foreground whitespace-nowrap', barButton)}
-      >
-        clear all
-      </button>
-
-      {toolbarEnd}
+      {toolbarEnd && <div className="flex items-center gap-2 px-2">{toolbarEnd}</div>}
     </div>
   );
 
