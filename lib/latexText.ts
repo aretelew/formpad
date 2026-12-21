@@ -1,20 +1,23 @@
-// LaTeX, as MathQuill writes it, as plain text: "\cos\left(2x^{2}\right)" →
-// "cos(2x²)". For a sheet's title, which until the user names it is its first
-// expression, shown as text in the interface's font.
+// LaTeX, as MathQuill writes it, as text with scripts: "\cos\left(2x^{2}\right)"
+// → cos(2x<sup>2</sup>). For a sheet's title, which until the user names it is
+// its first expression, shown in the interface's font.
 //
-// Unicode covers what's typed most: superscript and subscript digits and signs,
-// Greek letters, √ ∫ ∑ π ≤ ×. What it can't show degrades to readable ASCII
-// math: x^(a+b), (a+b)/(c+d), a_b. Broken LaTeX keeps what's readable.
+// Every superscript and subscript is a script node, drawn as <sup> or <sub>,
+// so x², e^(2x) and log₂ look alike whatever the script holds. Unicode covers
+// the rest: Greek letters, √ ∫ ∑ π ≤ ×. What it can't show degrades to
+// readable ASCII math: (a+b)/(c+d). Broken LaTeX keeps what's readable.
 
-const SUPERSCRIPT: Record<string, string> = {
-  '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹',
-  '+': '⁺', '−': '⁻', '=': '⁼', '(': '⁽', ')': '⁾', n: 'ⁿ', i: 'ⁱ', '∘': '°',
-};
-const SUBSCRIPT: Record<string, string> = {
-  '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉',
-  '+': '₊', '−': '₋', '=': '₌', '(': '₍', ')': '₎',
-  a: 'ₐ', e: 'ₑ', o: 'ₒ', x: 'ₓ', h: 'ₕ', k: 'ₖ', l: 'ₗ', m: 'ₘ', n: 'ₙ', p: 'ₚ', s: 'ₛ', t: 'ₜ',
-};
+export type TitleNode = string | { script: 'sup' | 'sub'; children: TitleNode[] };
+
+// While converting, a script is its text between private-use marks, which
+// latexToTitle takes out of its input so that they always pair up.
+const SUP_OPEN = '\uE000', SUB_OPEN = '\uE001', CLOSE = '\uE002';
+const MARK = '[\uE000-\uE002]';
+const sup = (text: string) => (text ? SUP_OPEN + text + CLOSE : '');
+const sub = (text: string) => (text ? SUB_OPEN + text + CLOSE : '');
+/** What a reader sees of converted text: without its marks. */
+const visible = (text: string) => text.replace(new RegExp(MARK, 'gu'), '');
+
 const VULGAR: Record<string, string> = {
   '1/2': '½', '1/3': '⅓', '2/3': '⅔', '1/4': '¼', '3/4': '¾', '1/5': '⅕', '2/5': '⅖', '3/5': '⅗',
   '4/5': '⅘', '1/6': '⅙', '5/6': '⅚', '1/8': '⅛', '3/8': '⅜', '5/8': '⅝', '7/8': '⅞',
@@ -41,20 +44,25 @@ const SPACES = new Set([' ', ',', ';', ':', 'quad', 'qquad']);
 
 const isWordChar = (ch: string | undefined) => !!ch && /[\p{L}\p{N}%]/u.test(ch);
 /** Wrapped in parentheses unless it's one run of letters and digits ("x", "12", "2x", "x²"). */
-const wrap = (text: string) => (/^[\p{L}\p{N}.]+$/u.test(text) ? text : `(${text})`);
+const wrap = (text: string) => (/^[\p{L}\p{N}.]+$/u.test(visible(text)) ? text : `(${text})`);
 
-/** All of `text` in the given script, else null. */
-function script(text: string, map: Record<string, string>): string | null {
-  let out = '';
-  for (const ch of text) {
-    const mapped = map[ch];
-    if (mapped === undefined) return null;
-    out += mapped;
+/** The title of a sheet whose first expression is `latex`. */
+export function latexToTitle(latex: string): TitleNode[] {
+  const root: TitleNode[] = [];
+  const stack: TitleNode[][] = [root];
+  for (const part of convert(visible(latex)).split(new RegExp(`(${MARK})`, 'u'))) {
+    const into = stack[stack.length - 1];
+    if (part === SUP_OPEN || part === SUB_OPEN) {
+      const children: TitleNode[] = [];
+      into.push({ script: part === SUP_OPEN ? 'sup' : 'sub', children });
+      stack.push(children);
+    } else if (part === CLOSE) stack.pop();
+    else if (part) into.push(part);
   }
-  return out;
+  return root;
 }
 
-export function latexToText(latex: string): string {
+function convert(latex: string): string {
   let i = 0;
 
   /** A command's name after its backslash: a run of letters, or one other character. */
@@ -82,12 +90,12 @@ export function latexToText(latex: string): string {
     let spaceBeforeWord = false;
     const append = (text: string, { attached = false } = {}) => {
       if (!text) return;
-      if (spaceBeforeWord && !attached && isWordChar(text[0])) out += ' ';
+      if (spaceBeforeWord && !attached && isWordChar(visible(text)[0])) out += ' ';
       if (!attached) spaceBeforeWord = false;
       out += text;
     };
     const appendFunction = (name: string) => {
-      if (isWordChar(out[out.length - 1])) out += ' ';
+      if (isWordChar(visible(out).slice(-1))) out += ' ';
       append(name);
       spaceBeforeWord = true;
     };
@@ -100,8 +108,8 @@ export function latexToText(latex: string): string {
       else if (ch === ' ') { /* LaTeX ignores spaces in math */ }
       else if (ch === '^' || ch === '_') {
         const arg = argument();
-        const scripted = script(arg, ch === '^' ? SUPERSCRIPT : SUBSCRIPT);
-        append(scripted ?? (arg ? `${ch}${arg.length === 1 ? arg : `(${arg})`}` : ''), { attached: true });
+        // A degree sign is already raised: 90° rather than 90 with a raised ∘.
+        append(ch === '^' ? (arg === '∘' ? '°' : sup(arg)) : sub(arg), { attached: true });
       } else if (ch === '-') append('−');
       else if (ch === '\\') {
         const name = commandName();
@@ -115,10 +123,10 @@ export function latexToText(latex: string): string {
           let index = '';
           if (latex[i] === '[') {
             const close = latex.indexOf(']', i);
-            index = latexToText(latex.slice(i + 1, close < 0 ? undefined : close));
+            index = convert(latex.slice(i + 1, close < 0 ? undefined : close));
             i = close < 0 ? latex.length : close + 1;
           }
-          const radical = !index ? '√' : index === '3' ? '∛' : index === '4' ? '∜' : `${script(index, SUPERSCRIPT) ?? index}√`;
+          const radical = !index ? '√' : index === '3' ? '∛' : index === '4' ? '∜' : `${sup(index)}√`;
           append(radical + wrap(argument()));
         } else if (name === 'operatorname') appendFunction(argument());
         else if (TEXT_COMMANDS.has(name)) append(argument());
