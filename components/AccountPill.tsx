@@ -2,21 +2,25 @@
 
 // The account, at the foot of the sidebar: one slightly rounded pill. Signed
 // out it reads "Sign in" (SignIn.tsx); signed in it shows who you are and whether the sheets are saved to the
-// account, and opens a menu with the plan's usage and signing out. Signing
+// account, and opens a menu (AccountMenu.tsx) with the plan's usage and signing out. Signing
 // out clears the account's sheets from this device, so it warns first if any
 // of them exist only here (lib/sync/account.ts).
 
 import { useState } from 'react';
 import { Menu } from '@base-ui/react/menu';
-import { ChevronsUpDown, CloudAlert, CloudCheck, CloudOff, LogOut, RefreshCw, type LucideIcon } from 'lucide-react';
+import { ChevronsUpDown, CloudAlert, CloudCheck, CloudOff, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import AccountMenu, { type SyncStatus } from './AccountMenu';
 import QuestionDialog, { Answer } from './QuestionDialog';
 import { signOut, useSyncState, type SyncState } from './sheetSync';
 import SignIn from './SignIn';
 import { toast } from './Toast';
 import { loadPlan, useAccount, type Plan } from './useAccount';
+import { useCutOff } from './useCutOff';
 
 const PILL = 'flex h-10 w-full items-center gap-2.5 rounded-md border border-sidebar-border px-2.5 text-left cursor-pointer hover:bg-secondary data-[popup-open]:bg-secondary';
+// A long email fades out before the icons, as the sheets' titles do in the list above.
+const FADE = '[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]';
 
 export default function AccountPill() {
   const account = useAccount();
@@ -37,7 +41,7 @@ export default function AccountPill() {
 }
 
 /** The sync state in a few words, for the pill's icon and the menu. null: nothing to say. */
-function describeSync(sync: SyncState): { label: string; Icon: LucideIcon; tone: string; spin?: boolean } | null {
+function describeSync(sync: SyncState): SyncStatus | null {
   const unsaved = sync.waiting + sync.notSaved.size;
   const count = (n: number) => `${n} ${n === 1 ? 'sheet' : 'sheets'} not saved`;
   if (sync.phase === 'off') return null;
@@ -47,16 +51,15 @@ function describeSync(sync: SyncState): { label: string; Icon: LucideIcon; tone:
   }
   if (sync.phase === 'error') return { label: 'Sync isn’t working. It will try again.', Icon: CloudAlert, tone: 'text-amber-400' };
   if (sync.notSaved.size > 0) return { label: count(sync.notSaved.size), Icon: CloudAlert, tone: 'text-amber-400' };
-  if (sync.phase === 'syncing' || sync.waiting > 0) return { label: 'Syncing…', Icon: RefreshCw, tone: 'text-muted-foreground', spin: sync.phase === 'syncing' };
-  return { label: 'Synced', Icon: CloudCheck, tone: 'text-muted-foreground' };
+  if (sync.phase === 'syncing' || sync.waiting > 0) return { label: 'Syncing…', Icon: RefreshCw, tone: 'text-muted-foreground', spin: sync.phase === 'syncing', quiet: true };
+  return { label: 'Synced', Icon: CloudCheck, tone: 'text-muted-foreground', quiet: true };
 }
-
-const MENU_ITEM = 'flex items-center gap-2 rounded px-2 py-1.5 outline-none cursor-pointer data-[highlighted]:bg-secondary';
 
 function SignedIn({ email }: { email: string }) {
   const sync = useSyncState();
   const status = describeSync(sync);
-  const [plan, setPlan] = useState<Plan | null>(null);
+  const emailText = useCutOff<HTMLSpanElement>(email);
+  const [plan, setPlan] = useState<Plan | null | undefined>();
   /** How many sheets signing out would lose, while the warning is up. */
   const [unsaved, setUnsaved] = useState<number | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -71,12 +74,12 @@ function SignedIn({ email }: { email: string }) {
 
   return (
     <>
-      <Menu.Root onOpenChange={(open) => { if (open) void loadPlan().then(setPlan); }}>
+      <Menu.Root onOpenChange={(open) => { if (open) void loadPlan().then((next) => setPlan((was) => next ?? was ?? null)); }}>
         <Menu.Trigger className={PILL}>
           <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded bg-primary/15 text-xs font-medium uppercase text-primary">
             {email[0]}
           </span>
-          <span className="min-w-0 flex-1 truncate">{email}</span>
+          <span ref={emailText.ref} className={cn('min-w-0 flex-1 overflow-hidden whitespace-nowrap', emailText.cutOff && FADE)}>{email}</span>
           {status && (
             <span role="img" aria-label={status.label} title={status.label} className={cn('shrink-0', status.tone)}>
               <status.Icon size={14} className={cn(status.spin && 'animate-spin motion-reduce:animate-none')} />
@@ -86,20 +89,9 @@ function SignedIn({ email }: { email: string }) {
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner side="top" align="start" sideOffset={6} className="z-40">
-            <Menu.Popup className="w-[var(--anchor-width)] rounded-md border border-border bg-popover p-1 text-sm shadow-xl outline-none">
-              <div className="truncate px-2 pt-1.5 text-xs text-muted-foreground">{email}</div>
-              <div className="px-2 pb-1.5 pt-1 text-xs text-muted-foreground">
-                {status && <p className={cn(status.tone)}>{status.label}</p>}
-                {plan && (
-                  <p className={cn(plan.sheet_count >= plan.max_sheets && 'text-amber-400')}>
-                    {plan.sheet_count.toLocaleString('en-US')} of {plan.max_sheets.toLocaleString('en-US')} sheets
-                    <span className="capitalize"> · {plan.plan}</span>
-                  </p>
-                )}
-              </div>
-              <Menu.Item disabled={leaving} onClick={() => void leave(false)} className={MENU_ITEM}>
-                <LogOut size={14} className="text-muted-foreground" /> Sign out
-              </Menu.Item>
+            <Menu.Popup className="w-[var(--anchor-width)] rounded-md border border-white/10 bg-[#1f1f23] p-1 text-sm shadow-xl outline-none">
+              <AccountMenu email={emailText.cutOff ? email : null} status={status} plan={plan}
+                leaving={leaving} onSignOut={() => void leave(false)} />
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>
