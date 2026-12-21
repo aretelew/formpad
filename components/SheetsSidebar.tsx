@@ -1,7 +1,8 @@
 'use client';
 
 // The sidebar's contents: "New sheet" and the sheets, newest first, grouped by
-// day. Each sheet shows its name, or until it has one its first expression,
+// day. A new sheet joins the list once it's typed in; until then "New sheet"
+// is shown as the current page. Each sheet shows its name, or until it has one its first expression,
 // drawn as math. Its menu renames or deletes it.
 
 import { useState } from 'react';
@@ -9,7 +10,7 @@ import { Menu } from '@base-ui/react/menu';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { groupSheets, type Sheet, type SheetsState } from '@/lib/sheets';
+import { currentSheet, groupSheets, isUntouched, type Sheet, type SheetsState } from '@/lib/sheets';
 import { RenameField, SheetTitle } from './SheetName';
 
 export default function SheetsSidebar({ state, onSelect, onAdd, onRename, onDelete }: {
@@ -23,11 +24,13 @@ export default function SheetsSidebar({ state, onSelect, onAdd, onRename, onDele
   const [deleting, setDeleting] = useState<Sheet | null>(null);
   // Grouped against the time it renders; re-rendered on every change anyway.
   const groups = groupSheets(state, Date.now());
+  const onUntouched = isUntouched(currentSheet(state));
 
   return (
     <>
-      <button onClick={onAdd}
-        className="mx-2.5 mb-2 flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-secondary cursor-pointer">
+      <button onClick={onAdd} aria-current={onUntouched ? 'page' : undefined}
+        className={cn('mx-2.5 mb-2 flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-left cursor-pointer',
+          onUntouched ? 'bg-secondary text-foreground' : 'hover:bg-secondary')}>
         <Plus size={15} className="text-muted-foreground" /> New sheet
         <kbd className="ml-auto rounded border border-border px-1 font-sans text-[10px] text-muted-foreground">⌘⇧O</kbd>
       </button>

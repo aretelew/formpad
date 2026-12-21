@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  addSheet, createSheet, currentSheet, deleteSheet, groupSheets, initialSheets, isEmptySheet,
+  addSheet, createSheet, currentSheet, deleteSheet, groupSheets, initialSheets, isEmptySheet, isUntouched,
   mergeFromOtherTab, parseSheets, renameSheet, selectSheet, serializeSheets, setSheetRows,
   sheetPreview, SHEETS_VERSION, type Sheet, type SheetsState,
 } from './sheets';
@@ -49,9 +49,36 @@ describe('sheets', () => {
       expect(s.currentId).toBe('b');
       expect(s.sheets.map((x) => x.id)).toEqual(['b', 'a']);
     });
-    it('stays on the current sheet when it is already empty', () => {
+    it('stays on the current sheet when it is new and untouched', () => {
       const s = state('a', sheet('a', ''));
       expect(addSheet(s, T, 'b')).toBe(s);
+    });
+    it('leaves a sheet that was typed in and emptied again for a new one', () => {
+      const emptied = setSheetRows(setSheetRows(state('a', sheet('a', '', T - 10)), 'a', [row('1')], T - 5), 'a', [row('')], T);
+      const s = addSheet(emptied, T, 'b');
+      expect(s.currentId).toBe('b');
+      expect(s.sheets.map((x) => x.id)).toEqual(['b']);
+    });
+  });
+
+  describe('listing a new sheet', () => {
+    it('leaves a new sheet out until it is typed in', () => {
+      const s = addSheet(state('a', sheet('a', '1', T - 10)), T, 'b');
+      expect(isUntouched(currentSheet(s))).toBe(true);
+      expect(groupSheets(s, T).flatMap((g) => g.sheets.map((x) => x.id))).toEqual(['a']);
+      const typed = setSheetRows(s, 'b', [row('2')], T + 1);
+      expect(groupSheets(typed, T).flatMap((g) => g.sheets.map((x) => x.id))).toEqual(['b', 'a']);
+    });
+    it('keeps it listed when it is emptied again', () => {
+      const s = setSheetRows(setSheetRows(state('a', sheet('a', '', T - 10)), 'a', [row('1')], T - 5), 'a', [row('')], T);
+      expect(groupSheets(s, T).flatMap((g) => g.sheets.map((x) => x.id))).toEqual(['a']);
+    });
+    it('lists it once it is named', () => {
+      const s = renameSheet(state('a', sheet('a', '', T - 10)), 'a', 'Notes', T);
+      expect(groupSheets(s, T).flatMap((g) => g.sheets.map((x) => x.id))).toEqual(['a']);
+    });
+    it('lists nothing on a first visit', () => {
+      expect(groupSheets(initialSheets(T), T)).toEqual([]);
     });
   });
 

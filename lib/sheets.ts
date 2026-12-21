@@ -4,11 +4,13 @@
 // without a browser. lib/sheetStore.ts keeps the live state and saves it.
 //
 // Rules:
-// - There is always a current sheet, and it is always in the list.
-// - Only the current sheet may be empty. Leaving an empty sheet drops it,
-//   "New sheet" on an empty sheet stays on it, and reading saved sheets or
-//   another tab's drops any other empty one, so the list never fills with
-//   blank "Untitled" sheets.
+// - There is always a current sheet.
+// - Only the current sheet may be empty. Leaving an empty sheet drops it, and
+//   reading saved sheets or another tab's drops any other empty one, so the
+//   list never fills with blank "Untitled" sheets.
+// - A new sheet isn't listed until it's typed in (isUntouched): "New sheet" stands
+//   for it, and pressing it again stays on it. Once listed, it stays listed
+//   while it's current, even if emptied again.
 // - A sheet's name is null until the user renames it; the sidebar then shows
 //   its first expression instead.
 
@@ -48,6 +50,10 @@ export function initialSheets(now: number, id?: string): SheetsState {
 
 export const isEmptySheet = (sheet: Sheet) =>
   sheet.name === null && sheet.rows.every((row) => !row.latex.trim());
+
+/** Made and not touched since: the new sheet "New sheet" stands for, not yet
+ *  in the list. Typing, even typing then deleting, lists it. */
+export const isUntouched = (sheet: Sheet) => isEmptySheet(sheet) && sheet.updatedAt === sheet.createdAt;
 
 export function currentSheet(state: SheetsState): Sheet {
   // The invariant says it's there; fall back to the first rather than crash.
@@ -95,9 +101,9 @@ export function selectSheet(state: SheetsState, id: string): SheetsState {
   return { currentId: id, sheets: leaveCurrent(state, id) };
 }
 
-/** A new, empty sheet, made current. On an empty sheet already: stays there. */
+/** A new sheet, made current. On a blank one already: stays there. */
 export function addSheet(state: SheetsState, now: number, id?: string): SheetsState {
-  if (isEmptySheet(currentSheet(state))) return state;
+  if (isUntouched(currentSheet(state))) return state;
   const sheet = createSheet(now, id);
   return { currentId: sheet.id, sheets: [sheet, ...leaveCurrent(state, sheet.id)] };
 }
@@ -132,7 +138,7 @@ function startOfDay(t: number): number {
 }
 
 /** Newest first, grouped by when each sheet last changed, in local time.
- *  The current sheet is listed even while it's empty. */
+ *  A blank sheet isn't listed. */
 export function groupSheets(state: SheetsState, now: number): SheetGroup[] {
   const today = startOfDay(now);
   const bounds: [string, number][] = [
@@ -143,7 +149,7 @@ export function groupSheets(state: SheetsState, now: number): SheetGroup[] {
     ['Older', -Infinity],
   ];
   const groups: SheetGroup[] = [];
-  for (const sheet of newestFirst(state.sheets)) {
+  for (const sheet of newestFirst(state.sheets.filter((s) => !isUntouched(s)))) {
     const label = bounds.find(([, from]) => sheet.updatedAt >= from)![0];
     const last = groups[groups.length - 1];
     if (last?.label === label) last.sheets.push(sheet);
