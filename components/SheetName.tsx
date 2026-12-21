@@ -5,21 +5,15 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { latexToText } from '@/lib/latexText';
 import { sheetPreview, type Sheet } from '@/lib/sheets';
-import StaticMath from './StaticMath';
 
-/** The name, else the first expression as math, else "Untitled". */
+/** The name, else the first expression as text (lib/latexText.ts), else "Untitled". */
 export function SheetTitle({ sheet }: { sheet: Sheet }) {
   if (sheet.name) return <span>{sheet.name}</span>;
   const latex = sheetPreview(sheet);
   if (!latex) return <span className="text-muted-foreground">Untitled</span>;
-  // In the interface's font and size, like a typed name: MathQuill draws in
-  // --font-math, here Geist rather than the calculator's JetBrains Mono.
-  return (
-    <span inert className="[--font-math:var(--font-sans)] [&_.mq-empty]:hidden">
-      <StaticMath latex={latex} />
-    </span>
-  );
+  return <span>{latexToText(latex)}</span>;
 }
 
 const PLACEHOLDER = 'Name this sheet';
