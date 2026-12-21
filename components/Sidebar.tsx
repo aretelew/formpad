@@ -10,6 +10,7 @@
 import { PanelLeft, PanelLeftClose } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SIDEBAR_W, type Sidebar } from './useSidebar';
+import { EdgeButton } from './EdgeBar';
 
 /** Below lg, the wordmark doesn't fit beside the calculator. */
 export const CORNER_MIN = 1024;
@@ -43,14 +44,14 @@ export function SidebarCorner({ sidebar }: { sidebar: Sidebar }) {
   );
 }
 
-/** The sidebar button in the keypad bar, drawn like its undo and redo. */
+/** The sidebar button in the keypad bar, drawn like its undo and redo. It
+ *  acts on press, as they do, so focus stays in the math field. */
 export function SidebarBarButton({ sidebar }: { sidebar: Sidebar }) {
   return (
-    <button aria-label="Sheets" title="Sheets (⌘\)" aria-expanded={sidebar.open} aria-controls="sheets-sidebar"
-      onClick={() => sidebar.toggle()}
-      className="flex items-center rounded border border-border px-2 py-1.5 text-muted-foreground hover:bg-secondary/50 hover:text-foreground cursor-pointer">
-      <PanelLeft size={12} />
-    </button>
+    <EdgeButton label="Sheets" title="Sheets (⌘\)" aria-expanded={sidebar.open} aria-controls="sheets-sidebar"
+      onPress={() => sidebar.toggle()}>
+      <PanelLeft size={14} />
+    </EdgeButton>
   );
 }
 
