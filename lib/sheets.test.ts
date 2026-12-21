@@ -62,20 +62,22 @@ describe('sheets', () => {
   });
 
   describe('listing a new sheet', () => {
+    /** The ids the sidebar lists, in order. */
+    const listed = (s: SheetsState) => groupSheets(s, T).flatMap((g) => g.sheets.map((x) => x.id));
     it('leaves a new sheet out until it is typed in', () => {
       const s = addSheet(state('a', sheet('a', '1', T - 10)), T, 'b');
       expect(isUntouched(currentSheet(s))).toBe(true);
-      expect(groupSheets(s, T).flatMap((g) => g.sheets.map((x) => x.id))).toEqual(['a']);
+      expect(listed(s)).toEqual(['a']);
       const typed = setSheetRows(s, 'b', [row('2')], T + 1);
-      expect(groupSheets(typed, T).flatMap((g) => g.sheets.map((x) => x.id))).toEqual(['b', 'a']);
+      expect(listed(typed)).toEqual(['b', 'a']);
     });
     it('keeps it listed when it is emptied again', () => {
       const s = setSheetRows(setSheetRows(state('a', sheet('a', '', T - 10)), 'a', [row('1')], T - 5), 'a', [row('')], T);
-      expect(groupSheets(s, T).flatMap((g) => g.sheets.map((x) => x.id))).toEqual(['a']);
+      expect(listed(s)).toEqual(['a']);
     });
     it('lists it once it is named', () => {
       const s = renameSheet(state('a', sheet('a', '', T - 10)), 'a', 'Notes', T);
-      expect(groupSheets(s, T).flatMap((g) => g.sheets.map((x) => x.id))).toEqual(['a']);
+      expect(listed(s)).toEqual(['a']);
     });
     it('lists nothing on a first visit', () => {
       expect(groupSheets(initialSheets(T), T)).toEqual([]);

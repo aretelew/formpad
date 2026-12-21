@@ -24,13 +24,13 @@ export default function SheetsSidebar({ state, onSelect, onAdd, onRename, onDele
   const [deleting, setDeleting] = useState<Sheet | null>(null);
   // Grouped against the time it renders; re-rendered on every change anyway.
   const groups = groupSheets(state, Date.now());
-  const onUntouched = isUntouched(currentSheet(state));
+  const newSheetIsCurrent = isUntouched(currentSheet(state));
 
   return (
     <>
-      <button onClick={onAdd} aria-current={onUntouched ? 'page' : undefined}
+      <button onClick={onAdd} aria-current={newSheetIsCurrent ? 'page' : undefined}
         className={cn('mx-2.5 mb-2 flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-left cursor-pointer',
-          onUntouched ? 'bg-secondary text-foreground' : 'hover:bg-secondary')}>
+          newSheetIsCurrent ? 'bg-secondary text-foreground' : 'hover:bg-secondary')}>
         <Plus size={15} className="text-muted-foreground" /> New sheet
         <kbd className="ml-auto rounded border border-border px-1 font-sans text-[10px] text-muted-foreground">⌘⇧O</kbd>
       </button>
