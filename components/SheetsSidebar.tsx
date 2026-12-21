@@ -97,8 +97,11 @@ function SheetRow({ sheet, current, onSelect, onRename, onDelete }: {
     <div className={cn('group relative flex items-center rounded-md',
       current ? 'bg-secondary text-foreground' : 'text-foreground/80 hover:bg-[#222]')}>
       <button onClick={onSelect} aria-current={current ? 'page' : undefined}
-        className={cn(ROW_BOX, 'flex min-w-0 flex-1 cursor-pointer items-center overflow-hidden whitespace-nowrap text-left [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)]')}>
-        <SheetTitle sheet={sheet} />
+        className={cn(ROW_BOX, 'flex min-w-0 flex-1 cursor-pointer items-center whitespace-nowrap text-left')}>
+        {/* Clipped inside the padding, so a long title fades out before the menu button, not under it. */}
+        <span className="min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]">
+          <SheetTitle sheet={sheet} />
+        </span>
       </button>
       <Menu.Root open={menuOpen} onOpenChange={setMenuOpen}>
         <Menu.Trigger aria-label="Sheet options"
