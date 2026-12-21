@@ -56,3 +56,7 @@ next-env.d.ts
 # Giac's build tree and Emscripten (scripts/build-giac.sh): the output is in public/giac
 /lab/giac-build/
 /lab/giac-download/
+
+# Design labs: local only
+/app/lab/
+/lab/

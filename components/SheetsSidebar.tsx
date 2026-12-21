@@ -1,16 +1,17 @@
 'use client';
 
 // The sidebar's contents: "New sheet" and the sheets, newest first, grouped by
-// day. Each sheet shows its name, or until it has one its first expression,
-// drawn as math. Its menu renames or deletes it.
+// day. A new sheet joins the list once it's typed in; until then "New sheet"
+// is shown as the current page. Each sheet shows its title (SheetName.tsx);
+// its menu renames or deletes it.
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { groupSheets, sheetPreview, type Sheet, type SheetsState } from '@/lib/sheets';
-import StaticMath from './StaticMath';
+import { currentSheet, groupSheets, isUntouched, type Sheet, type SheetsState } from '@/lib/sheets';
+import { RenameField, SheetTitle } from './SheetName';
 
 export default function SheetsSidebar({ state, onSelect, onAdd, onRename, onDelete }: {
   state: SheetsState;
@@ -23,11 +24,13 @@ export default function SheetsSidebar({ state, onSelect, onAdd, onRename, onDele
   const [deleting, setDeleting] = useState<Sheet | null>(null);
   // Grouped against the time it renders; re-rendered on every change anyway.
   const groups = groupSheets(state, Date.now());
+  const newSheetIsCurrent = isUntouched(currentSheet(state));
 
   return (
     <>
-      <button onClick={onAdd}
-        className="mx-2.5 mb-2 flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-secondary cursor-pointer">
+      <button onClick={onAdd} aria-current={newSheetIsCurrent ? 'page' : undefined}
+        className={cn('mx-2.5 mb-2 flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-left cursor-pointer',
+          newSheetIsCurrent ? 'bg-secondary text-foreground' : 'hover:bg-secondary')}>
         <Plus size={15} className="text-muted-foreground" /> New sheet
         <kbd className="ml-auto rounded border border-border px-1 font-sans text-[10px] text-muted-foreground">⌘⇧O</kbd>
       </button>
@@ -40,7 +43,7 @@ export default function SheetsSidebar({ state, onSelect, onAdd, onRename, onDele
               {group.sheets.map((sheet) => (
                 <li key={sheet.id}>
                   {editing === sheet.id ? (
-                    <RenameField sheet={sheet}
+                    <RenameField sheet={sheet} className={ROW_BOX}
                       onDone={(name) => { if (name !== null) onRename(sheet.id, name); setEditing(null); }} />
                   ) : (
                     <SheetRow sheet={sheet} current={sheet.id === state.currentId}
@@ -78,18 +81,6 @@ export default function SheetsSidebar({ state, onSelect, onAdd, onRename, onDele
   );
 }
 
-/** The name, else the first expression as math, else "Untitled". */
-function SheetTitle({ sheet }: { sheet: Sheet }) {
-  if (sheet.name) return <span>{sheet.name}</span>;
-  const latex = sheetPreview(sheet);
-  if (!latex) return <span className="text-muted-foreground">Untitled</span>;
-  return (
-    <span inert className="font-math text-[13px] [&_.mq-empty]:hidden">
-      <StaticMath latex={latex} />
-    </span>
-  );
-}
-
 // The row and the rename field that takes its place: the same box, so the
 // name stays put when one swaps for the other.
 const ROW_BOX = 'h-8 pl-2.5 pr-8';
@@ -106,8 +97,11 @@ function SheetRow({ sheet, current, onSelect, onRename, onDelete }: {
     <div className={cn('group relative flex items-center rounded-md',
       current ? 'bg-secondary text-foreground' : 'text-foreground/80 hover:bg-[#222]')}>
       <button onClick={onSelect} aria-current={current ? 'page' : undefined}
-        className={cn(ROW_BOX, 'flex min-w-0 flex-1 cursor-pointer items-center overflow-hidden whitespace-nowrap text-left [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)]')}>
-        <SheetTitle sheet={sheet} />
+        className={cn(ROW_BOX, 'flex min-w-0 flex-1 cursor-pointer items-center whitespace-nowrap text-left')}>
+        {/* Clipped inside the padding, so a long title fades out before the menu button, not under it. */}
+        <span className="min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]">
+          <SheetTitle sheet={sheet} />
+        </span>
       </button>
       <Menu.Root open={menuOpen} onOpenChange={setMenuOpen}>
         <Menu.Trigger aria-label="Sheet options"
@@ -131,30 +125,5 @@ function SheetRow({ sheet, current, onSelect, onRename, onDelete }: {
         </Menu.Portal>
       </Menu.Root>
     </div>
-  );
-}
-
-/** Enter or leaving the field keeps the name; Escape keeps the old one (null). */
-function RenameField({ sheet, onDone }: { sheet: Sheet; onDone: (name: string | null) => void }) {
-  const ref = useRef<HTMLInputElement>(null);
-  const done = useRef(false);
-  const finish = (name: string | null) => {
-    if (done.current) return;
-    done.current = true;
-    onDone(name);
-  };
-  // After the menu has closed and handed focus back to its trigger.
-  useEffect(() => {
-    const id = requestAnimationFrame(() => { ref.current?.focus(); ref.current?.select(); });
-    return () => cancelAnimationFrame(id);
-  }, []);
-  return (
-    <input ref={ref} aria-label="Sheet name" defaultValue={sheet.name ?? ''} placeholder="Name this sheet" maxLength={120}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') finish(e.currentTarget.value);
-        else if (e.key === 'Escape') { e.stopPropagation(); finish(null); }
-      }}
-      onBlur={(e) => finish(e.currentTarget.value)}
-      className={cn(ROW_BOX, 'block w-full rounded-md bg-secondary text-foreground outline-none ring-1 ring-inset ring-primary/70 placeholder:text-muted-foreground')} />
   );
 }

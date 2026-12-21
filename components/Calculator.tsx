@@ -26,17 +26,11 @@ interface Props {
   initialRows?: Row[];
   /** Called after every change to the rows, with all of them, to save them. */
   onRowsChange?: (rows: Row[]) => void;
-  /** Merged over the default size and frame (full screen, in app/lab/sidebar). */
+  /** Its size and edges: it has no frame of its own and fills what it's given. */
   className?: string;
-  toolbarStart?: React.ReactNode;
-  toolbarEnd?: React.ReactNode;
-  keysClassName?: string;
 }
 
-/** The calculator's size and frame, for anything standing in for it. */
-export const CALCULATOR_FRAME = 'w-full max-w-[780px] h-[min(calc(100vh-2rem),860px)] rounded border border-border bg-background';
-
-export default function Calculator({ initialRows, onRowsChange, className, toolbarStart, toolbarEnd, keysClassName }: Props) {
+export default function Calculator({ initialRows, onRowsChange, className }: Props) {
   const [rows, setRowsState] = useState<Row[]>(() => initialRows?.length ? initialRows : [makeRow()]);
   // The rows as of the last change, read by handlers without waiting for a render.
   const rowsRef = useRef(rows);
@@ -206,7 +200,7 @@ export default function Calculator({ initialRows, onRowsChange, className, toolb
   }, []);
 
   return (
-    <div className={cn(CALCULATOR_FRAME, 'flex flex-col overflow-hidden', className)}>
+    <div className={cn('flex flex-col overflow-hidden bg-background', className)}>
       <HistoryArea
         entries={entries}
         onCommit={handleCommit}
@@ -228,9 +222,6 @@ export default function Calculator({ initialRows, onRowsChange, className, toolb
         canRedo={canRedo}
         onUndo={handleUndo}
         onRedo={handleRedo}
-        toolbarStart={toolbarStart}
-        toolbarEnd={toolbarEnd}
-        keysClassName={keysClassName}
       />
     </div>
   );

@@ -2,7 +2,7 @@
 
 // The keypad toolbar's controls. They all run the bar's full height, so the
 // rule under a chosen option, and the hover under a button, sit on the line
-// between the bar and the keys. Worked out in app/lab/toolbar (E3, P1).
+// between the bar and the keys.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
