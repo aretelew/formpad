@@ -1,22 +1,26 @@
 'use client';
 
-// The page around the calculator: the sheets sidebar (components/Sidebar.tsx,
-// components/useSidebar.ts) and the calculator showing the current sheet.
+// The page around the calculator: the top bar, the sheets sidebar
+// (components/Sidebar.tsx, components/useSidebar.ts) and the calculator showing
+// the current sheet, docked in its column (lib/column.ts) under the top bar.
 
 import { useCallback, useEffect } from 'react';
-import Calculator, { CALCULATOR_FRAME } from './Calculator';
+import Calculator from './Calculator';
 import SheetsSidebar from './SheetsSidebar';
-import { CORNER_MIN, SidebarBarButton, SidebarCorner, SidebarPanel } from './Sidebar';
+import { SidebarCorner, SidebarPanel } from './Sidebar';
 import { SIDEBAR_W, useSidebar, type ToggleSource } from './useSidebar';
 import { sheetActions, useSheets } from './useSheets';
+import { cn } from '@/lib/utils';
+import { placeColumn } from '@/lib/column';
 import { currentSheet } from '@/lib/sheets';
 import type { Row } from '@/lib/evaluateRows';
 
 export default function AppShell() {
   const sheets = useSheets();
   const sidebar = useSidebar({ pinnedKey: 'formpad.sidebar.pinned' });
-  const corner = sidebar.width >= CORNER_MIN;
   const { closeDrawer } = sidebar;
+  const pushed = sidebar.mode === 'push' && sidebar.open;
+  const column = placeColumn(sidebar.width, pushed ? SIDEBAR_W : 0);
 
   const select = useCallback((id: string) => { sheetActions.select(id); closeDrawer(); }, [closeDrawer]);
   const add = useCallback((via: ToggleSource = 'pointer') => { sheetActions.add(); closeDrawer(via); }, [closeDrawer]);
@@ -40,30 +44,33 @@ export default function AppShell() {
 
   return (
     <div className="h-screen w-full overflow-hidden">
-      {corner && <SidebarCorner sidebar={sidebar} />}
-      <SidebarPanel sidebar={sidebar} corner={corner}>
+      {/* The top bar's line, across the window. Under the sidebar, which draws
+          its own (so it slides with it), and under the drawer's scrim. */}
+      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-[5] h-16 border-b border-border" />
+      <SidebarCorner sidebar={sidebar} />
+      <SidebarPanel sidebar={sidebar} corner>
         {sheets && (
           <SheetsSidebar state={sheets} onSelect={select} onAdd={() => add()}
             onRename={sheetActions.rename} onDelete={sheetActions.remove} />
         )}
       </SidebarPanel>
 
-      {/* The stage's padding jumps; the calculator glides (useSidebar). */}
-      <main
-        style={{ paddingLeft: (sidebar.mode === 'push' && sidebar.open ? SIDEBAR_W : 0) + 16 }}
-        className="flex h-full items-center justify-center p-4"
-      >
-        <div ref={sidebar.calcRef} className="flex w-full max-w-[780px] justify-center">
+      {/* The stage's padding jumps; the calculator glides (useSidebar). In
+          its column it's edged by lines down both sides; filling the pane it
+          runs to the window's edge. */}
+      <main style={{ paddingLeft: column.left, paddingRight: column.right }} className="h-full">
+        <div ref={sidebar.calcRef} className="flex h-full flex-col">
+          <div className="h-16 shrink-0" />
           {sheet ? (
             <Calculator
               key={sheet.id}
+              className={cn('min-h-0 flex-1', !column.fills && 'border-x border-border')}
               initialRows={sheet.rows}
               onRowsChange={saveRows}
-              toolbarStart={!corner && <SidebarBarButton sidebar={sidebar} />}
             />
           ) : (
-            // Before the sheets load (they live in the browser): the frame, so nothing shifts.
-            <div aria-hidden className={CALCULATOR_FRAME} />
+            // Before the sheets load (they live in the browser): its place, so nothing shifts.
+            <div aria-hidden className={cn('min-h-0 flex-1', !column.fills && 'border-x border-border')} />
           )}
         </div>
       </main>

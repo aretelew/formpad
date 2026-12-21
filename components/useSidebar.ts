@@ -30,7 +30,7 @@ import { usePreference } from './usePreference';
 /** iOS-like drawer curve (Ionic). */
 export const DRAWER_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 export const SIDEBAR_W = 248;
-/** Room for the sidebar beside the 780px calculator. */
+/** Wide enough for the sidebar to push the sheet over rather than cover it. */
 export const PUSH_MIN = 1100;
 
 export type SidebarMode = 'push' | 'overlay';

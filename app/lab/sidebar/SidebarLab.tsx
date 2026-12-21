@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react';
 import { HelpCircle, Maximize2, Minimize2, Plus, Settings } from 'lucide-react';
 import Calculator from '@/components/Calculator';
 import Segmented from '@/components/Segmented';
-import { CORNER_MIN, SidebarBarButton, SidebarCorner, SidebarPanel } from '@/components/Sidebar';
+import { SidebarBarButton, SidebarCorner, SidebarPanel } from '@/components/Sidebar';
 import { DRAWER_EASE, PUSH_MIN, SIDEBAR_W, useSidebar } from '@/components/useSidebar';
 import { cn } from '@/lib/utils';
 
@@ -51,6 +51,9 @@ function BarIcon({ label, onClick, children }: { label: string; onClick: () => v
     </button>
   );
 }
+
+/** Below lg, the wordmark doesn't fit beside the calculator. */
+const CORNER_MIN = 1024;
 
 export default function SidebarLab() {
   const [opts, setOpts] = useState<Options>({
@@ -136,7 +139,7 @@ export default function SidebarLab() {
         <div ref={sidebar.calcRef} className={cn('flex w-full justify-center', !full && 'max-w-[780px]')}>
           <Calculator
             key={current}
-            className={full ? 'max-w-none h-screen rounded-none border-0' : undefined}
+            className={full ? 'h-screen w-full' : 'w-full max-w-[780px] h-[min(calc(100vh-2rem),860px)] rounded border border-border'}
             keysClassName={full && opts.keys === 'cap' ? 'mx-auto max-w-[980px]' : undefined}
             toolbarStart={opts.barButton === 'bar' && !corner && <SidebarBarButton sidebar={sidebar} />}
             toolbarEnd={
