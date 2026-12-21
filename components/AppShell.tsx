@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect } from 'react';
 import Calculator from './Calculator';
-import SheetTitleMenu from './SheetTitleMenu';
+import SheetTitleField from './SheetTitleField';
 import SheetsSidebar from './SheetsSidebar';
 import { SidebarPanel } from './Sidebar';
 import TopBar from './TopBar';
@@ -61,7 +61,7 @@ export default function AppShell() {
       <main style={{ paddingLeft: column.left, paddingRight: column.right }} className="h-full">
         <div ref={sidebar.calcRef} className="flex h-full flex-col">
           <div className="flex h-16 shrink-0 items-center justify-center">
-            {sheet && <SheetTitleMenu key={sheet.id} sheet={sheet} onRename={sheetActions.rename} onDelete={sheetActions.remove} />}
+            {sheet && <SheetTitleField key={sheet.id} sheet={sheet} onRename={sheetActions.rename} />}
           </div>
           {sheet ? (
             <Calculator
