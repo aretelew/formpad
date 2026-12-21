@@ -6,45 +6,34 @@
 // off, or a sync state that isn't simply done or under way.
 
 import { Menu } from '@base-ui/react/menu';
-import { LogOut, type LucideIcon } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import type { SyncStatus } from './syncStatus';
 import type { Plan } from './useAccount';
 
-export type SyncStatus = {
-  label: string;
-  Icon: LucideIcon;
-  tone: string;
-  spin?: boolean;
-  /** The pill's icon says enough. */
-  quiet?: boolean;
-};
+/** 'loading' holds its place; 'unknown' couldn't be asked for, and is left out. */
+export type PlanUsage = Plan | 'loading' | 'unknown';
 
 export default function AccountMenu({ email, status, plan, leaving, onSignOut }: {
   /** null: the pill shows all of it. */
   email: string | null;
   status: SyncStatus | null;
-  /** undefined: still loading, so its place is held. null: couldn't ask. */
-  plan: Plan | null | undefined;
+  plan: PlanUsage;
   leaving: boolean;
   onSignOut: () => void;
 }) {
-  const news = status && !status.quiet ? status : null;
   return (
     <>
-      {(email || news || plan !== null) && (
-        <>
-          <div className="flex flex-col gap-2.5 px-2 pb-2.5 pt-1.5 text-xs text-muted-foreground">
-            {email && <WholeEmail email={email} />}
-            {plan !== null && <Usage plan={plan} />}
-            {news && (
-              <p className={cn('flex gap-1.5', news.tone)}>
-                <news.Icon size={13} aria-hidden className="mt-px shrink-0" />{news.label}
-              </p>
-            )}
-          </div>
-          <div className="-mx-1 mb-1 h-px bg-white/[0.07]" />
-        </>
-      )}
+      {/* Its bottom edge is the line above "Sign out"; with nothing to say, both go. */}
+      <div className="-mx-1 mb-1 flex flex-col gap-2.5 border-b border-white/[0.07] px-3 pb-2.5 pt-1.5 text-xs text-muted-foreground empty:hidden">
+        {email && <WholeEmail email={email} />}
+        {plan !== 'unknown' && <Usage plan={plan === 'loading' ? null : plan} />}
+        {status && !status.quiet && (
+          <p className={cn('flex gap-1.5', status.tone)}>
+            <status.Icon size={13} aria-hidden className="mt-px shrink-0" />{status.label}
+          </p>
+        )}
+      </div>
       <Menu.Item disabled={leaving} onClick={onSignOut}
         className="flex h-8 cursor-pointer items-center gap-2 rounded px-2 outline-none data-[highlighted]:bg-white/[0.07]">
         <LogOut size={14} className="text-muted-foreground" /> Sign out
@@ -53,9 +42,9 @@ export default function AccountMenu({ email, status, plan, leaving, onSignOut }:
   );
 }
 
-/** The plan's name, blue if it's a paid one, and how many of its sheets are used. */
-function Usage({ plan }: { plan: Plan | undefined }) {
-  const full = plan !== undefined && plan.sheet_count >= plan.max_sheets;
+/** The plan's name, blue if it's a paid one, and how many of its sheets are used. null: blank, the same size. */
+function Usage({ plan }: { plan: Plan | null }) {
+  const full = plan !== null && plan.sheet_count >= plan.max_sheets;
   const used = plan ? Math.min(plan.sheet_count / plan.max_sheets, 1) : 0;
   return (
     <div>

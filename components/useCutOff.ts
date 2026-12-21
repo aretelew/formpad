@@ -2,6 +2,9 @@
 
 import { useLayoutEffect, useState } from 'react';
 
+/** Fades one line of text out at its right end. */
+export const FADE_OUT = '[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]';
+
 /** Whether an element's text is too long for it, so that only text that's cut
  *  off fades out. Give `ref` to the element; `content` is what it shows. */
 export function useCutOff<T extends HTMLElement>(content: unknown) {

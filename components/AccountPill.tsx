@@ -1,26 +1,26 @@
 'use client';
 
 // The account, at the foot of the sidebar: one slightly rounded pill. Signed
-// out it reads "Sign in" (SignIn.tsx); signed in it shows who you are and whether the sheets are saved to the
-// account, and opens a menu (AccountMenu.tsx) with the plan's usage and signing out. Signing
-// out clears the account's sheets from this device, so it warns first if any
-// of them exist only here (lib/sync/account.ts).
+// out it reads "Sign in" (SignIn.tsx); signed in it shows who you are and
+// whether the sheets are saved to the account, and opens a menu
+// (AccountMenu.tsx) with the plan's usage and signing out. Signing out clears
+// the account's sheets from this device, so it warns first if any of them
+// exist only here (lib/sync/account.ts).
 
 import { useState } from 'react';
 import { Menu } from '@base-ui/react/menu';
-import { ChevronsUpDown, CloudAlert, CloudCheck, CloudOff, RefreshCw } from 'lucide-react';
+import { ChevronsUpDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import AccountMenu, { type SyncStatus } from './AccountMenu';
+import AccountMenu, { type PlanUsage } from './AccountMenu';
 import QuestionDialog, { Answer } from './QuestionDialog';
-import { signOut, useSyncState, type SyncState } from './sheetSync';
+import { signOut, useSyncState } from './sheetSync';
 import SignIn from './SignIn';
+import { describeSync } from './syncStatus';
 import { toast } from './Toast';
-import { loadPlan, useAccount, type Plan } from './useAccount';
-import { useCutOff } from './useCutOff';
+import { loadPlan, useAccount } from './useAccount';
+import { FADE_OUT, useCutOff } from './useCutOff';
 
 const PILL = 'flex h-10 w-full items-center gap-2.5 rounded-md border border-sidebar-border px-2.5 text-left cursor-pointer hover:bg-secondary data-[popup-open]:bg-secondary';
-// A long email fades out before the icons, as the sheets' titles do in the list above.
-const FADE = '[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]';
 
 export default function AccountPill() {
   const account = useAccount();
@@ -34,35 +34,27 @@ export default function AccountPill() {
       ) : account.status === 'signed-out' ? (
         <SignIn className={PILL} />
       ) : (
-        <SignedIn email={account.user.email ?? 'Signed in'} />
+        // Keyed: nothing of one account's, such as its plan, carries over to another.
+        <SignedIn key={account.user.id} email={account.user.email ?? 'Signed in'} />
       )}
     </div>
   );
-}
-
-/** The sync state in a few words, for the pill's icon and the menu. null: nothing to say. */
-function describeSync(sync: SyncState): SyncStatus | null {
-  const unsaved = sync.waiting + sync.notSaved.size;
-  const count = (n: number) => `${n} ${n === 1 ? 'sheet' : 'sheets'} not saved`;
-  if (sync.phase === 'off') return null;
-  if (sync.phase === 'auth') return { label: 'Sign in again to sync', Icon: CloudAlert, tone: 'text-amber-400' };
-  if (!sync.online || sync.phase === 'offline') {
-    return { label: unsaved > 0 ? `Offline · ${count(unsaved)}` : 'Offline', Icon: CloudOff, tone: 'text-muted-foreground' };
-  }
-  if (sync.phase === 'error') return { label: 'Sync isn’t working. It will try again.', Icon: CloudAlert, tone: 'text-amber-400' };
-  if (sync.notSaved.size > 0) return { label: count(sync.notSaved.size), Icon: CloudAlert, tone: 'text-amber-400' };
-  if (sync.phase === 'syncing' || sync.waiting > 0) return { label: 'Syncing…', Icon: RefreshCw, tone: 'text-muted-foreground', spin: sync.phase === 'syncing', quiet: true };
-  return { label: 'Synced', Icon: CloudCheck, tone: 'text-muted-foreground', quiet: true };
 }
 
 function SignedIn({ email }: { email: string }) {
   const sync = useSyncState();
   const status = describeSync(sync);
   const emailText = useCutOff<HTMLSpanElement>(email);
-  const [plan, setPlan] = useState<Plan | null | undefined>();
+  const [plan, setPlan] = useState<PlanUsage>('loading');
   /** How many sheets signing out would lose, while the warning is up. */
   const [unsaved, setUnsaved] = useState<number | null>(null);
   const [leaving, setLeaving] = useState(false);
+
+  async function refreshPlan() {
+    const next = await loadPlan();
+    // Couldn't ask: what was last known stays.
+    setPlan((was) => next ?? (was === 'loading' ? 'unknown' : was));
+  }
 
   async function leave(evenIfUnsaved: boolean) {
     setLeaving(true);
@@ -74,12 +66,12 @@ function SignedIn({ email }: { email: string }) {
 
   return (
     <>
-      <Menu.Root onOpenChange={(open) => { if (open) void loadPlan().then((next) => setPlan((was) => next ?? was ?? null)); }}>
+      <Menu.Root onOpenChange={(open) => { if (open) void refreshPlan(); }}>
         <Menu.Trigger className={PILL}>
           <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded bg-primary/15 text-xs font-medium uppercase text-primary">
             {email[0]}
           </span>
-          <span ref={emailText.ref} className={cn('min-w-0 flex-1 overflow-hidden whitespace-nowrap', emailText.cutOff && FADE)}>{email}</span>
+          <span ref={emailText.ref} className={cn('min-w-0 flex-1 overflow-hidden whitespace-nowrap', emailText.cutOff && FADE_OUT)}>{email}</span>
           {status && (
             <span role="img" aria-label={status.label} title={status.label} className={cn('shrink-0', status.tone)}>
               <status.Icon size={14} className={cn(status.spin && 'animate-spin motion-reduce:animate-none')} />
