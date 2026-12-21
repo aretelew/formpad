@@ -13,8 +13,10 @@ export function SheetTitle({ sheet }: { sheet: Sheet }) {
   if (sheet.name) return <span>{sheet.name}</span>;
   const latex = sheetPreview(sheet);
   if (!latex) return <span className="text-muted-foreground">Untitled</span>;
+  // In the interface's font and size, like a typed name: MathQuill draws in
+  // --font-math, here Geist rather than the calculator's JetBrains Mono.
   return (
-    <span inert className="font-math text-[13px] [&_.mq-empty]:hidden">
+    <span inert className="[--font-math:var(--font-sans)] [&_.mq-empty]:hidden">
       <StaticMath latex={latex} />
     </span>
   );
