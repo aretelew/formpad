@@ -56,7 +56,7 @@ export default function AppShell() {
 
   return (
     <div className="h-screen w-full overflow-hidden">
-      <TopBar sidebar={sidebar} fullScreen={fullScreen} onToggleFullScreen={() => setFullScreen((on) => !on)} />
+      <TopBar sidebar={sidebar} fullScreen={fullScreen} onExitFullScreen={() => setFullScreen(false)} />
       <SidebarPanel sidebar={sidebar} corner={!fullScreen}>
         {sheets && (
           <SheetsSidebar state={sheets} onSelect={select} onAdd={() => add()}
