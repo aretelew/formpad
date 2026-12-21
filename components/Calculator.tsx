@@ -28,12 +28,9 @@ interface Props {
   onRowsChange?: (rows: Row[]) => void;
   /** Its size and edges: it has no frame of its own and fills what it's given. */
   className?: string;
-  toolbarStart?: React.ReactNode;
-  toolbarEnd?: React.ReactNode;
-  keysClassName?: string;
 }
 
-export default function Calculator({ initialRows, onRowsChange, className, toolbarStart, toolbarEnd, keysClassName }: Props) {
+export default function Calculator({ initialRows, onRowsChange, className }: Props) {
   const [rows, setRowsState] = useState<Row[]>(() => initialRows?.length ? initialRows : [makeRow()]);
   // The rows as of the last change, read by handlers without waiting for a render.
   const rowsRef = useRef(rows);
@@ -225,9 +222,6 @@ export default function Calculator({ initialRows, onRowsChange, className, toolb
         canRedo={canRedo}
         onUndo={handleUndo}
         onRedo={handleRedo}
-        toolbarStart={toolbarStart}
-        toolbarEnd={toolbarEnd}
-        keysClassName={keysClassName}
       />
     </div>
   );

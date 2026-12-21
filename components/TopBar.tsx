@@ -7,7 +7,6 @@
 
 import { PanelLeft, PanelLeftClose } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Wordmark } from './Sidebar';
 import type { Sidebar } from './useSidebar';
 
 const ICON_BUTTON = 'flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground active:scale-[0.97] transition-[scale,background-color,color] duration-[160ms] ease-[cubic-bezier(0.23,1,0.32,1)] cursor-pointer';
@@ -25,7 +24,7 @@ export default function TopBar({ sidebar }: { sidebar: Sidebar }) {
 
 /** The toggle and the wordmark. The sidebar slides in under them; on phones
  *  the wordmark gives its room to the sheet's title. */
-export function SidebarCorner({ sidebar }: { sidebar: Sidebar }) {
+function SidebarCorner({ sidebar }: { sidebar: Sidebar }) {
   return (
     <div className="fixed left-4 top-4 z-30 flex h-8 items-center gap-2">
       <button aria-label={sidebar.open ? 'Close sidebar' : 'Open sidebar'} title={`${sidebar.open ? 'Close' : 'Open'} sidebar (⌘\\)`}
@@ -36,6 +35,10 @@ export function SidebarCorner({ sidebar }: { sidebar: Sidebar }) {
       <span className="hidden md:contents"><Wordmark /></span>
     </div>
   );
+}
+
+function Wordmark() {
+  return <img src="/brand/formpad-wordmark-dark.svg" alt="formpad" draggable={false} className="h-5 w-auto select-none" />;
 }
 
 /** Two icons in one spot, crossfading. Reduced motion: fade and blur only. */

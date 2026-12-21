@@ -25,13 +25,6 @@ interface Props {
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
-  /** Extra controls at the start and end of the toolbar. The start gets the bar's
-   *  full height and a line after it, so it should be EdgeBar controls; the
-   *  end is centered, with room around it. */
-  toolbarStart?: React.ReactNode;
-  toolbarEnd?: React.ReactNode;
-  /** Classes for the box around the keys, such as a max width in full screen. */
-  keysClassName?: string;
 }
 
 // ── MathQuill helpers ────────────────────────────────────────────────────────
@@ -121,7 +114,7 @@ function Sup({ children }: { children: React.ReactNode }) {
 
 // ── Main component ───────────────────────────────────────────────────────────
 
-export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, onClearHistory, canClear, canUndo, canRedo, onUndo, onRedo, toolbarStart, toolbarEnd, keysClassName }: Props) {
+export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, onClearHistory, canClear, canUndo, canRedo, onUndo, onRedo }: Props) {
   const [tab, setTab] = useState<Tab>('main');
   const [shifted, setShifted] = useState(false);
 
@@ -141,7 +134,6 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
     // control runs the bar's full height, so the tabs' rule and the buttons'
     // hover sit on the line above the keys (components/EdgeBar.tsx).
     <div className="flex items-stretch border-b border-border bg-card [&>*]:shrink-0">
-      {toolbarStart && <>{toolbarStart}<EdgeDivider /></>}
       <EdgeChoice label="Keys" tone="tab" className="px-2.5 sm:px-3" options={['main', 'abc', 'advanced'] as const} value={tab} onChange={setTab} />
 
       {/* ml-auto (not a spacer, which would add a gap) pushes the rest right. */}
@@ -151,7 +143,6 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
       <EdgeButton label="Redo" disabled={!canRedo} onPress={onRedo}><Redo2 size={14} /></EdgeButton>
       <EdgeButton label="Clear all" disabled={!canClear} onPress={onClearHistory}><Trash2 size={14} /></EdgeButton>
 
-      {toolbarEnd && <div className="flex items-center gap-2 px-2">{toolbarEnd}</div>}
     </div>
   );
 
@@ -405,7 +396,7 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
   return (
     <div className="flex flex-col bg-card border-t border-border">
       {toolbar}
-      <div className={cn('w-full', keysClassName)}>
+      <div>
         {tab === 'main'     && mainTab}
         {tab === 'abc'      && abcTab}
         {tab === 'advanced' && advancedTab}

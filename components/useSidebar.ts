@@ -12,11 +12,11 @@
 //   clock, started on the same frame. The calculator's new place is applied at
 //   once and it glides there (FLIP), so nothing is laid out again per frame.
 // - Each starts from where it is on screen, so a toggle mid-motion turns
-//   around. A reversal near the start takes less time (never under `minMs`).
-// - Opening takes `openMs`; closing 80% of it (exits are shorter).
+//   around. A reversal near the start takes less time (never under MIN_MS).
+// - Opening takes OPEN_MS; closing 80% of it (exits are shorter).
 // - Only a toggle moves anything. Resizing past a breakpoint and the like
 //   change the layout at once.
-// - A keyboard toggle is instant, when `keyboardInstant` is set.
+// - A keyboard toggle is instant.
 // - Reduced motion: the panel and scrim fade (by CSS transition), nothing slides.
 //
 // Tailwind v4's translate-x-* and scale-* set the CSS `translate` and `scale`
@@ -27,21 +27,16 @@ import { cn } from '@/lib/utils';
 import { usePreference } from './usePreference';
 
 /** iOS-like drawer curve (Ionic). */
-export const DRAWER_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+const OPEN_MS = 200;
+/** The shortest a reversal near the start may take. */
+const MIN_MS = 120;
 export const SIDEBAR_W = 248;
 /** Wide enough for the sidebar to push the sheet over rather than cover it. */
-export const PUSH_MIN = 1100;
+const PUSH_MIN = 1100;
 
-export type SidebarMode = 'push' | 'overlay';
+type SidebarMode = 'push' | 'overlay';
 export type ToggleSource = 'pointer' | 'keyboard';
-
-export type MotionOptions = {
-  openMs?: number;
-  ease?: string;
-  /** The shortest a reversal near the start may take. */
-  minMs?: number;
-  keyboardInstant?: boolean;
-};
 
 function subscribeReducedMotion(onChange: () => void) {
   const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -56,27 +51,22 @@ function subscribeWidth(onChange: () => void) {
   return () => window.removeEventListener('resize', onChange);
 }
 /** The window's width; 1440 until hydrated. */
-export const useWindowWidth = () =>
+const useWindowWidth = () =>
   useSyncExternalStore(subscribeWidth, () => window.innerWidth, () => 1440);
 
 const parseBoolean = (v: unknown) => (typeof v === 'boolean' ? v : null);
 
-export function useSidebar({ pinnedKey, overlayOnly = false, motion = {} }: {
-  /** Where whether the pushed sidebar was left open is saved. */
-  pinnedKey: string;
-  /** A drawer even on wide windows. */
-  overlayOnly?: boolean;
-  motion?: MotionOptions;
-}) {
+/** `pinnedKey`: where whether the pushed sidebar was left open is saved. */
+export function useSidebar(pinnedKey: string) {
   const width = useWindowWidth();
   const [pinned, setPinned] = usePreference(pinnedKey, parseBoolean, false);
   const [drawer, setDrawer] = useState(false);
-  const mode: SidebarMode = !overlayOnly && width >= PUSH_MIN ? 'push' : 'overlay';
+  const mode: SidebarMode = width >= PUSH_MIN ? 'push' : 'overlay';
   // A drawer left open doesn't come back after a trip through push mode.
   const [modeWas, setModeWas] = useState(mode);
   if (mode !== modeWas) { setModeWas(mode); setDrawer(false); }
   const open = mode === 'push' ? pinned : drawer;
-  const m = useSidebarMotion(open, mode, motion);
+  const m = useSidebarMotion(open, mode);
   const { prepare, panelRef } = m;
 
   // Where focus goes back to when the sidebar closes: what opened it.
@@ -118,8 +108,7 @@ export function useSidebar({ pinnedKey, overlayOnly = false, motion = {} }: {
 
 export type Sidebar = ReturnType<typeof useSidebar>;
 
-function useSidebarMotion(open: boolean, mode: SidebarMode,
-  { openMs = 200, ease = DRAWER_EASE, minMs = 120, keyboardInstant = true }: MotionOptions) {
+function useSidebarMotion(open: boolean, mode: SidebarMode) {
   const reducedMotion = useReducedMotion();
   const panelRef = useRef<HTMLElement>(null);
   const calcRef = useRef<HTMLDivElement>(null);
@@ -134,7 +123,7 @@ function useSidebarMotion(open: boolean, mode: SidebarMode,
     return () => cancelAnimationFrame(id);
   }, [instant]);
 
-  const base = instant ? 0 : openMs;
+  const base = instant ? 0 : OPEN_MS;
   const duration = reducedMotion ? 0 : Math.round(open ? base : base * 0.8);
   const fadeOnly = reducedMotion && !instant;
 
@@ -142,7 +131,7 @@ function useSidebarMotion(open: boolean, mode: SidebarMode,
 
   /** Right before the state change that opens or closes the sidebar: where things are now. */
   const prepare = useCallback((via: ToggleSource) => {
-    setInstant(via === 'keyboard' && keyboardInstant);
+    setInstant(via === 'keyboard');
     const calc = calcRef.current, panel = panelRef.current, scrim = scrimRef.current;
     from.current = calc && panel
       ? {
@@ -151,7 +140,7 @@ function useSidebarMotion(open: boolean, mode: SidebarMode,
           scrim: scrim ? Number(getComputedStyle(scrim).opacity) : 0,
         }
       : null;
-  }, [keyboardInstant]);
+  }, []);
 
   useLayoutEffect(() => {
     const calc = calcRef.current, panel = panelRef.current, start = from.current;
@@ -165,8 +154,8 @@ function useSidebarMotion(open: boolean, mode: SidebarMode,
     if (duration === 0) return;
     const to = open ? 0 : -SIDEBAR_W;
     const time = fadeOnly ? duration
-      : Math.max(Math.min(minMs, duration), duration * Math.abs(to - start.panel) / SIDEBAR_W);
-    const timing = { duration: Math.round(time), easing: ease };
+      : Math.max(Math.min(MIN_MS, duration), duration * Math.abs(to - start.panel) / SIDEBAR_W);
+    const timing = { duration: Math.round(time), easing: EASE };
     const now = document.timeline.currentTime;
     const dx = start.calc - calc.getBoundingClientRect().left;
     if (Math.abs(dx) >= 0.5) {
@@ -176,7 +165,7 @@ function useSidebarMotion(open: boolean, mode: SidebarMode,
     // The panel sits at left 0, so its translate is its left edge.
     panel.animate([{ translate: `${start.panel}px 0` }, { translate: `${to}px 0` }], timing).startTime = now;
     if (scrim) scrim.animate([{ opacity: start.scrim }, { opacity: open ? 1 : 0 }], timing).startTime = now;
-  }, [open, mode, duration, ease, fadeOnly, minMs]);
+  }, [open, mode, duration, fadeOnly]);
 
   // Reduced motion: the panel and scrim fade by CSS transition. Otherwise
   // they have none at all: WAAPI moves them, only on a toggle.
@@ -193,7 +182,7 @@ function useSidebarMotion(open: boolean, mode: SidebarMode,
     /** The toggle icon's crossfade: the same curve, half the time. */
     iconStyle: {
       transitionDuration: `${Math.round((reducedMotion ? base : duration) / 2)}ms`,
-      transitionTimingFunction: ease,
+      transitionTimingFunction: EASE,
     } satisfies React.CSSProperties,
   };
 }

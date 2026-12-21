@@ -19,7 +19,7 @@ import type { Row } from '@/lib/evaluateRows';
 
 export default function AppShell() {
   const sheets = useSheets();
-  const sidebar = useSidebar({ pinnedKey: 'formpad.sidebar.pinned' });
+  const sidebar = useSidebar('formpad.sidebar.pinned');
   const { closeDrawer } = sidebar;
   const column = placeColumn(sidebar.width, sidebar.inset);
   const edges = !column.fills && 'border-x border-border';
@@ -47,7 +47,7 @@ export default function AppShell() {
   return (
     <div className="h-screen w-full overflow-hidden">
       <TopBar sidebar={sidebar} />
-      <SidebarPanel sidebar={sidebar} corner>
+      <SidebarPanel sidebar={sidebar}>
         {sheets && (
           <SheetsSidebar state={sheets} onSelect={select} onAdd={() => add()}
             onRename={sheetActions.rename} onDelete={sheetActions.remove} />
