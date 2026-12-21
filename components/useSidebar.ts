@@ -1,7 +1,6 @@
 'use client';
 
-// The sheets sidebar's state and motion, shared by the app (AppShell) and the
-// lab (app/lab/sidebar), where the motion is tuned.
+// The sheets sidebar's state and motion.
 //
 // State: wide windows push the calculator over and remember whether the
 // sidebar was left open; narrower ones open it as a drawer over a scrim,

@@ -25,8 +25,7 @@ interface Props {
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
-  /** Extra controls at the start and end of the toolbar: the sidebar button,
-   *  and the full-screen button in app/lab/sidebar. The start gets the bar's
+  /** Extra controls at the start and end of the toolbar. The start gets the bar's
    *  full height and a line after it, so it should be EdgeBar controls; the
    *  end is centered, with room around it. */
   toolbarStart?: React.ReactNode;

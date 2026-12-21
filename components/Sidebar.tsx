@@ -1,7 +1,6 @@
 'use client';
 
-// The sidebar's panel and its scrim, driven by useSidebar. Shared by the app
-// (AppShell) and the lab (app/lab/sidebar).
+// The sidebar's panel and its scrim, driven by useSidebar.
 //
 // The panel slides in under the top bar's corner, its top lined up with the
 // bar's. Without the corner, the drawer brings its own wordmark and close
