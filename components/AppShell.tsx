@@ -7,13 +7,13 @@
 // Full screen (⌘⇧F, Esc leaves) hides the top bar and the sidebar: the
 // sidebar becomes a drawer, opened from the keypad's bar or with ⌘\.
 
-import { Fragment, useCallback, useEffect, useState } from 'react';
-import { Maximize2, Minimize2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import Calculator from './Calculator';
-import SheetHeader from './SheetHeader';
+import SheetTitleMenu from './SheetTitleMenu';
 import SheetsSidebar from './SheetsSidebar';
-import { BAR_ICON_BUTTON, SidebarBarButton, SidebarCorner, SidebarPanel } from './Sidebar';
-import { SIDEBAR_W, useSidebar, type ToggleSource } from './useSidebar';
+import { SidebarBarButton, SidebarPanel } from './Sidebar';
+import TopBar from './TopBar';
+import { useSidebar, type ToggleSource } from './useSidebar';
 import { sheetActions, useSheets } from './useSheets';
 import { cn } from '@/lib/utils';
 import { placeColumn } from '@/lib/column';
@@ -26,8 +26,7 @@ export default function AppShell() {
   const sidebar = useSidebar({ pinnedKey: 'formpad.sidebar.pinned', overlayOnly: fullScreen });
   const { closeDrawer } = sidebar;
   const drawerOpen = sidebar.mode === 'overlay' && sidebar.open;
-  const pushed = sidebar.mode === 'push' && sidebar.open;
-  const column = placeColumn(sidebar.width, pushed ? SIDEBAR_W : 0);
+  const column = placeColumn(sidebar.width, sidebar.inset);
   const edges = !column.fills && 'border-x border-border';
 
   const select = useCallback((id: string) => { sheetActions.select(id); closeDrawer(); }, [closeDrawer]);
@@ -55,27 +54,9 @@ export default function AppShell() {
     if (sheetId) sheetActions.setRows(sheetId, rows);
   }, [sheetId]);
 
-  const fullScreenLabel = fullScreen ? 'Exit full screen (Esc)' : 'Full screen (⌘⇧F)';
-  const fullScreenButton = (
-    <button aria-label={fullScreenLabel} title={fullScreenLabel} onClick={() => setFullScreen((on) => !on)} className={BAR_ICON_BUTTON}>
-      {fullScreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-    </button>
-  );
-
   return (
     <div className="h-screen w-full overflow-hidden">
-      {fullScreen ? (
-        // Over the sheet's top right: backed, so rows under it stay readable.
-        <div className="fixed right-3 top-3 z-30 rounded-md bg-background/80 backdrop-blur-sm">{fullScreenButton}</div>
-      ) : (
-        <>
-          {/* The top bar's line, across the window. Under the sidebar, which draws
-              its own (so it slides with it), and under the drawer's scrim. */}
-          <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-[5] h-16 border-b border-border" />
-          <SidebarCorner sidebar={sidebar} />
-          <div className="fixed right-4 top-4 z-30 flex h-8 items-center">{fullScreenButton}</div>
-        </>
-      )}
+      <TopBar sidebar={sidebar} fullScreen={fullScreen} onToggleFullScreen={() => setFullScreen((on) => !on)} />
       <SidebarPanel sidebar={sidebar} corner={!fullScreen}>
         {sheets && (
           <SheetsSidebar state={sheets} onSelect={select} onAdd={() => add()}
@@ -85,26 +66,26 @@ export default function AppShell() {
 
       {/* The stage's padding jumps; the calculator glides (useSidebar). In
           its column it's edged by lines down both sides; filling the pane it
-          runs to the window's edge. */}
+          runs to the window's edge. The top bar's middle, the sheet's title,
+          is part of it, so the title stays centered over the calculator. */}
       <main style={{ paddingLeft: column.left, paddingRight: column.right }} className="h-full">
         <div ref={sidebar.calcRef} className="flex h-full flex-col">
+          {!fullScreen && (
+            <div className="flex h-16 shrink-0 items-center justify-center">
+              {sheet && <SheetTitleMenu key={sheet.id} sheet={sheet} onRename={sheetActions.rename} onDelete={sheetActions.remove} />}
+            </div>
+          )}
           {sheet ? (
-            // A new sheet starts both afresh.
-            <Fragment key={sheet.id}>
-              {!fullScreen && <SheetHeader sheet={sheet} onRename={sheetActions.rename} onDelete={sheetActions.remove} />}
-              <Calculator
-                className={cn('min-h-0 flex-1', edges)}
-                initialRows={sheet.rows}
-                onRowsChange={saveRows}
-                toolbarStart={fullScreen && <SidebarBarButton sidebar={sidebar} />}
-              />
-            </Fragment>
+            <Calculator
+              key={sheet.id}
+              className={cn('min-h-0 flex-1', edges)}
+              initialRows={sheet.rows}
+              onRowsChange={saveRows}
+              toolbarStart={fullScreen && <SidebarBarButton sidebar={sidebar} />}
+            />
           ) : (
-            // Before the sheets load (they live in the browser): their places, so nothing shifts.
-            <>
-              {!fullScreen && <div className="h-16 shrink-0" />}
-              <div aria-hidden className={cn('min-h-0 flex-1', edges)} />
-            </>
+            // Before the sheets load (they live in the browser): its place, so nothing shifts.
+            <div aria-hidden className={cn('min-h-0 flex-1', edges)} />
           )}
         </div>
       </main>

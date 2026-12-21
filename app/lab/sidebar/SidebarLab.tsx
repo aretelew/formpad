@@ -12,7 +12,8 @@ import { useEffect, useState } from 'react';
 import { HelpCircle, Maximize2, Minimize2, Plus, Settings } from 'lucide-react';
 import Calculator from '@/components/Calculator';
 import Segmented from '@/components/Segmented';
-import { SidebarBarButton, SidebarCorner, SidebarPanel } from '@/components/Sidebar';
+import { SidebarBarButton, SidebarPanel } from '@/components/Sidebar';
+import { SidebarCorner } from '@/components/TopBar';
 import { DRAWER_EASE, PUSH_MIN, SIDEBAR_W, useSidebar } from '@/components/useSidebar';
 import { cn } from '@/lib/utils';
 

@@ -111,7 +111,10 @@ export function useSidebar({ pinnedKey, overlayOnly = false, motion = {} }: {
     return () => window.removeEventListener('keydown', onKey);
   }, [toggle, closeDrawer, mode, open]);
 
-  return { width, mode, open, toggle, closeDrawer, ...m };
+  /** The room it takes from the page's left: its width when it pushes, else none. */
+  const inset = mode === 'push' && open ? SIDEBAR_W : 0;
+
+  return { width, mode, open, inset, toggle, closeDrawer, ...m };
 }
 
 export type Sidebar = ReturnType<typeof useSidebar>;

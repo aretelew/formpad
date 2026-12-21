@@ -1,7 +1,8 @@
 'use client';
 
-// The top bar's middle: the sheet's title, centered over the calculator, so it
-// moves with it. It opens the sheet's menu: rename it here, or delete it.
+// The sheet's title in the top bar. It opens the sheet's menu: rename it in
+// place, or delete it. Its width is at most half the bar it sits in, clear of
+// the corner and the controls on the right.
 
 import { useState } from 'react';
 import { Menu } from '@base-ui/react/menu';
@@ -9,7 +10,7 @@ import { ChevronDown } from 'lucide-react';
 import type { Sheet } from '@/lib/sheets';
 import { DeleteSheetDialog, RenameField, SheetMenuPopup, SheetTitle } from './SheetMenu';
 
-export default function SheetHeader({ sheet, onRename, onDelete }: {
+export default function SheetTitleMenu({ sheet, onRename, onDelete }: {
   sheet: Sheet;
   onRename: (id: string, name: string) => void;
   onDelete: (id: string) => void;
@@ -18,8 +19,7 @@ export default function SheetHeader({ sheet, onRename, onDelete }: {
   const [deleting, setDeleting] = useState(false);
 
   return (
-    // At most half the bar: clear of the corner and the controls on the right.
-    <div className="flex h-16 shrink-0 items-center justify-center">
+    <>
       {renaming ? (
         <RenameField sheet={sheet} className="h-8 w-64 max-w-[50%] px-2 text-center text-sm"
           onDone={(name) => { if (name !== null) onRename(sheet.id, name); setRenaming(false); }} />
@@ -36,6 +36,6 @@ export default function SheetHeader({ sheet, onRename, onDelete }: {
         </Menu.Root>
       )}
       <DeleteSheetDialog sheet={deleting ? sheet : null} onDelete={onDelete} onClose={() => setDeleting(false)} />
-    </div>
+    </>
   );
 }

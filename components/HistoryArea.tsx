@@ -23,9 +23,8 @@ interface Props {
 export default function HistoryArea({ entries, onCommit, onLiveChange, onDelete, onFocus, onNavigate, onSwitchForm, registerField }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  // The rows fill the area, so the top one meets the top bar's line or has
-  // scrolled under it.
-  const [full, setFull] = useState(false);
+  // The rows fill the area: the top one is at its top edge or scrolled past it.
+  const [filled, setFilled] = useState(false);
 
   useEffect(() => {
     const container = containerRef.current, content = contentRef.current;
@@ -33,7 +32,7 @@ export default function HistoryArea({ entries, onCommit, onLiveChange, onDelete,
     const observer = new ResizeObserver((entries) => {
       // New or taller rows scroll into view; resizing the window doesn't scroll.
       if (entries.some((entry) => entry.target === content)) container.scrollTop = container.scrollHeight;
-      setFull(content.offsetHeight >= container.clientHeight);
+      setFilled(content.offsetHeight >= container.clientHeight);
     });
     observer.observe(content);
     observer.observe(container);
@@ -41,12 +40,12 @@ export default function HistoryArea({ entries, onCommit, onLiveChange, onDelete,
   }, []);
 
   return (
-    // Once full, rows fade out under the top bar's line, and the top row's own
-    // line, which would double it, goes.
+    // Once filled, rows fade out at the top edge, and the top row's line goes:
+    // the edge has its own (the top bar's), which it would double.
     <div ref={containerRef} className={cn('flex-1 overflow-y-auto flex flex-col gap-0 min-h-0',
-      full && '[mask-image:linear-gradient(to_bottom,transparent_2px,black_24px)]')}>
+      filled && '[mask-image:linear-gradient(to_bottom,transparent_2px,black_24px)]')}>
       <div className="flex-1" />
-      <div ref={contentRef} className={cn('flex flex-col', full && '[&>:first-child]:border-t-transparent')}>
+      <div ref={contentRef} className={cn('flex flex-col', filled && '[&>:first-child]:border-t-transparent')}>
         {entries.map((entry) => (
           <HistoryRow
             key={entry.id}
