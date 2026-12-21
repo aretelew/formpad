@@ -141,7 +141,7 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
       <EdgeDivider />
       <EdgeButton label="Undo" disabled={!canUndo} onPress={onUndo}><Undo2 size={14} /></EdgeButton>
       <EdgeButton label="Redo" disabled={!canRedo} onPress={onRedo}><Redo2 size={14} /></EdgeButton>
-      <EdgeButton label="Clear all" disabled={!canClear} onPress={onClearHistory}><Trash2 size={14} /></EdgeButton>
+      <EdgeButton label="Clear all" tone="danger" disabled={!canClear} onPress={onClearHistory}><Trash2 size={14} /></EdgeButton>
     </div>
   );
 

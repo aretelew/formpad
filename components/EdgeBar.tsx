@@ -101,16 +101,25 @@ export function EdgeChoice<T extends string>({ label, options, labels, value, on
   );
 }
 
-/** An icon button the bar's full height; on hover a gray rule shows on the
- *  edge under it, and stays while `active` (what it opened is open). Greyed
- *  out while `disabled`. */
-export function EdgeButton({ label, active, onPress, className, children, ...attrs }: {
+/** How each kind of button lights up on hover: its icon and its rule. */
+const BUTTON_TONES = {
+  plain: { hover: 'enabled:hover:text-foreground', rule: 'bg-muted-foreground' },
+  /** For a button that throws work away. */
+  danger: { hover: 'enabled:hover:text-destructive', rule: 'bg-destructive' },
+};
+
+/** An icon button the bar's full height; on hover a rule in its tone shows
+ *  on the edge under it, and stays while `active` (what it opened is open).
+ *  Greyed out while `disabled`. */
+export function EdgeButton({ label, active, tone = 'plain', onPress, className, children, ...attrs }: {
   label: string;
   active?: boolean;
+  tone?: keyof typeof BUTTON_TONES;
   onPress: () => void;
   className?: string;
   children: React.ReactNode;
 } & Pick<React.ButtonHTMLAttributes<HTMLButtonElement>, 'title' | 'disabled' | 'aria-expanded' | 'aria-controls'>) {
+  const t = BUTTON_TONES[tone];
   return (
     <button
       aria-label={label}
@@ -120,12 +129,13 @@ export function EdgeButton({ label, active, onPress, className, children, ...att
       className={cn(
         'group relative flex items-center justify-center w-8 sm:w-9 self-stretch',
         active ? 'text-foreground' : 'text-muted-foreground',
-        'enabled:hover:text-foreground enabled:cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed',
+        t.hover,
+        'enabled:cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed',
         className,
       )}
     >
       {children}
-      <span aria-hidden className={cn(RULE, 'inset-x-2 bg-muted-foreground', active ? 'opacity-100' : 'opacity-0 group-enabled:group-hover:opacity-100')} />
+      <span aria-hidden className={cn(RULE, 'inset-x-2', t.rule, active ? 'opacity-100' : 'opacity-0 group-enabled:group-hover:opacity-100')} />
     </button>
   );
 }
