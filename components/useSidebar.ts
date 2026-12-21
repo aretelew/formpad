@@ -120,7 +120,7 @@ export function useSidebar({ pinnedKey, overlayOnly = false, motion = {} }: {
 export type Sidebar = ReturnType<typeof useSidebar>;
 
 function useSidebarMotion(open: boolean, mode: SidebarMode,
-  { openMs = 300, ease = DRAWER_EASE, minMs = 120, keyboardInstant = true }: MotionOptions) {
+  { openMs = 200, ease = DRAWER_EASE, minMs = 120, keyboardInstant = true }: MotionOptions) {
   const reducedMotion = useReducedMotion();
   const panelRef = useRef<HTMLElement>(null);
   const calcRef = useRef<HTMLDivElement>(null);
