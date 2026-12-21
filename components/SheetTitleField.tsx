@@ -20,8 +20,8 @@ export default function SheetTitleField({ sheet, onRename }: {
   // At most half the bar: clear of the corner.
   if (renaming) {
     return (
-      <span className="flex max-w-[50%] justify-center">
-        <RenameField sheet={sheet} fit className={TITLE_BOX}
+      <span className="flex max-w-[50%]">
+        <RenameField sheet={sheet} className={TITLE_BOX}
           onDone={(name) => { if (name !== null) onRename(sheet.id, name); setRenaming(false); }} />
       </span>
     );

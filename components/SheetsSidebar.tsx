@@ -40,7 +40,7 @@ export default function SheetsSidebar({ state, onSelect, onAdd, onRename, onDele
               {group.sheets.map((sheet) => (
                 <li key={sheet.id}>
                   {editing === sheet.id ? (
-                    <RenameField sheet={sheet} className={cn(ROW_BOX, 'w-full')}
+                    <RenameField sheet={sheet} className={ROW_BOX}
                       onDone={(name) => { if (name !== null) onRename(sheet.id, name); setEditing(null); }} />
                   ) : (
                     <SheetRow sheet={sheet} current={sheet.id === state.currentId}
