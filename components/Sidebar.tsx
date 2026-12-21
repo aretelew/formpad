@@ -65,7 +65,7 @@ export function SidebarPanel({ sidebar, corner, children }: { sidebar: Sidebar; 
         aria-label="Sheets sidebar"
         inert={!sidebar.open}
         style={{ width: SIDEBAR_W, ...sidebar.fadeStyle }}
-        className={cn('fixed inset-y-0 left-0 z-20 flex flex-col overflow-hidden border-r border-border bg-[#171717] text-sm', sidebar.panelClass)}
+        className={cn('fixed inset-y-0 left-0 z-20 flex flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sm', sidebar.panelClass)}
       >
         {corner ? (
           <div className="h-16 shrink-0" />

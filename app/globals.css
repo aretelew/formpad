@@ -211,24 +211,26 @@ body {
 .dark {
   /* Native controls, such as scrollbars, draw dark too. */
   color-scheme: dark;
-  /* Calculator palette mapped onto shadcn tokens */
-  --background: #1a1a1a;
+  /* Calculator palette mapped onto shadcn tokens: Graphite, cool near-blacks.
+     The sheet, its rows and the keypad's tray are one surface (--background,
+     --card); the keys and the sidebar step up and down from it. */
+  --background: #17171a;
   --foreground: #eeeeee;
-  --card: #252525;
+  --card: #17171a;
   --card-foreground: #eeeeee;
   --popover: #252525;
   --popover-foreground: #eeeeee;
   --hint: #222222;
   --primary: #2b7fff;
   --primary-foreground: #ffffff;
-  --secondary: #2f2f2f;
+  --secondary: #232328;
   --secondary-foreground: #eeeeee;
   --muted: #2f2f2f;
   --muted-foreground: #999999;
   --accent: #2f2f2f;
   --accent-foreground: #eeeeee;
   --destructive: oklch(0.704 0.191 22.216);
-  --border: #333333;
+  --border: #25252a;
   --input: #333333;
   --ring: #2b7fff;
   --chart-1: oklch(0.87 0 0);
@@ -236,13 +238,13 @@ body {
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --sidebar: #252525;
+  --sidebar: #141416;
   --sidebar-foreground: #eeeeee;
   --sidebar-primary: #2b7fff;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #2f2f2f;
   --sidebar-accent-foreground: #eeeeee;
-  --sidebar-border: #333333;
+  --sidebar-border: #25252a;
   --sidebar-ring: #2b7fff;
 }
 
