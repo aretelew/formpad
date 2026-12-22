@@ -15,6 +15,7 @@ import { makeSheetId } from '@/lib/sheets';
 import { createAccountSync, type AccountSync, type SignOutResult } from '@/lib/sync/account';
 import { createSyncEngine, type SyncEngine, type SyncPhase } from '@/lib/sync/engine';
 import { needsPush, notSavedReason } from '@/lib/sync/record';
+import { forgetPlan } from './usePlan';
 import { getStore } from './useSheets';
 import { toast } from './Toast';
 
@@ -138,6 +139,7 @@ export function answerImport(add: boolean) {
 export async function signOut(evenIfUnsaved: boolean): Promise<SignOutResult> {
   if (!account) return { status: 'done' };
   const result = await account.signOut(async () => (await createClient().auth.signOut()).error?.message ?? null, evenIfUnsaved);
+  if (result.status === 'done') forgetPlan();
   refresh();
   return result;
 }

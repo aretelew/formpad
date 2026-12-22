@@ -10,12 +10,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { Database } from '@/lib/supabase/database.types';
-import { usePreference } from './usePreference';
+import { setPreference, usePreference } from './usePreference';
 
-export type Plan = Database['public']['Functions']['my_plan']['Returns'][number];
+type Plan = Database['public']['Functions']['my_plan']['Returns'][number];
 
 /** The account's plan and how much of it is used (docs/database.md, my_plan). null: couldn't ask. */
-export async function loadPlan(): Promise<Plan | null> {
+async function loadPlan(): Promise<Plan | null> {
   const { data } = await createClient().rpc('my_plan');
   return data?.[0] ?? null;
 }
@@ -38,36 +38,33 @@ function parseSaved(v: unknown): Saved | null {
   return valid ? { userId, plan: plan! } : null;
 }
 
+/** Part of signing out (sheetSync.ts): nothing of the account's stays on the device. */
+export const forgetPlan = () => setPreference(SAVED_KEY, null);
+
 export function usePlan(userId: string) {
   const [saved, setSaved] = usePreference<Saved | null>(SAVED_KEY, parseSaved, null);
   const [failed, setFailed] = useState(false);
   const askedAt = useRef(-Infinity);
-  const signedOut = useRef(false);
 
   /** Asks for the plan in the background, unless that was just done. */
   const refresh = useCallback(async () => {
     if (performance.now() - askedAt.current < FRESH_MS) return;
     askedAt.current = performance.now();
     const next = await loadPlan();
-    if (signedOut.current) return;
+    // Signed out meanwhile, maybe in another tab: a late answer mustn't be saved after forgetPlan.
+    const { data } = await createClient().auth.getSession();
+    if (data.session?.user.id !== userId) return;
     setFailed(next === null);
     if (!next) {
       // What was last known stays, and the next chance asks again.
       askedAt.current = -Infinity;
       return;
     }
-    const { plan, rank, max_sheets, sheet_count } = next;
-    setSaved({ userId, plan: { plan, rank, max_sheets, sheet_count } });
+    setSaved({ userId, plan: next });
   }, [userId, setSaved]);
-
-  /** Signed out: nothing of the account's stays on the device, a late answer included. */
-  const forget = useCallback(() => {
-    signedOut.current = true;
-    setSaved(null);
-  }, [setSaved]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
   const plan: PlanUsage = saved?.userId === userId ? saved.plan : failed ? 'unknown' : 'loading';
-  return { plan, refresh, forget };
+  return { plan, refresh };
 }

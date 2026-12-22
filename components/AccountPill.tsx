@@ -49,7 +49,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
   const sync = useSyncState();
   const status = describeSync(sync);
   const emailText = useCutOff<HTMLSpanElement>(email);
-  const { plan, refresh: refreshPlan, forget: forgetPlan } = usePlan(userId);
+  const { plan, refresh: refreshPlan } = usePlan(userId);
   /** How many sheets signing out would lose, while the warning is up. */
   const [unsaved, setUnsaved] = useState<number | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -58,7 +58,6 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
     setLeaving(true);
     const result = await signOut(evenIfUnsaved);
     setLeaving(false);
-    if (result.status === 'done') forgetPlan();
     setUnsaved(result.status === 'unsaved' ? result.count : null);
     if (result.status === 'failed') toast(`Couldn’t sign out: ${result.message}`);
   }
