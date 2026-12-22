@@ -1,8 +1,8 @@
 'use client';
 
 // Creating an account, and resetting a password (app/(auth)/sign-up and
-// reset-password): an email address, then the code sent to it, then a password.
-// The code proves the address is theirs, and signs them in.
+// reset-password): an email address, then the code sent to it, then a password,
+// typed twice. The code proves the address is theirs, and signs them in.
 //
 // The two differ only in wording and in whether a new address gets an account.
 // Signing up with an address that already has one sets that account's password.
@@ -80,12 +80,15 @@ function EmailStep({ signingUp, initialEmail, onSent }: {
 function PasswordStep({ signingUp, email }: { signingUp: boolean; email: string }) {
   const router = useRouter();
   const [password, setPasswordText] = useState('');
+  const [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState(false);
   const problems = useFieldProblems();
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy || !problems.check(e.currentTarget)) return;
+    if (busy) return;
+    const mismatch = confirmation === password ? null : 'The passwords don’t match.';
+    if (!problems.check(e.currentTarget, { 'confirm-password': mismatch })) return;
     setBusy(true);
     const failure = await setPassword(password);
     if (failure) {
@@ -104,7 +107,11 @@ function PasswordStep({ signingUp, email }: { signingUp: boolean; email: string 
       <input type="email" name="email" autoComplete="username" value={email} readOnly hidden />
       <Field label="Password" name="password" type="password" autoFocus autoComplete="new-password"
         minLength={MIN_PASSWORD} hint={`At least ${MIN_PASSWORD} characters.`}
-        value={password} onText={setPasswordText} problems={problems} />
+        value={password} problems={problems}
+        // Either one may be the typo, so changing this one settles the other too.
+        onText={(text) => { problems.clear('confirm-password'); setPasswordText(text); }} />
+      <Field label="Confirm password" name="confirm-password" type="password" autoComplete="new-password"
+        value={confirmation} onText={setConfirmation} problems={problems} />
       <Submit busy={busy} busyLabel="Saving…">{signingUp ? 'Create account' : 'Save password'}</Submit>
     </form>
   );

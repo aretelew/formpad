@@ -18,14 +18,16 @@ export function useFieldProblems() {
 
   /** Flags the fields that are empty or malformed, by the inputs' own rules
    *  (required, type, minLength), and focuses the first. True if there are none.
+   *  `also` has what else is wrong, by field: said if the field passes its own rules.
    *  The form needs noValidate, or the browser's own bubbles come first. */
-  function check(form: HTMLFormElement): boolean {
-    const bad = [...form.querySelectorAll('input')].filter((input) => !input.validity.valid);
+  function check(form: HTMLFormElement, also: Record<string, string | null> = {}): boolean {
+    const bad = [...form.querySelectorAll('input')].filter((input) => !input.validity.valid || also[input.name]);
     if (bad.length === 0) {
       setProblems(new Map());
       return true;
     }
-    flag(new Map(bad.map((input) => [input.name, input.validity.typeMismatch ? BAD_EMAIL : null])));
+    flag(new Map(bad.map(({ name, validity }) =>
+      [name, validity.typeMismatch ? BAD_EMAIL : validity.valid ? also[name] : null])));
     bad[0].focus({ preventScroll: true });
     return false;
   }
