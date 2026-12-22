@@ -176,13 +176,14 @@ function useSidebarMotion(open: boolean, mode: SidebarMode) {
   const shown = open ? 'opacity-100' : 'pointer-events-none opacity-0';
 
   return {
-    panelRef, calcRef, scrimRef, prepare, reducedMotion,
+    panelRef, calcRef, scrimRef, prepare,
     panelClass: fadeOnly ? shown : cn('will-change-[translate]', open ? 'translate-x-0' : '-translate-x-full'),
     scrimClass: shown,
     fadeStyle,
-    /** The toggle icon's crossfade: the same curve, half the time. */
-    iconStyle: {
-      transitionDuration: `${Math.round((reducedMotion ? base : duration) / 2)}ms`,
+    /** The toggle's arrow turning around, along with the panel. */
+    arrowStyle: {
+      transitionProperty: 'rotate',
+      transitionDuration: `${duration}ms`,
       transitionTimingFunction: EASE,
     } satisfies React.CSSProperties,
   };
