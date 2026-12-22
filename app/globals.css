@@ -271,3 +271,22 @@ body {
 @keyframes solve-pending-in {
   from { opacity: 0; }
 }
+
+/* A short shake for a field that was left empty or got a wrong answer
+   (components/auth/useFieldProblems.ts). Two of the same, taken in turns: switching
+   from one to the other replays it on a field that is already red. */
+.shake-odd { animation: shake-odd 0.18s cubic-bezier(0.23, 1, 0.32, 1); }
+.shake-even { animation: shake-even 0.18s cubic-bezier(0.23, 1, 0.32, 1); }
+@keyframes shake-odd {
+  25% { transform: translateX(-3px); }
+  55% { transform: translateX(3px); }
+  80% { transform: translateX(-1px); }
+}
+@keyframes shake-even {
+  25% { transform: translateX(-3px); }
+  55% { transform: translateX(3px); }
+  80% { transform: translateX(-1px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shake-odd, .shake-even { animation: none; }
+}
