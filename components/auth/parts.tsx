@@ -90,9 +90,15 @@ export function Submit({ busy, busyLabel, children }: { busy: boolean; busyLabel
   );
 }
 
+/** Off until Google is set up in the hosted Supabase project (Authentication,
+ *  Providers). Without that, its button only leads to an error. */
+const GOOGLE_IS_SET_UP: boolean = false;
+
 /** "or", and the way in through Google. `onProblem` hears what went wrong, or
  *  null as it starts. */
 export function OrGoogle({ onProblem }: { onProblem: (problem: string | null) => void }) {
+  if (!GOOGLE_IS_SET_UP) return null;
+
   async function go() {
     onProblem(null);
     onProblem(await signInWithGoogle());

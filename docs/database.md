@@ -21,7 +21,7 @@ A local copy of the whole project runs in Docker (Colima on macOS: `colima start
 - `supabase start` starts it; `supabase stop` stops it and keeps the data.
 - `npm run dev:local` runs the app against it. `npm run dev` uses `.env.local`, the hosted project. Restart the dev server to switch: Next inlines the two `NEXT_PUBLIC_` values when it compiles.
 - The emails with sign-up and password reset codes don't leave your machine: read them in Mailpit at http://127.0.0.1:55324. Their template is `supabase/templates/code.html`; restart the stack after changing it. The hosted project has its own copy, under Authentication > Emails ("Confirm signup" and "Magic link").
-- Google sign-in isn't set up locally, so its button fails there.
+- Google sign-in isn't set up, so its button is hidden (`GOOGLE_IS_SET_UP` in `components/auth/parts.tsx`).
 - Studio (tables, SQL, auth users) is at http://127.0.0.1:55323.
 - `supabase db reset` rebuilds the database from `supabase/migrations/`, wiping its data. Do this after a migration file changes or when the local schema looks wrong.
 - `supabase test db` runs the pgTAP tests in `supabase/tests/`.
