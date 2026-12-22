@@ -5,7 +5,7 @@
 //
 // These pages are static, so links to them prefetch them whole and open at
 // once. Keep them so: what depends on the request, such as sending away someone
-// already signed in, is proxy.ts's (lib/supabase/proxy.ts).
+// already signed in, is proxy.ts's.
 
 import Link from 'next/link';
 import { FOCUS } from '@/components/auth/focus';

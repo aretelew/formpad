@@ -54,9 +54,9 @@ function subscribeWidth(onChange: () => void) {
   window.addEventListener('resize', onChange);
   return () => window.removeEventListener('resize', onChange);
 }
-/** The window's width; null until hydrated. */
+/** The window's width; 0 until hydrated. */
 const useWindowWidth = () =>
-  useSyncExternalStore(subscribeWidth, () => window.innerWidth, () => null);
+  useSyncExternalStore(subscribeWidth, () => window.innerWidth, () => 0);
 
 const parseBoolean = (v: unknown) => (typeof v === 'boolean' ? v : null);
 
@@ -66,15 +66,13 @@ export function useSidebar() {
   const [drawer, setDrawer] = useState(false);
   // Until hydrated, a closed drawer: where the pushed sidebar is open, CSS
   // shows it (lib/pinnedSidebar.ts), as only the browser knows if it is.
-  const mode: SidebarMode = width !== null && width >= PUSH_MIN ? 'push' : 'overlay';
+  const mode: SidebarMode = width >= PUSH_MIN ? 'push' : 'overlay';
   // A drawer left open doesn't come back after a trip through push mode.
   const [modeWas, setModeWas] = useState(mode);
   if (mode !== modeWas) { setModeWas(mode); setDrawer(false); }
   const open = mode === 'push' ? pinned : drawer;
-  // Before the motion, which measures where this puts things. Until hydrated,
-  // `pinned` isn't what was saved, and the script in the head has marked it.
-  const hydrated = width !== null;
-  useLayoutEffect(() => { if (hydrated) markPinned(pinned); }, [hydrated, pinned]);
+  // Before the motion, which measures where this puts things.
+  useLayoutEffect(() => { if (mode === 'push') markPinned(pinned); }, [mode, pinned]);
   const m = useSidebarMotion(open, mode);
   const { prepare, panelRef } = m;
 
