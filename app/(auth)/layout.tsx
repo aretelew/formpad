@@ -2,6 +2,10 @@
 // sits where the app's top bar has it (components/TopBar.tsx), and leads there.
 // The top offset is fixed, rather than each form centered, so the title stays
 // put from one screen to the next, whatever their heights.
+//
+// These pages are static, so links to them prefetch them whole and open at
+// once. Keep them so: what depends on the request, such as sending away someone
+// already signed in, is proxy.ts's (lib/supabase/proxy.ts).
 
 import Link from 'next/link';
 import { FOCUS } from '@/components/auth/focus';

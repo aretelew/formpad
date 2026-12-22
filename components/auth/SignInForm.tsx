@@ -2,7 +2,7 @@
 
 // Signing in, with an email and password or with Google (app/(auth)/sign-in).
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { FOCUS } from './focus';
@@ -11,13 +11,18 @@ import { signInWithPassword } from './requests';
 import { useFieldProblems } from './useFieldProblems';
 import { useLeaveOnceSignedIn } from './useLeaveOnceSignedIn';
 
-export default function SignInForm({ initialError }: { initialError: string | null }) {
+export default function SignInForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(initialError);
+  const [error, setError] = useState<string | null>(null);
   const problems = useFieldProblems();
   useLeaveOnceSignedIn();
+  // Back from a Google sign-in that failed (app/auth/callback/route.ts). Read
+  // here, not by the page, which is static.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('auth_error')) setError('That didn’t sign you in. Try again.');
+  }, []);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
