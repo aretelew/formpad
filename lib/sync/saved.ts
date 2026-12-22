@@ -2,7 +2,7 @@
 // records (lib/sheetStorage.ts does the storing).
 
 import { isEmptySheet, isUuid, parseRow, parseSheet, parseSheets, uuidFromBytes } from '../sheets';
-import type { Row } from '../evaluateRows';
+import type { Row } from '../rows';
 import { newRecord, type Content, type SheetRecord } from './record';
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;

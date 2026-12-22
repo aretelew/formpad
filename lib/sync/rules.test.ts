@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Row } from '../evaluateRows';
+import type { Row } from '../rows';
 import { isUuid, serializeSheets, type Sheet } from '../sheets';
 import { contentOf, isDirty, isKept, isRejected, needsPush, newRecord, notSavedReason, sheetCount, unsavedCount, withContent, type Content, type Records, type SheetRecord } from './record';
 import { joinRecords, merge3, type SyncContext } from './merge';

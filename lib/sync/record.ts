@@ -8,7 +8,7 @@
 // while a push is on its way.
 
 import { isEmptySheet, sameRows, MAX_LATEX, MAX_ROWS, type Sheet } from '../sheets';
-import type { Row } from '../evaluateRows';
+import type { Row } from '../rows';
 
 /** What the two sides can disagree about. */
 export type Content = { name: string | null; rows: Row[]; deleted: boolean; updatedAt: number };

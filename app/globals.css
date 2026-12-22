@@ -263,13 +263,47 @@ body {
   }
 }
 
-/* A solve waiting on Giac with nothing to show yet: "= …" fades in only after
-   a wait long enough to notice, so a quick answer never flashes it. */
-.solve-pending {
-  animation: solve-pending-in 0.2s ease 0.3s both;
+/* A result being worked out (components/ResultView.tsx): the last one fades,
+   then gives way to the spinner, only once the wait is long enough to notice,
+   so a quick answer never flashes either. */
+.result-stale {
+  animation:
+    result-stale-fade 0.15s ease 0.1s forwards,
+    result-stale-out 0.1s ease 0.3s forwards;
 }
-@keyframes solve-pending-in {
-  from { opacity: 0; }
+@keyframes result-stale-fade {
+  to { opacity: 0.5; }
+}
+@keyframes result-stale-out {
+  from { opacity: 0.5; }
+  to { opacity: 0; visibility: hidden; }
+}
+.result-pending {
+  animation: result-pending-in 0.2s ease 0.3s both;
+}
+@keyframes result-pending-in {
+  from { opacity: 0; visibility: hidden; }
+}
+/* With no last result to stand in, it takes no room from the input until it
+   shows: its own width, and the row's gap before it. */
+.result-room {
+  animation: result-room 0s 0.3s backwards;
+}
+@keyframes result-room {
+  from { margin-left: calc(-1em - 0.5rem); }
+}
+
+/* A step for each of its 12 spokes (components/Spinner.tsx). With reduced
+   motion the ring stays still and pulses instead. */
+.spinner { animation: spinner-turn 1s steps(12) infinite; }
+@keyframes spinner-turn {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: spinner-pulse 0.8s ease-in-out infinite alternate; }
+}
+@keyframes spinner-pulse {
+  to { opacity: 0.4; }
 }
 
 /* A short shake for a field that was left empty or got a wrong answer

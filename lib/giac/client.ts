@@ -2,6 +2,7 @@
 // request with no answer yet is sent off; the answer, when it comes, is kept
 // and announced (subscribeToGiac), so the rows are evaluated again and find it.
 
+import { RecentMap } from '../remembered';
 import type { GiacAnswer, GiacFault, GiacReply, GiacRequest } from './engine';
 
 /** Why Giac gave no answer (GiacFault), as an error a backend's run rejects with. */
@@ -24,26 +25,19 @@ export type GiacBackend = { run(request: GiacRequest): Promise<string | null> };
 // Giac's answers, by request: the same request always gets the same answer,
 // and so does one that crashed Giac. Typing asks about every equation on the
 // way to the finished one, so only the latest are kept.
-const MAX_ANSWERS = 1000;
-const answers = new Map<string, GiacAnswer>();
+const answers = new RecentMap<GiacAnswer>(1000);
 // Requests Giac didn't load or got stuck on, which are asked again after a
 // while: a dropped connection is no answer.
 const RETRY_AFTER_MS = 5_000;
 const failures = new Map<string, { answer: GiacAnswer; at: number }>();
 const asked = new Set<string>();
 
-let version = 0;
 const listeners = new Set<() => void>();
 
 /** Calls `listener` whenever an answer arrives; returns the unsubscribe. */
 export function subscribeToGiac(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
-}
-
-/** Changes with every answer that arrives. */
-export function giacVersion(): number {
-  return version;
 }
 
 /** Giac's answer to `request`, or why it gave none, if that has come; else null, having asked for it. */
@@ -80,12 +74,10 @@ export function askGiac(request: GiacRequest): GiacAnswer | null {
 
 function remember(key: string, answer: GiacAnswer) {
   answers.set(key, answer);
-  if (answers.size > MAX_ANSWERS) answers.delete(answers.keys().next().value!);
   failures.delete(key);
 }
 
 function announce() {
-  version++;
   listeners.forEach((listener) => listener());
 }
 

@@ -17,7 +17,7 @@
 // Signed in, the sheets are also kept in the account: lib/sync/record.ts holds what
 // each one needs for that, beside the Sheet itself.
 
-import { makeRow, type Row } from './evaluateRows';
+import { makeRow, type Row } from './rows';
 
 export type Sheet = {
   id: string;

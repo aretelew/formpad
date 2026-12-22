@@ -5,7 +5,7 @@
 // them as a new sheet, "… (conflict copy)".
 
 import { clipName, isEmptySheet, sheetPreview, MAX_NAME, type Sheet } from '../sheets';
-import type { Row } from '../evaluateRows';
+import type { Row } from '../rows';
 import { latexToTitle, type TitleNode } from '../latexText';
 import { contentOf, isDirty, newRecord, sameContent, sameDoc, withContent, type Content, type SheetRecord } from './record';
 

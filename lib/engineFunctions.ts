@@ -4,20 +4,20 @@ import { isExpression, isFunction, isString, isSymbol, type ComputeEngine, type 
 import { DESMOS_FUNCTIONS, LIST_PARAMS } from './desmosFunctions';
 import { askGiac } from './giac/client';
 import { hasDecimal } from './exactForm';
-import { readSolution, rootExpression, solveCommand, SOLVE_FAILURES, type SolveFailure } from './giac/solve';
+import { readSolution, rootExpression, solveCommand, SOLVE_FAILURES, type FailureReason } from './giac/solve';
 
 // A solve() with no roots to give evaluates to an error the CE carries
 // through whatever contains it (solve(…)+1) to the result's errors: PENDING
 // while it waits for Giac, or the reason it failed. solveStatus reads them.
 const PENDING = 'formpad-giac-pending';
 const FAILED = 'formpad-solve-failed:';
-const failedSolve = (ce: ComputeEngine, reason: SolveFailure) => ce.error(`${FAILED}${reason}`);
+const failedSolve = (ce: ComputeEngine, reason: FailureReason) => ce.error(`${FAILED}${reason}`);
 
 /**
  * Whether a solve in a result's `errors` is still waiting for Giac
  * ('pending'), and if not, why the first that failed did; null for neither.
  */
-export function solveStatus(errors: readonly Expression[]): 'pending' | SolveFailure | null {
+export function solveStatus(errors: readonly Expression[]): 'pending' | FailureReason | null {
   const messages = errors.flatMap((error) => (isFunction(error) && isString(error.op1) ? [error.op1.string] : []));
   if (messages.includes(PENDING)) return 'pending';
   for (const message of messages) {

@@ -1,40 +1,6 @@
-import { evaluateLatex, symbolName, type Value, type Variables } from './computeEngine';
+import { evaluateLatex, symbolName, unknownsOf, type Evaluate, type Value, type Variables } from './computeEngine';
 import type { Modes } from './modes';
-import type { SolveFailure } from './giac/solve';
-
-/** A row of the calculator: what the user typed. */
-export type Row = {
-  id: number;
-  latex: string;
-  /**
-   * Entered with ↵ at least once: its failures show as errors, not as a
-   * blank result. Input that is only unfinished (`2+`) is never an error.
-   */
-  committed: boolean;
-};
-
-/** A new, empty row. */
-export function makeRow(): Row {
-  return { id: Date.now() + Math.floor(Math.random() * 1e6), latex: '', committed: false };
-}
-
-export type RowResult = {
-  /** LaTeX shown after "=", or '' for none. */
-  result: string;
-  /** 'pending': a solve still waiting for Giac, with no result yet. */
-  source: 'ce' | 'error' | 'undefined' | 'pending' | '';
-  /** Set on an error from a solve that found no roots: why. */
-  reason?: SolveFailure;
-  /**
-   * Set only on a row with both an exact form and a decimal to show (5/6 and
-   * 0.8333333333), which can switch between them: whether `result` is the
-   * exact form.
-   */
-  showsExact?: boolean;
-};
-
-/** Ids of the rows switched to the form the number format doesn't pick. */
-export type Switched = ReadonlySet<number>;
+import type { Row, RowResult, Switched } from './rows';
 
 const NONE_SWITCHED: Switched = new Set();
 
@@ -43,7 +9,15 @@ const ANS_LATEX = '\\operatorname{ans}';
 // `a=3` or `x_{1}=2`: a name, then a value.
 const DEFINITION = /^\s*([a-zA-Z](?:_\{[a-zA-Z0-9]+\}|_[a-zA-Z0-9])?)\s*=([^=]+)$/;
 
-type Outcome = { result: RowResult; value: Value | null; defines?: string };
+// What stands for the value of a row that has none yet:
+// it is still being worked out, so the rows that use it are pending too;
+const PENDING = Symbol('pending');
+// or it uses a definition that takes another round to settle.
+const UNSETTLED = Symbol('unsettled');
+
+type Waiting = typeof PENDING | typeof UNSETTLED;
+type Scope = Record<string, Value | Waiting>;
+type Outcome = { result: RowResult; value: Value | Waiting | null; defines?: string };
 
 const blank: RowResult = { result: '', source: '' };
 const nothing: Outcome = { result: blank, value: null };
@@ -57,27 +31,40 @@ const failure = (row: Row): Outcome => ({
  * - `ans` is the value of the row directly above; with no value there, the
  *   row fails.
  * - `a=3` defines a for every row, above or below it, and a definition may
- *   use another (b=a+1). Rows are evaluated again until the definitions stop
- *   changing; each round settles at least one more, so that ends.
+ *   use another (b=a+1). Rows are evaluated in rounds, each with the
+ *   definitions the last one settled, until those stop changing. A row that
+ *   uses one not settled yet waits for it, rather than be worked out without.
+ *
+ * `evaluate` works out each expression, given the values it uses; a row it
+ * answers 'Pending' for, and the rows that use its value, are pending.
  */
-export function evaluateRows(rows: Row[], modes: Modes, switched: Switched = NONE_SWITCHED): RowResult[] {
-  const rounds = rows.filter((row) => DEFINITION.test(row.latex)).length + 1;
-  let variables: Variables = {};
-  let outcomes = evaluateInOrder(rows, modes, switched, variables);
-  for (let round = 1; round < rounds; round++) {
-    const next = definedBy(outcomes);
-    if (sameVariables(next, variables)) break;
-    variables = next;
-    outcomes = evaluateInOrder(rows, modes, switched, variables);
+export function evaluateRows(
+  rows: Row[],
+  modes: Modes,
+  switched: Switched = NONE_SWITCHED,
+  evaluate: Evaluate = evaluateLatex,
+): RowResult[] {
+  const names = rows.flatMap((row) => definitionIn(row.latex)?.name ?? []);
+  let scope: Scope = Object.fromEntries(names.map((name) => [name, UNSETTLED]));
+  let outcomes = evaluateInOrder(rows, modes, switched, scope, evaluate);
+  // Each round settles at least one more definition; the limit is for the
+  // rounds before and after those that go in circles are given up on.
+  for (let round = 0; round <= 2 * names.length; round++) {
+    let next = definedBy(outcomes);
+    // Only definitions that go in circles (a=b, b=a) are left: they define nothing.
+    if (sameScope(next, scope)) next = settledIn(next);
+    if (sameScope(next, scope)) break;
+    scope = next;
+    outcomes = evaluateInOrder(rows, modes, switched, scope, evaluate);
   }
   return outcomes.map((outcome) => outcome.result);
 }
 
-function evaluateInOrder(rows: Row[], modes: Modes, switched: Switched, variables: Variables): Outcome[] {
+function evaluateInOrder(rows: Row[], modes: Modes, switched: Switched, scope: Scope, evaluate: Evaluate): Outcome[] {
   const outcomes: Outcome[] = [];
-  let ans: Value | null = null;
+  let ans: Outcome['value'] = null;
   for (const row of rows) {
-    const outcome = evaluateRow(row, modes, switched.has(row.id), ans === null ? variables : { ...variables, ans });
+    const outcome = evaluateRow(row, modes, switched.has(row.id), ans === null ? scope : { ...scope, ans }, evaluate);
     outcomes.push(outcome);
     ans = outcome.value;
   }
@@ -85,26 +72,31 @@ function evaluateInOrder(rows: Row[], modes: Modes, switched: Switched, variable
 }
 
 /** `switched`: show the form the number format doesn't pick, if the row has two. */
-function evaluateRow(row: Row, modes: Modes, switched: boolean, variables: Variables): Outcome {
+function evaluateRow(row: Row, modes: Modes, switched: boolean, scope: Scope, evaluate: Evaluate): Outcome {
   const latex = row.latex.trim();
   if (!latex) return nothing;
-  if (latex.includes(ANS_LATEX) && !('ans' in variables)) return failure(row);
+  if (latex.includes(ANS_LATEX) && !('ans' in scope)) return failure(row);
 
-  const match = DEFINITION.exec(latex);
-  const defines = match ? symbolName(match[1]) : null;
-  // A definition evaluates its right side, which can't use its own name (a=a+1).
-  const [expression, scope] = match && defines ? [match[2], without(variables, defines)] : [latex, variables];
-  const evaluation = evaluateLatex(expression, modes.angle, scope);
+  const definition = definitionIn(latex);
+  const defines = definition?.name;
+  const expression = definition?.value ?? latex;
+  const waiting = (value: Waiting): Outcome => ({ result: { result: '', source: 'pending' }, value, defines });
+
+  // The values it uses. A definition can't use its own name (a=a+1).
+  const names = unknownsOf(expression).filter((name) => name in scope && name !== defines);
+  if (names.some((name) => scope[name] === UNSETTLED)) return waiting(UNSETTLED);
+  if (names.some((name) => scope[name] === PENDING)) return waiting(PENDING);
+  const variables = Object.fromEntries(names.map((name) => [name, scope[name]])) as Variables;
+  const evaluation = evaluate(expression, modes.angle, variables);
 
   if (evaluation === 'Unfinished') return nothing;
-  if (evaluation === 'Pending') return { result: { result: '', source: 'pending' }, value: null };
+  if (evaluation === 'Pending') return waiting(PENDING);
   if (evaluation === null) return failure(row);
   if (evaluation === 'Undefined') return { result: { result: 'undefined', source: 'undefined' }, value: null };
   if ('failed' in evaluation) {
-    // Numbers too large stay too large as more digits are typed: say so at
-    // once. Other failures can pass while typing (x=x on the way to x=x^2-2,
-    // or a dropped connection), so show only once entered, as other errors.
-    const shown = row.committed || evaluation.failed === 'too-large';
+    // Finding no roots can pass while typing (x=x on the way to x=x^2-2), so
+    // it shows only once entered, as other errors. The rest are worth saying at once.
+    const shown = row.committed || evaluation.failed !== 'unsolved';
     return { result: shown ? { result: 'error', source: 'error', reason: evaluation.failed } : blank, value: null };
   }
   // Desmos shows nothing after a row that is already its own value (42, −5).
@@ -121,26 +113,32 @@ function evaluateRow(row: Row, modes: Modes, switched: boolean, variables: Varia
       ...(switchable && { showsExact: exactFirst }),
     },
     value: evaluation.value,
-    defines: defines ?? undefined,
+    defines,
   };
 }
 
-function without(variables: Variables, name: string): Variables {
-  const rest = { ...variables };
-  delete rest[name];
-  return rest;
+/** What a row such as `a=3` defines: the CE's name for it, and the LaTeX of its value. */
+function definitionIn(latex: string): { name: string; value: string } | null {
+  const match = DEFINITION.exec(latex);
+  const name = match && symbolName(match[1]);
+  return name ? { name, value: match[2] } : null;
 }
 
-function definedBy(outcomes: Outcome[]): Variables {
-  const variables: Variables = {};
+function definedBy(outcomes: Outcome[]): Scope {
+  const scope: Scope = {};
   for (const { defines, value } of outcomes) {
-    if (defines && value !== null) variables[defines] = value;
+    if (defines && value !== null) scope[defines] = value;
   }
-  return variables;
+  return scope;
 }
 
-function sameVariables(a: Variables, b: Variables) {
+const settledIn = (scope: Scope): Scope =>
+  Object.fromEntries(Object.entries(scope).filter(([, value]) => value !== UNSETTLED));
+
+function sameScope(a: Scope, b: Scope) {
   const names = Object.keys(a);
   // Values are numbers or MathJSON: the same value is the same JSON.
-  return names.length === Object.keys(b).length && names.every((name) => JSON.stringify(a[name]) === JSON.stringify(b[name]));
+  const same = (x: Scope[string], y: Scope[string]) =>
+    x === y || (typeof x !== 'symbol' && typeof y !== 'symbol' && JSON.stringify(x) === JSON.stringify(y));
+  return names.length === Object.keys(b).length && names.every((name) => name in b && same(a[name], b[name]));
 }

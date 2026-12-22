@@ -10,7 +10,7 @@ import { useSyncExternalStore } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { supabaseEnv } from '@/lib/supabase/env';
 import { createSupabaseTransport } from '@/lib/supabase/syncTransport';
-import { makeRow } from '@/lib/evaluateRows';
+import { makeRow } from '@/lib/rows';
 import { makeSheetId } from '@/lib/sheets';
 import { createAccountSync, type AccountSync, type SignOutResult } from '@/lib/sync/account';
 import { createSyncEngine, type SyncEngine, type SyncPhase } from '@/lib/sync/engine';

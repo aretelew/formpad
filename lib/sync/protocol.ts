@@ -3,7 +3,7 @@
 // Pure functions; engine.ts runs the rounds.
 
 import { parseRow } from '../sheets';
-import type { Row } from '../evaluateRows';
+import type { Row } from '../rows';
 import { contentOf, needsPush, sameContent, type Records, type SheetRecord } from './record';
 import { rebase, type Merged, type ServerCopy, type SyncContext } from './merge';
 

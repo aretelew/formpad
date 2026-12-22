@@ -22,7 +22,7 @@ import { startSync, useSyncState } from './sheetSync';
 import { cn } from '@/lib/utils';
 import { placeColumn } from '@/lib/column';
 import { currentSheet } from '@/lib/sheets';
-import type { Row } from '@/lib/evaluateRows';
+import type { Row } from '@/lib/rows';
 
 export default function AppShell() {
   const sheets = useSheets();
