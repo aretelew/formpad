@@ -32,7 +32,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={cn("dark font-sans", geist.variable, jetbrainsMono.variable)}>
+    <html lang="en" className={cn("dark font-sans antialiased", geist.variable, jetbrainsMono.variable)}>
       <body>{children}</body>
     </html>
   );

@@ -1,20 +1,20 @@
 'use client';
 
 // The account, at the foot of the sidebar: one slightly rounded pill. Signed
-// out it reads "Sign in" (SignIn.tsx); signed in it shows who you are and
-// whether the sheets are saved to the account, and opens a menu
-// (AccountMenu.tsx) with the plan's usage and signing out. Signing out clears
-// the account's sheets from this device, so it warns first if any of them
+// out it reads "Sign in" and leads to that page (app/(auth)/sign-in); signed in it
+// shows who you are and whether the sheets are saved to the account, and opens
+// a menu (AccountMenu.tsx) with the plan's usage and signing out. Signing out
+// clears the account's sheets from this device, so it warns first if any of them
 // exist only here (lib/sync/account.ts).
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Menu } from '@base-ui/react/menu';
-import { ChevronsUpDown } from 'lucide-react';
+import { ChevronsUpDown, LogIn } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import AccountMenu, { type PlanUsage } from './AccountMenu';
 import QuestionDialog, { Answer } from './QuestionDialog';
 import { signOut, useSyncState } from './sheetSync';
-import SignIn from './SignIn';
 import { describeSync } from './syncStatus';
 import { toast } from './Toast';
 import { loadPlan, useAccount } from './useAccount';
@@ -32,7 +32,10 @@ export default function AccountPill() {
         // Its place while the session is read, so the list above doesn't shift.
         <div aria-hidden className={cn(PILL, 'pointer-events-none')} />
       ) : account.status === 'signed-out' ? (
-        <SignIn className={PILL} />
+        <Link href="/sign-in" className={PILL}>
+          <LogIn size={15} className="shrink-0 text-muted-foreground" />
+          <span className="flex-1">Sign in</span>
+        </Link>
       ) : (
         // Keyed: nothing of one account's, such as its plan, carries over to another.
         <SignedIn key={account.user.id} email={account.user.email ?? 'Signed in'} />

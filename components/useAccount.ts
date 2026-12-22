@@ -35,15 +35,6 @@ export function useAccount(): Account {
   return account;
 }
 
-/** Emails a sign-in link. A new address gets an account on its first sign-in. */
-export async function sendSignInLink(email: string): Promise<string | null> {
-  const { error } = await createClient().auth.signInWithOtp({
-    email,
-    options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
-  });
-  return error ? error.message : null;
-}
-
 export type Plan = Database['public']['Functions']['my_plan']['Returns'][number];
 
 /** The account's plan and how much of it is used (docs/database.md, my_plan). null: couldn't ask. */
