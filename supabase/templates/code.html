@@ -1,4 +1,73 @@
-<h2>Your formpad code</h2>
-<p>Enter this code to continue:</p>
-<p style="font-size: 28px; font-weight: bold; letter-spacing: 6px;">{{ .Token }}</p>
-<p>It expires in an hour. If you didn’t ask for it, you can ignore this email.</p>
+<!--
+  The code for signing up and for resetting a password. The hosted project has
+  its own copy (docs/database.md).
+
+  Mail apps drop stylesheets and block images, so the styles are inline and the
+  logo is text with a blue block after it, sized as in public/brand
+  (scripts/build-logo.mjs). The block's overflow: hidden is what stands its
+  bottom edge, not its space, on the baseline. The code is one
+  unbroken run of digits, spaced by CSS, so it copies and autofills whole.
+
+  The inline colors are the light version. The style block turns it dark in the
+  apps that follow the device's setting (Apple Mail, some of Outlook); Gmail
+  ignores it. It needs !important to win over the inline styles.
+-->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="supported-color-schemes" content="light dark">
+    <title>Your formpad code</title>
+    <style>
+      :root { color-scheme: light dark; }
+      @media (prefers-color-scheme: dark) {
+        .page { background-color: #17171a !important; }
+        .card { background-color: #1f1f23 !important; border-color: #2e2e34 !important; color: #eeeeee !important; }
+        .code { background-color: #1c2a45 !important; color: #ffffff !important; }
+        .text { color: #b4b4bb !important; }
+        .note { color: #999999 !important; border-color: #2e2e34 !important; }
+      }
+    </style>
+  </head>
+  <body class="page" style="margin: 0; padding: 0; background-color: #f4f4f5;">
+    <!-- What the inbox shows beside the subject. -->
+    <div style="display: none; max-height: 0; overflow: hidden;">Enter {{ .Token }} to continue. It expires in an hour.</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" bgcolor="#f4f4f5" style="background-color: #f4f4f5;">
+      <tr>
+        <td align="center" style="padding: 40px 16px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="card" bgcolor="#ffffff" style="max-width: 480px; background-color: #ffffff; border: 1px solid #e4e4e7; border-radius: 12px; border-collapse: separate; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #17171a;">
+            <tr>
+              <td style="padding: 32px 32px 0; font-family: 'JetBrains Mono', Menlo, Consolas, 'Courier New', monospace; font-size: 20px; line-height: 24px; font-weight: 700; letter-spacing: -0.03em;">
+                formpad<span style="display: inline-block; overflow: hidden; width: 8px; height: 19px; margin-left: 2px; vertical-align: -2px; background-color: #2b7fff; font-size: 15px; line-height: 19px; letter-spacing: 0;">&nbsp;</span>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 28px 32px 0;">
+                <h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.01em;">Enter this code to continue</h1>
+                <p class="text" style="margin: 8px 0 0; font-size: 15px; line-height: 22px; color: #52525b;">Type or paste it into the formpad page you have open.</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 24px 32px 0;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <!-- The extra 8px at the left evens out the space after the last digit. -->
+                    <td align="center" class="code" bgcolor="#eff5ff" style="padding: 22px 8px 22px 16px; background-color: #eff5ff; border-radius: 8px; font-family: 'JetBrains Mono', Menlo, Consolas, 'Courier New', monospace; font-size: 34px; line-height: 40px; font-weight: 700; letter-spacing: 8px; color: #17171a;">{{ .Token }}</td>
+                  </tr>
+                </table>
+                <p class="note" style="margin: 12px 0 0; font-size: 13px; line-height: 20px; color: #71717a; text-align: center;">Expires in an hour</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 28px 32px 28px;">
+                <p class="note" style="margin: 0; padding-top: 20px; border-top: 1px solid #e4e4e7; font-size: 13px; line-height: 20px; color: #71717a;">Didn’t ask for this code? You can ignore this email. Don’t share the code with anyone.</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
