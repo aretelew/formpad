@@ -19,6 +19,55 @@ const deg = (latex: string) => display(latex, 'DEG');
 // What exact mode shows in place of the decimal; null for the decimal.
 const exact = (latex: string, angle: AngleMode = 'RAD') => ok(evaluateLatex(latex, angle))?.exact ?? null;
 
+describe('complex numbers', () => {
+  it.each([
+    ['i', 'i'],
+    ['\\sqrt{-4}', '2i'],
+    ['3-i', '3-i'],
+    ['\\left(1+2i\\right)\\left(3-i\\right)', '5+5i'],
+    ['\\frac{1+2i}{3-i}', '0.1+0.7i'],
+    ['\\sqrt{-2}', '1.414213562i'],
+    ['\\ln\\left(-1\\right)', '3.141592654i'],
+    ['i\\cdot10^{12}', '1\\times10^{12}i'],
+    ['\\operatorname{conj}\\left(3+4i\\right)', '3-4i'],
+  ])('%s is %s', (latex, expected) => {
+    expect(rad(latex)).toBe(expected);
+    expect(ok(evaluateLatex(latex, 'RAD'))?.complex).toBe(true);
+  });
+
+  it.each([
+    ['i^{2}', '-1'],
+    ['e^{i\\pi}', '-1'],
+    ['\\left|3+4i\\right|', '5'],
+    ['\\operatorname{real}\\left(3+4i\\right)', '3'],
+    ['\\operatorname{imag}\\left(3+4i\\right)', '4'],
+    // What rounding leaves of i is dropped.
+    ['\\left(\\left(-1\\right)^{0.2}\\right)^{5}', '-1'],
+  ])('%s is the real %s', (latex, expected) => {
+    expect(rad(latex)).toBe(expected);
+    expect(ok(evaluateLatex(latex, 'RAD'))?.complex).toBe(false);
+  });
+
+  it('gives arg in the angle unit', () => {
+    expect(exact('\\arg\\left(1+i\\right)')).toBe('\\frac{\\pi}{4}');
+    expect(deg('\\arg\\left(1+i\\right)')).toBe('45');
+  });
+
+  it('have an exact form where either part does', () => {
+    expect(exact('\\sqrt{-8}')).toBe('2\\sqrt{2}i');
+    expect(exact('\\frac{1+2i}{3-i}')).toBe('\\frac{1}{10}+\\frac{7}{10}i');
+    expect(exact('\\frac{-1-\\sqrt{-3}}{2}')).toBe('-\\frac{1}{2}-\\frac{\\sqrt{3}}{2}i');
+    expect(exact('i\\pi+2')).toBe('2+\\pi i');
+    expect(exact('i\\left(1+\\sqrt{2}\\right)')).toBe('\\left(1+\\sqrt{2}\\right)i');
+    // Whole parts are exact as decimals, and a row isn't repeated.
+    for (const latex of ['\\sqrt{-4}', '5+2i+1', 'e^{i}', '\\frac{1}{2}+\\frac{1}{3}i']) expect(exact(latex), latex).toBeNull();
+  });
+
+  it('are undefined at infinity', () => {
+    expect(rad('\\frac{i}{0}')).toBe('Undefined');
+  });
+});
+
 describe('exact forms', () => {
   it('are fractions, roots and π', () => {
     expect(exact('\\frac{1}{2}+\\frac{1}{3}')).toBe('\\frac{5}{6}');
@@ -240,12 +289,6 @@ describe('evaluateLatex', () => {
     // A percent typed with a decimal stays a decimal.
     expect(rad('12.5\\%')).toBe('0.125');
     expect(exact('12.5\\%+\\frac{1}{3}')).toBeNull();
-  });
-
-  it('is undefined where there is no real value, like Desmos by default', () => {
-    expect(rad('\\ln(-1)')).toBe('Undefined');
-    expect(rad('\\sqrt{-1}')).toBe('Undefined');
-    expect(rad('\\frac{1+i}{3}')).toBe('Undefined');
   });
 
   it.each([

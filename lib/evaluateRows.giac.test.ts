@@ -6,7 +6,7 @@ import type { Modes } from './modes';
 // Rows with a solve, answered by Giac. In a file of their own: Giac, once
 // loaded, answers every solve, and evaluateRows.test.ts needs one that waits.
 
-const RAD: Modes = { angle: 'RAD', numberFormat: 'DEC' };
+const RAD: Modes = { angle: 'RAD', numberFormat: 'DEC', numbers: 'REAL' };
 
 describe('evaluateRows with Giac', () => {
   beforeAll(useGiacInNode);

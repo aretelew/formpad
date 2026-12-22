@@ -3,7 +3,7 @@ import type { Modes } from '../modes';
 import type { Row } from '../rows';
 import { QuickEvaluator } from './quick';
 
-const modes: Modes = { angle: 'RAD', numberFormat: 'DEC' };
+const modes: Modes = { angle: 'RAD', numberFormat: 'DEC', numbers: 'REAL' };
 const request = (...latex: string[]) => ({
   rows: latex.map((text, id): Row => ({ id, latex: text, committed: true })),
   modes,
@@ -56,7 +56,7 @@ describe('QuickEvaluator', () => {
     const [work] = evaluator.evaluate(request(LONG_SUM)).slow;
     expect(evaluator.evaluate(request(LONG_SUM)).slow).toEqual([work]);
     expect(worked).toHaveLength(1);
-    evaluator.answer(work.key, { display: '1.6', exact: null, value: 1.6 });
+    evaluator.answer(work.key, { display: '1.6', exact: null, value: 1.6, complex: false });
     expect(evaluator.evaluate(request(LONG_SUM))).toMatchObject({ rows: [{ result: { result: '1.6' } }], slow: [] });
   });
 
@@ -66,7 +66,7 @@ describe('QuickEvaluator', () => {
     const rows = ['b=a+1', 'a=7+1', '\\operatorname{ans}\\cdot2', 'b+1', '1+1'];
     expect(shown(evaluator, ...rows)).toEqual(['pending', 'pending', 'pending', 'pending', '2']);
     const [work] = evaluator.evaluate(request(...rows)).slow;
-    evaluator.answer(work.key, { display: '8', exact: null, value: 8 });
+    evaluator.answer(work.key, { display: '8', exact: null, value: 8, complex: false });
     expect(shown(evaluator, ...rows)).toEqual(['9', '8', '16', '10', '2']);
   });
 
@@ -99,7 +99,7 @@ describe('QuickEvaluator', () => {
     const { rows, slow } = evaluator.evaluate(request(LONG_SUM));
     expect(rows[0].result).toEqual({ result: 'error', source: 'error', reason: 'unavailable' });
     expect(slow).toEqual([work]);
-    evaluator.answer(work.key, { display: '1.6', exact: null, value: 1.6 });
+    evaluator.answer(work.key, { display: '1.6', exact: null, value: 1.6, complex: false });
     expect(shown(evaluator, LONG_SUM)).toEqual(['1.6']);
   });
 

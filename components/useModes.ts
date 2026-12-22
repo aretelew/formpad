@@ -1,6 +1,6 @@
 'use client';
 
-// The number format and angle unit: a preference, the same in every sheet.
+// The number format, angle unit and number system: a preference, the same in every sheet.
 
 import { DEFAULT_MODES, parseModes } from '@/lib/modes';
 import { usePreference } from './usePreference';

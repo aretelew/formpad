@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { evaluateRows } from './evaluateRows';
 import type { Modes } from './modes';
 
-const RAD: Modes = { angle: 'RAD', numberFormat: 'DEC' };
-const EXACT: Modes = { angle: 'RAD', numberFormat: 'EXACT' };
+const RAD: Modes = { angle: 'RAD', numberFormat: 'DEC', numbers: 'REAL' };
+const EXACT: Modes = { angle: 'RAD', numberFormat: 'EXACT', numbers: 'REAL' };
 
 const rows = (...latex: string[]) => latex.map((l, id) => ({ id, latex: l, committed: true }));
 const results = (...latex: string[]) => evaluateRows(rows(...latex), RAD).map((r) => r.result);
@@ -31,6 +31,29 @@ describe('evaluateRows in exact mode', () => {
     // A switch flips its row, and does nothing to a row with only one form.
     expect(shows(EXACT, [0, 1, 2], ...latex)).toEqual([['0.8333333333', false], ['0.8414709848', undefined], ['0.5', undefined]]);
     expect(shows(RAD, [0, 2], ...latex)).toEqual([['\\frac{5}{6}', true], ['0.8414709848', undefined], ['0.5', undefined]]);
+  });
+});
+
+describe('evaluateRows with complex numbers', () => {
+  const COMPLEX: Modes = { ...RAD, numbers: 'COMPLEX' };
+  const complexResults = (...latex: string[]) => evaluateRows(rows(...latex), COMPLEX).map((r) => r.result);
+
+  it('leaves them undefined unless they are on, like Desmos', () => {
+    const latex = ['\\sqrt{-1}', '\\ln\\left(-1\\right)', '\\frac{1+i}{3}'];
+    expect(results(...latex)).toEqual(['undefined', 'undefined', 'undefined']);
+    expect(complexResults(...latex)).toEqual(['i', '3.141592654i', '0.3333333333+0.3333333333i']);
+    // Real either way.
+    expect(results('i^{2}')).toEqual(['-1']);
+  });
+
+  it('keeps them in ans and variables', () => {
+    expect(complexResults('\\sqrt{-2}', '\\operatorname{ans}^{2}')).toEqual(['1.414213562i', '-2']);
+    expect(complexResults('z=1+2i', 'z\\cdot z', '\\left|z\\right|^{2}')).toEqual(['1+2i', '-3+4i', '5']);
+    expect(complexResults('z=\\ln\\left(-1\\right)', 'e^{z}')).toEqual(['3.141592654i', '-1']);
+  });
+
+  it('shows nothing after a row that is already its value', () => {
+    expect(complexResults('2i', '1-3i')).toEqual(['', '']);
   });
 });
 

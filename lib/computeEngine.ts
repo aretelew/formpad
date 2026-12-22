@@ -49,6 +49,8 @@ export type Evaluation = {
   exact: string | null;
   /** The value, for `ans` and variables; null for a symbolic result. */
   value: Value | null;
+  /** Whether it is a complex number (2i), which a row shows only when set to. */
+  complex: boolean;
 };
 
 /** A value `ans` or a variable stands for: exact (1/3, as MathJSON) where it has a simple exact form. */
@@ -151,6 +153,47 @@ function evaluateExactly(ce: ComputeEngine, expr: Expression, limits: Limits | n
   }
 }
 
+/** An exact form as `latex`'s row shows it: not where the row is already written so (1/2, π^2), and its decimal says more. */
+function exactToShow(form: string | null, latex: string): string | null {
+  if (form === null) return null;
+  const shown = toKatexLatex(form);
+  return shown === toKatexLatex(parse(latex, { form: 'raw' }).latex) ? null : shown;
+}
+
+// What rounding leaves of a part that is really 0, as a share of the number:
+// (−1)^0.2 to the fifth is −1 and 10^−16 of i.
+const ROUNDING = 1e-14;
+
+/** The evaluation of a complex number, from its exact value and its decimal one. */
+function complexAnswer(latex: string, exact: Expression, decimal: Expression): Evaluation {
+  const least = Math.hypot(decimal.re, decimal.im) * ROUNDING;
+  const [re, im] = [decimal.re, decimal.im].map((part) => (Math.abs(part) < least ? 0 : part));
+  if (im === 0) return { display: formatNumber(re), exact: null, value: re, complex: false };
+
+  // The imaginary part is the real part of z/i: asked for its Imaginary, the
+  // CE leaves √−8 as it is, but divides it by i to 2√2.
+  const ce = getCE();
+  const realPart = (z: Expression) => ce.function('Real', [z]).evaluate();
+  const exactIm = realPart(ce.function('Divide', [exact, ce.I]).evaluate());
+  const reForm = exactForm(realPart(exact));
+  let imForm = exactForm(exactIm);
+  if (imForm && exactIm.operator === 'Add') imForm = `\\left(${imForm}\\right)`;
+  const form = reForm || imForm ? complexLatex(reForm ?? formatNumber(re), imForm ?? formatNumber(im)) : null;
+  return {
+    display: toKatexLatex(complexLatex(formatNumber(re), formatNumber(im))),
+    exact: exactToShow(form, latex),
+    value: form ? exact.json : ['Complex', re, im],
+    complex: true,
+  };
+}
+
+/** a+bi, from the LaTeX of a and b: 2i for 0 and 2, 3−i for 3 and −1. */
+function complexLatex(a: string, b: string): string {
+  const imaginary = `${b.replace(/^(-?)1$/, '$1')}\\imaginaryI`;
+  if (a === '0') return imaginary;
+  return b.startsWith('-') ? a + imaginary : `${a}+${imaginary}`;
+}
+
 function compute(latex: string, angle: AngleMode, variables: Variables, limits: Limits | null): Answer {
   if (isStillTyping(latex)) return 'Unfinished';
   const ce = getCE();
@@ -183,6 +226,7 @@ function compute(latex: string, angle: AngleMode, variables: Variables, limits: 
         display: list(values.map(formatNumber)),
         exact: forms.some(Boolean) ? list(forms.map((form, i) => toKatexLatex(form ?? formatNumber(values[i])))) : null,
         value: null,
+        complex: false,
       };
     }
   }
@@ -192,22 +236,19 @@ function compute(latex: string, angle: AngleMode, variables: Variables, limits: 
   if (typeof val === 'number') {
     if (!isFinite(val)) return 'Undefined';
     const form = exactForm(exact);
-    // The row already written as its exact form (1/2, π^2) shows its decimal.
-    const restated = form !== null && form === parse(latex, { form: 'raw' }).latex;
     return {
       display: formatNumber(val),
-      exact: form && !restated ? toKatexLatex(form) : null,
+      exact: exactToShow(form, latex),
       value: form ? exact.json : val,
+      complex: false,
     };
   }
-
-  // Like Desmos with complex mode off (its default): no real value, no result.
-  if (!expr.unknowns.length && typeof result.im === 'number' && result.im !== 0) return 'Undefined';
+  if (isFinite(result.re) && isFinite(result.im)) return complexAnswer(latex, exact, result);
 
   // For non-numeric results (symbolic), return the LaTeX representation
   const latex_out = toKatexLatex(result.latex);
   if (latex_out && latex_out !== 'Undefined' && latex_out !== 'NaN' && !latex_out.includes('infty')) {
-    return { display: latex_out, exact: null, value: null };
+    return { display: latex_out, exact: null, value: null, complex: false };
   }
 
   return 'Undefined';

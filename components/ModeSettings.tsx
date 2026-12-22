@@ -49,9 +49,13 @@ const SETTINGS: Setting[] = [
     label: 'Angle unit', heading: 'Angles', options: ['RAD', 'DEG'],
     short: { RAD: 'rad', DEG: 'deg' }, long: { RAD: 'radians', DEG: 'degrees' },
   }),
+  setting('numbers', {
+    label: 'Number system', heading: 'Numbers', options: ['REAL', 'COMPLEX'],
+    short: { REAL: 'real', COMPLEX: 'complex' }, long: { REAL: 'real', COMPLEX: 'complex' },
+  }),
 ];
 
-/** The number format and angle unit in the keypad toolbar: words in the bar
+/** The settings in the keypad toolbar (number format, angle unit, number system): words in the bar
  *  when there's room for them, and on a phone a settings button that opens
  *  them in a sheet along the bottom of the screen. */
 export default function ModeSettings({ modes, onModesChange, className }: {

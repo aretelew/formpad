@@ -16,7 +16,7 @@ describe('SlowEvaluator', () => {
   it('answers', () => {
     const { posted, slow } = evaluator();
     slow.take(work('1+1'));
-    expect(posted).toEqual([{ type: 'answer', key: '1+1', answer: { display: '2', exact: null, value: 2 } }]);
+    expect(posted).toEqual([{ type: 'answer', key: '1+1', answer: { display: '2', exact: null, value: 2, complex: false } }]);
     // Done with: nothing to do when the solver answers another.
     slow.resume();
     expect(posted).toHaveLength(1);
