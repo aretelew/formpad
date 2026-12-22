@@ -3,13 +3,14 @@
 // The page around the calculator: the top bar, the sheets sidebar
 // (components/Sidebar.tsx, components/useSidebar.ts) with the account at its
 // foot (components/AccountPill.tsx), and the calculator showing
-// the current sheet, docked in its column (lib/column.ts) under the top bar.
+// the current sheet, docked in its column (app/globals.css) under the top bar.
 // It also starts sync (components/sheetSync.ts) and holds what sync and
 // deleting say to the user: toasts and the question asked on first sign-in.
 
 import { useCallback, useEffect } from 'react';
 import AccountPill from './AccountPill';
 import Calculator from './Calculator';
+import CalculatorPlaceholder from './CalculatorPlaceholder';
 import ImportSheetsDialog from './ImportSheetsDialog';
 import SheetTitleField from './SheetTitleField';
 import SheetsSidebar from './SheetsSidebar';
@@ -19,18 +20,17 @@ import TopBar from './TopBar';
 import { useSidebar, type ToggleSource } from './useSidebar';
 import { getStore, sheetActions, useSheetEpoch, useSheets } from './useSheets';
 import { startSync, useSyncState } from './sheetSync';
-import { cn } from '@/lib/utils';
-import { placeColumn } from '@/lib/column';
 import { currentSheet } from '@/lib/sheets';
 import type { Row } from '@/lib/rows';
+
+/** The calculator's place under the title, edged by lines where its column has them. */
+const CALCULATOR_BOX = 'min-h-0 flex-1 border-border [border-inline-width:var(--column-edge)]';
 
 export default function AppShell() {
   const sheets = useSheets();
   const sync = useSyncState();
   const sidebar = useSidebar();
   const { closeDrawer } = sidebar;
-  const column = placeColumn(sidebar.width, sidebar.inset);
-  const edges = !column.fills && 'border-x border-border';
 
   const select = useCallback((id: string) => { sheetActions.select(id); closeDrawer(); }, [closeDrawer]);
   const add = useCallback((via: ToggleSource = 'pointer') => { sheetActions.add(); closeDrawer(via); }, [closeDrawer]);
@@ -80,7 +80,7 @@ export default function AppShell() {
           its column it's edged by lines down both sides; filling the pane it
           runs to the window's edge. The top bar's middle, the sheet's title,
           is part of it, so the title stays centered over the calculator. */}
-      <main style={{ paddingLeft: column.left, paddingRight: column.right }} className="h-full">
+      <main className="calculator-column h-full">
         <div ref={sidebar.calcRef} className="flex h-full flex-col">
           <div className="flex h-16 shrink-0 items-center justify-center">
             {sheet && <SheetTitleField key={sheet.id} sheet={sheet} onRename={sheetActions.rename} />}
@@ -88,13 +88,12 @@ export default function AppShell() {
           {sheet ? (
             <Calculator
               key={`${sheet.id}:${epoch}`}
-              className={cn('min-h-0 flex-1', edges)}
+              className={CALCULATOR_BOX}
               initialRows={sheet.rows}
               onRowsChange={saveRows}
             />
           ) : (
-            // Before the sheets load (they live in the browser): its place, so nothing shifts.
-            <div aria-hidden className={cn('min-h-0 flex-1', edges)} />
+            <CalculatorPlaceholder className={CALCULATOR_BOX} />
           )}
         </div>
       </main>

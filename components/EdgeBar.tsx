@@ -45,6 +45,7 @@ function useSlidingRule(value: string) {
 
   return {
     ref,
+    measured: box !== null,
     style: box ? { left: 0, width: box.w, transform: `translateX(${box.x}px)` } : { opacity: 0 },
     className: slides && 'transition-[transform,width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
   };
@@ -91,9 +92,11 @@ export function EdgeChoice<T extends string>({ label, options, labels, value, on
           role="radio"
           aria-checked={option === value}
           {...pressHandlers(() => onChange(option))}
-          className={cn('cursor-pointer whitespace-nowrap', t.option, option === value ? t.chosen : t.other)}
+          className={cn('relative cursor-pointer whitespace-nowrap', t.option, option === value ? t.chosen : t.other)}
         >
           {labels?.[option] ?? option}
+          {/* In the page the server sends, nothing is measured yet: the rule in its place, still. */}
+          {option === value && !rule.measured && <span aria-hidden className={cn(RULE, 'inset-x-0', t.rule)} />}
         </button>
       ))}
       <span aria-hidden className={cn(RULE, t.rule, rule.className)} style={rule.style} />

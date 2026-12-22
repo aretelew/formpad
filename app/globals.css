@@ -324,3 +324,38 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .shake-odd, .shake-even { animation: none; }
 }
+
+/* Where the calculator sits: a column, so the rows, the keypad's bar and its
+   keys line up on wide monitors instead of stretching across them. In CSS, so
+   the page the server sends is in place before its JavaScript runs.
+
+   The column is 1100px, centered on the window, so it stays put when the
+   sidebar opens into the left margin; once the sidebar would come within 96px
+   of it, it moves right to keep that margin. When it can't keep 96px on both
+   sides (1100 + 2 * 96 = 1292), the calculator fills the pane, with no edges.
+
+   The pushed sidebar takes 248px (SIDEBAR_W, components/useSidebar.ts) from the
+   left, in windows from 1100px (PUSH_MIN) while <html> is marked
+   (lib/pinnedSidebar.ts); the column then needs 1292 + 248 = 1540. */
+.calculator-column {
+  --column-edge: 0px;
+}
+@media (min-width: 1292px) {
+  .calculator-column {
+    --column-edge: 1px;
+    --column-left: max((100vw - 1100px) / 2, var(--pane-left, 0px) + 96px);
+    padding-inline: var(--column-left) calc(100vw - 1100px - var(--column-left));
+  }
+}
+@media (min-width: 1100px) {
+  [data-sidebar-pinned] .calculator-column { --pane-left: 248px; }
+  /* As useSidebar has them once it runs. */
+  [data-sidebar-pinned] #sheets-sidebar { translate: 0; }
+  [data-sidebar-pinned] .sidebar-arrow { rotate: 180deg; }
+}
+@media (min-width: 1100px) and (max-width: 1539.98px) {
+  [data-sidebar-pinned] .calculator-column {
+    --column-edge: 0px;
+    padding-inline: var(--pane-left) 0;
+  }
+}

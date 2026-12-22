@@ -5,6 +5,7 @@
 // window. The sheet's title, in its middle, belongs to the calculator's column
 // instead (AppShell), so it moves with the sheet.
 
+import { cn } from '@/lib/utils';
 import type { Sidebar } from './useSidebar';
 import Wordmark from './Wordmark';
 
@@ -44,7 +45,8 @@ function ToggleIcon({ sidebar }: { sidebar: Sidebar }) {
     <svg aria-hidden viewBox="0 0 24 24" width={17} height={17} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
       <rect width="18" height="18" x="3" y="3" rx="2" />
       <path d="M9 3v18" />
-      <path ref={sidebar.arrowRef} d="m14 9 3 3-3 3" style={{ transformOrigin: '15px 12px', rotate: sidebar.arrowRotation }} />
+      <path ref={sidebar.arrowRef} d="m14 9 3 3-3 3" style={{ transformOrigin: '15px 12px' }}
+        className={cn('sidebar-arrow', sidebar.open && 'rotate-180')} />
     </svg>
   );
 }

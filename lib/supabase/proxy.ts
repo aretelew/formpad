@@ -1,19 +1,21 @@
 // Keeps the Supabase session fresh: run from the root proxy.ts on each request.
 // Server Components can't write cookies, so the refreshed token is written here,
 // both onto the request (for this render) and onto the response (for the browser).
-//
-// Signing in is optional in formpad, so nothing here redirects a signed-out user.
 
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import type { Database } from './database.types';
 import { supabaseEnv } from './env';
 
-export async function updateSession(request: NextRequest) {
+/** Whose request it is. 'unavailable': Supabase isn't configured, so nobody can sign in. */
+export type Session = 'signed-in' | 'signed-out' | 'unavailable';
+
+/** `response` carries the refreshed cookies: return it, or a response with its cookies. */
+export async function updateSession(request: NextRequest): Promise<{ session: Session; response: NextResponse }> {
   let response = NextResponse.next({ request });
 
   const env = supabaseEnv();
-  if (!env) return response;
+  if (!env) return { session: 'unavailable', response };
 
   const supabase = createServerClient<Database>(env.url, env.publishableKey, {
     cookies: {
@@ -33,8 +35,8 @@ export async function updateSession(request: NextRequest) {
   // Nothing may run between creating the client and getClaims(), and getClaims()
   // must stay: it is what refreshes an expired token. Without it, users get signed
   // out at random.
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
 
-  // Return this exact response: an earlier one lacks the refreshed cookies.
-  return response;
+  // This exact response: an earlier one lacks the refreshed cookies.
+  return { session: data ? 'signed-in' : 'signed-out', response };
 }
