@@ -22,8 +22,8 @@ const jetbrainsMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: 'AI Scientific Calculator',
-  description: 'Scientific calculator with AI explanations',
+  title: 'formpad | Scientific calculator',
+  description: 'A scientific calculator with exact and decimal answers, and sheets that follow you to every device.',
 };
 
 export default function RootLayout({
