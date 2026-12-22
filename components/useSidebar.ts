@@ -24,6 +24,7 @@
 // `transform`: animate that.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { markPinned, PINNED_KEY } from '@/lib/pinnedSidebar';
 import { cn } from '@/lib/utils';
 import { usePreference } from './usePreference';
 
@@ -32,11 +33,10 @@ const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 const OPEN_MS = 200;
 /** The shortest a reversal near the start may take. */
 const MIN_MS = 120;
+/** CSS has this and PUSH_MIN too: "Where the calculator sits", app/globals.css. */
 export const SIDEBAR_W = 248;
 /** Wide enough for the sidebar to push the sheet over rather than cover it. */
 const PUSH_MIN = 1100;
-/** Where whether the pushed sidebar was left open is saved. */
-const PINNED_KEY = 'formpad.sidebar.pinned';
 
 type SidebarMode = 'push' | 'overlay';
 export type ToggleSource = 'pointer' | 'keyboard';
@@ -53,9 +53,9 @@ function subscribeWidth(onChange: () => void) {
   window.addEventListener('resize', onChange);
   return () => window.removeEventListener('resize', onChange);
 }
-/** The window's width; 1440 until hydrated. */
+/** The window's width; null until hydrated. */
 const useWindowWidth = () =>
-  useSyncExternalStore(subscribeWidth, () => window.innerWidth, () => 1440);
+  useSyncExternalStore(subscribeWidth, () => window.innerWidth, () => null);
 
 const parseBoolean = (v: unknown) => (typeof v === 'boolean' ? v : null);
 
@@ -63,11 +63,15 @@ export function useSidebar() {
   const width = useWindowWidth();
   const [pinned, setPinned] = usePreference(PINNED_KEY, parseBoolean, false);
   const [drawer, setDrawer] = useState(false);
-  const mode: SidebarMode = width >= PUSH_MIN ? 'push' : 'overlay';
+  const mode: SidebarMode = width === null || width >= PUSH_MIN ? 'push' : 'overlay';
   // A drawer left open doesn't come back after a trip through push mode.
   const [modeWas, setModeWas] = useState(mode);
   if (mode !== modeWas) { setModeWas(mode); setDrawer(false); }
   const open = mode === 'push' ? pinned : drawer;
+  // Before the motion, which measures where this puts things. Until hydrated,
+  // `pinned` isn't what was saved, and the script in the head has marked it.
+  const hydrated = width !== null;
+  useLayoutEffect(() => { if (hydrated) markPinned(pinned); }, [hydrated, pinned]);
   const m = useSidebarMotion(open, mode);
   const { prepare, panelRef } = m;
 
@@ -102,10 +106,7 @@ export function useSidebar() {
     return () => window.removeEventListener('keydown', onKey);
   }, [toggle, closeDrawer, mode, open]);
 
-  /** The room it takes from the page's left: its width when it pushes, else none. */
-  const inset = mode === 'push' && open ? SIDEBAR_W : 0;
-
-  return { width, mode, open, inset, toggle, closeDrawer, ...m };
+  return { mode, open, toggle, closeDrawer, ...m };
 }
 
 export type Sidebar = ReturnType<typeof useSidebar>;
@@ -187,6 +188,5 @@ function useSidebarMotion(open: boolean, mode: SidebarMode) {
     panelClass: fadeOnly ? shown : cn('will-change-[translate]', open ? 'translate-x-0' : '-translate-x-full'),
     scrimClass: shown,
     fadeStyle,
-    arrowRotation: arrowRotation(open),
   };
 }

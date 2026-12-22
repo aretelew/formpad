@@ -22,6 +22,10 @@ import type { FieldHandle } from '@/types/mathfield';
 // Pasted text with a √ in it is written by `pasteRoots`, which MathQuill's own
 // paste gets wrong.
 
+// Start loading with the page, not once the first field mounts. The fields
+// themselves wait on the same promise, so a failure is theirs to report.
+if (typeof window !== 'undefined') loadMathQuill().catch(() => {});
+
 interface Props {
   options: Omit<MathQuillConfig, 'handlers'>;
   handlers: MathQuillHandlers;

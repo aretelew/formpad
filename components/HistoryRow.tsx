@@ -22,6 +22,9 @@ const FIELD_OPTIONS = {
   supSubsRequireOperand: true,
 };
 
+/** A row's box, also drawn empty before the sheets load (components/CalculatorPlaceholder.tsx). */
+export const ROW_BOX = 'flex items-center gap-2 px-4 py-2.5 border-t border-border min-h-[60px] bg-background';
+
 interface Props {
   entry: Entry;
   deletable: boolean;
@@ -93,7 +96,7 @@ export default function HistoryRow({
 
   return (
     <div
-      className="flex items-center gap-2 px-4 py-2.5 border-t border-border min-h-[60px] bg-background"
+      className={ROW_BOX}
       onClick={(e) => {
         // Clicks on the result, or that end a text selection (double-click,
         // drag), leave the field alone: focusing it would erase the selection.

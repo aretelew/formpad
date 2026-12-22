@@ -1,13 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import dynamic from 'next/dynamic';
 import type { Entry } from './Calculator';
+import HistoryRow from './HistoryRow';
 import type { FieldHandle } from '@/types/mathfield';
 import { cn } from '@/lib/utils';
-
-// Skip SSR — MathQuill touches document when it loads
-const HistoryRow = dynamic(() => import('./HistoryRow'), { ssr: false });
 
 interface Props {
   entries: Entry[];

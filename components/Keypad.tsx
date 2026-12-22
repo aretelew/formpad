@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import type { FieldHandle } from '@/types/mathfield';
 import { insertFunctionCall, operatorName } from '@/lib/functionHints';
 import type { Modes } from '@/lib/modes';
+import RootLabel from './RootLabel';
 import StaticMath from './StaticMath';
 import ModeSettings from './ModeSettings';
 import { EdgeButton, EdgeChoice, EdgeDivider } from './EdgeBar';
@@ -58,10 +59,10 @@ function typedText(mf: FieldHandle | null | undefined, text: string) {
 // ── Key button ───────────────────────────────────────────────────────────────
 
 /** A key's face: plain text or JSX, or `latex` drawn by MathQuill like the
- *  input (e.g. the √), which then needs `ariaLabel`, as a drawn label isn't
- *  read out (see MathLabel). */
+ *  input (e.g. the ∑). A drawn one needs `ariaLabel`, as it isn't read out
+ *  (see MathLabel and RootLabel). */
 type KeyFace =
-  | { label: React.ReactNode; latex?: never; ariaLabel?: never }
+  | { label: React.ReactNode; latex?: never; ariaLabel?: string }
   | { latex: string; ariaLabel: string; label?: never };
 
 function Key({
@@ -156,10 +157,10 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
         <Key className="flex-1" variant="fn" label={<>a<Sup>b</Sup></>}
           onPress={() => cmd(mf(), '^')} />
         <Key className="flex-1" variant="fn" ariaLabel="square root"
-          latex={String.raw`\sqrt{\ }`}
+          label={<RootLabel />}
           onPress={() => cmd(mf(), '\\sqrt')} />
         <Key className="flex-1" variant="fn" ariaLabel="nth root"
-          latex={String.raw`\sqrt[n]{\ }`}
+          label={<RootLabel index="n" />}
           onPress={() => cmd(mf(), '\\nthroot')} />
         <Key className="flex-1" variant="fn" label="│a│"
           onPress={() => { write(mf(), '\\left|\\right|'); keystroke(mf(), 'Left'); }} />
