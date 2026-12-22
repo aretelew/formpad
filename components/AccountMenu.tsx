@@ -1,22 +1,17 @@
 'use client';
 
 // What the account pill's menu holds: the plan and how much of it is used,
-// then signing out. The pill already shows the email and the sync state, so
-// the menu repeats them only when there's more to say: an email the pill cuts
-// off, or a sync state that isn't simply done or under way.
+// then signing out. The pill already shows the email, so the menu doesn't, and
+// the sync state, which the menu repeats only when there's more to say: when it
+// isn't simply done or under way.
 
 import { Menu } from '@base-ui/react/menu';
 import { LogOut } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { SyncStatus } from './syncStatus';
-import type { Plan } from './useAccount';
+import type { PlanUsage, ShownPlan } from './usePlan';
 
-/** 'loading' holds its place; 'unknown' couldn't be asked for, and is left out. */
-export type PlanUsage = Plan | 'loading' | 'unknown';
-
-export default function AccountMenu({ email, status, plan, leaving, onSignOut }: {
-  /** null: the pill shows all of it. */
-  email: string | null;
+export default function AccountMenu({ status, plan, leaving, onSignOut }: {
   status: SyncStatus | null;
   plan: PlanUsage;
   leaving: boolean;
@@ -26,7 +21,7 @@ export default function AccountMenu({ email, status, plan, leaving, onSignOut }:
     <>
       {/* Its bottom edge is the line above "Sign out"; with nothing to say, both go. */}
       <div className="-mx-1 mb-1 flex flex-col gap-2.5 border-b border-white/[0.07] px-3 pb-2.5 pt-1.5 text-xs text-muted-foreground empty:hidden">
-        {email && <WholeEmail email={email} />}
+        {/* 'loading' holds its place; 'unknown' is left out. */}
         {plan !== 'unknown' && <Usage plan={plan === 'loading' ? null : plan} />}
         {status && !status.quiet && (
           <p className={cn('flex gap-1.5', status.tone)}>
@@ -43,7 +38,7 @@ export default function AccountMenu({ email, status, plan, leaving, onSignOut }:
 }
 
 /** The plan's name, blue if it's a paid one, and how many of its sheets are used. null: blank, the same size. */
-function Usage({ plan }: { plan: Plan | null }) {
+function Usage({ plan }: { plan: ShownPlan | null }) {
   const full = plan !== null && plan.sheet_count >= plan.max_sheets;
   const used = plan ? Math.min(plan.sheet_count / plan.max_sheets, 1) : 0;
   return (
@@ -67,10 +62,4 @@ function Usage({ plan }: { plan: Plan | null }) {
       </div>
     </div>
   );
-}
-
-/** One too long for a line breaks before the @. */
-function WholeEmail({ email }: { email: string }) {
-  const at = Math.max(email.lastIndexOf('@'), 0);
-  return <p className="[overflow-wrap:anywhere]">{email.slice(0, at)}<wbr />{email.slice(at)}</p>;
 }
