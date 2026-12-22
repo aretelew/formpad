@@ -2,9 +2,10 @@
 
 // The sheets sidebar's state and motion.
 //
-// State: wide windows push the calculator over and remember whether the
-// sidebar was left open; narrower ones open it as a drawer over a scrim,
-// which closes on Escape and gives focus back to what opened it. ⌘\ toggles.
+// State: wide windows push the calculator over, with the sidebar open until
+// it's closed, and remember how it was left; narrower ones open it as a drawer
+// over a scrim, which closes on Escape and gives focus back to what opened it.
+// ⌘\ toggles.
 //
 // Motion, after Emil Kowalski's animation standards (the review-animations
 // and choreograph skills):
@@ -61,9 +62,11 @@ const parseBoolean = (v: unknown) => (typeof v === 'boolean' ? v : null);
 
 export function useSidebar() {
   const width = useWindowWidth();
-  const [pinned, setPinned] = usePreference(PINNED_KEY, parseBoolean, false);
+  const [pinned, setPinned] = usePreference(PINNED_KEY, parseBoolean, true);
   const [drawer, setDrawer] = useState(false);
-  const mode: SidebarMode = width === null || width >= PUSH_MIN ? 'push' : 'overlay';
+  // Until hydrated, a closed drawer: where the pushed sidebar is open, CSS
+  // shows it (lib/pinnedSidebar.ts), as only the browser knows if it is.
+  const mode: SidebarMode = width !== null && width >= PUSH_MIN ? 'push' : 'overlay';
   // A drawer left open doesn't come back after a trip through push mode.
   const [modeWas, setModeWas] = useState(mode);
   if (mode !== modeWas) { setModeWas(mode); setDrawer(false); }
