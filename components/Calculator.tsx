@@ -4,19 +4,23 @@ import { cn } from '@/lib/utils';
 import { useState, useRef, useEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
 import HistoryArea from './HistoryArea';
 import Keypad from './Keypad';
-import { evaluateRows, makeRow, type Row, type RowResult, type Switched } from '@/lib/evaluateRows';
-import { giacVersion, subscribeToGiac, warmUpGiac } from '@/lib/giac/client';
-import { operatorName } from '@/lib/functionHints';
+import { background, NO_RESULTS, type Results } from '@/lib/evaluation/background';
+import { makeRow, type Row, type RowResult, type Switched } from '@/lib/rows';
 import { MAX_ROWS } from '@/lib/sheets';
 import type { Modes } from '@/lib/modes';
 import { UndoHistory, type Change } from '@/lib/undoHistory';
 import type { FieldHandle } from '@/types/mathfield';
 import { useModes } from './useModes';
 
-const SOLVE_LATEX = operatorName('solve');
-
 /** A row with its result, as the history shows it. */
 export type Entry = Row & RowResult;
+
+/** The result to show for `row`: the latest, unless that is out of date and the next is on its way. */
+function resultOf(row: Row, { rows, late }: Results): RowResult {
+  if (!row.latex.trim()) return { result: '', source: '' };
+  const latest = rows.get(row.id);
+  return latest?.latex === row.latex && !late ? latest.result : { result: '', source: 'pending' };
+}
 
 /** One empty row: nothing for clear all to clear. */
 const isBlank = (rows: Row[]) => rows.length === 1 && !rows[0].latex.trim();
@@ -41,12 +45,9 @@ export default function Calculator({ initialRows, onRowsChange, className }: Pro
   // Rows switched to the form the number format doesn't pick (their icon after
   // the result). Changing the number format starts every row over from it.
   const [switched, setSwitched] = useState<Switched>(() => new Set());
-  // Changes when Giac answers a solve, so the rows waiting on it are evaluated again.
-  const giacAnswers = useSyncExternalStore(subscribeToGiac, giacVersion, () => 0);
-  const entries = useMemo<Entry[]>(() => {
-    const results = evaluateRows(rows, modes, switched);
-    return rows.map((row, i) => ({ ...row, ...results[i] }));
-  }, [rows, modes, switched, giacAnswers]);
+  const results = useSyncExternalStore(background.subscribe, background.getResults, () => NO_RESULTS);
+  useEffect(() => background.evaluate({ rows, modes, switched }), [rows, modes, switched]);
+  const entries = useMemo<Entry[]>(() => rows.map((row) => ({ ...row, ...resultOf(row, results) })), [rows, results]);
 
   const handleModesChange = useCallback((next: Modes) => {
     if (next.numberFormat !== modes.numberFormat) setSwitched(new Set());
@@ -60,13 +61,6 @@ export default function Calculator({ initialRows, onRowsChange, className }: Pro
       return next;
     });
   }, []);
-
-  // Once solve is typed (MathQuill writes the word as SOLVE_LATEX), Giac
-  // starts loading while the equation is still being written.
-  const typedSolve = rows.some((row) => row.latex.includes(SOLVE_LATEX));
-  useEffect(() => {
-    if (typedSolve) warmUpGiac();
-  }, [typedSolve]);
 
   // The FieldHandle for the currently-focused row — Keypad always writes here
   const activeMfRef = useRef<FieldHandle | null>(null);

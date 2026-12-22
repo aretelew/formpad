@@ -77,6 +77,12 @@ describe('evaluateRows', () => {
     expect(results('e=3', 'e')[1]).toBe('2.718281828');
   });
 
+  it('leaves definitions that go in circles as letters', () => {
+    expect(results('a=b', 'b=a', 'a+1', 'c=2', 'c+1')).toEqual(['b', 'a', '', '2', '3']);
+    // Until one of them has a value without the others.
+    expect(results('a=b\\cdot0', 'b=a+1')).toEqual(['0', '1']);
+  });
+
   it('hides a result that is the row itself', () => {
     expect(results('42', '-5', '0.5')).toEqual(['', '', '']);
   });

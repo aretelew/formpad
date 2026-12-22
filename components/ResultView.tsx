@@ -2,23 +2,24 @@
 
 import { useState, type CSSProperties } from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
+import Spinner from './Spinner';
 import StaticMath from './StaticMath';
 import { pressHandlers } from './press';
-import type { RowResult } from '@/lib/evaluateRows';
-import type { SolveFailure } from '@/lib/giac/solve';
+import type { RowResult } from '@/lib/rows';
+import type { FailureReason } from '@/lib/giac/solve';
 
-// Why a row's solve found no roots, as its error's tooltip says it.
-const SOLVE_FAILURE_REASONS: Record<SolveFailure, string> = {
+// Why a row has no result, as its error's tooltip says it.
+const FAILURE_REASONS: Record<FailureReason, string> = {
   'too-large': 'The numbers are too large to solve.',
-  'timed-out': 'Solving took too long.',
-  unavailable: 'The solver couldn’t load. Check your connection.',
+  'timed-out': 'This took too long to work out.',
+  unavailable: 'The calculator couldn’t load. Check your connection.',
   unsolved: 'No solution found.',
 };
 
 /**
- * A row's result, after "=". While a solve waits for Giac, the row keeps
- * showing its last result, faded, rather than going blank at each keystroke;
- * with none to show, "= …" fades in once the wait is long enough to notice.
+ * A row's result, after "=". While it is worked out, the row keeps showing its
+ * last one, rather than going blank at each keystroke. Once the wait is long
+ * enough to notice, a spinner alone takes its place.
  */
 export default function ResultView({
   result,
@@ -29,48 +30,75 @@ export default function ResultView({
   style,
 }: RowResult & { onSwitchForm: () => void; style: CSSProperties }) {
   const pending = source === 'pending';
-  const [settled, setSettled] = useState({ result, source, reason });
-  if (!pending && (settled.result !== result || settled.source !== source || settled.reason !== reason)) {
-    setSettled({ result, source, reason });
+  const latest = { result, source, reason, showsExact };
+  const [settled, setSettled] = useState(latest);
+  if (
+    !pending &&
+    (settled.result !== result || settled.source !== source || settled.reason !== reason || settled.showsExact !== showsExact)
+  ) {
+    setSettled(latest);
   }
-  const shown = pending ? settled : { result, source, reason };
+  const shown = pending ? settled : latest;
 
   if (!shown.result) {
     return pending ? (
-      <span data-result role="status" aria-label="Solving" className="solve-pending math-font text-muted-foreground shrink-0" style={style}>
-        = …
+      <span data-result className="result-room shrink-0" style={style}>
+        <Waiting style={style} />
       </span>
     ) : null;
   }
   return (
-    <span
-      data-result
-      className={`flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-opacity ${pending ? 'opacity-50' : ''}`}
-    >
-      {shown.source === 'error' && shown.reason ? (
-        <ExplainedError text={shown.result} reason={SOLVE_FAILURE_REASONS[shown.reason]} style={style} />
-      ) : shown.source === 'error' || shown.source === 'undefined' ? (
-        <span className={`math-font ${shown.source === 'error' ? 'text-destructive' : 'text-foreground'}`} style={style}>
-          = {shown.result}
+    <span data-result className="relative flex shrink-0 items-center whitespace-nowrap">
+      <span className={`flex items-center gap-1.5 ${pending ? 'result-stale' : ''}`}>
+        {shown.source === 'error' && shown.reason ? (
+          <ExplainedError text={shown.result} reason={FAILURE_REASONS[shown.reason]} hidden={pending} style={style} />
+        ) : shown.source === 'error' || shown.source === 'undefined' ? (
+          <span className={`math-font ${shown.source === 'error' ? 'text-destructive' : 'text-foreground'}`} style={style}>
+            = {shown.result}
+          </span>
+        ) : (
+          <StaticMath latex={'= ' + shown.result} groupDigits className="math-font text-foreground" style={style} />
+        )}
+        {shown.showsExact !== undefined && <FormSwitch exact={shown.showsExact} onSwitch={onSwitchForm} />}
+      </span>
+      {pending && (
+        <span className="absolute right-0">
+          <Waiting style={style} />
         </span>
-      ) : (
-        <StaticMath latex={'= ' + shown.result} groupDigits className="math-font text-foreground" style={style} />
       )}
-      {showsExact !== undefined && !pending && <FormSwitch exact={showsExact} onSwitch={onSwitchForm} />}
+    </span>
+  );
+}
+
+/** The spinner a row shows, at its right edge, until its result comes. */
+function Waiting({ style }: { style: CSSProperties }) {
+  return (
+    <span role="status" aria-label="Calculating" className="result-pending flex text-muted-foreground" style={style}>
+      <Spinner />
     </span>
   );
 }
 
 /**
- * An error that knows why it happened (a solve that failed): red as any
- * error, underlined, with `reason` while hovered or focused, or after a tap
- * (a touch screen has no hover) until the next.
+ * An error that knows why it happened: red as any error, underlined, with
+ * `reason` while hovered or focused, or after a tap (a touch screen has no
+ * hover) until the next; never while `hidden`, as its row waits for another result.
  */
-function ExplainedError({ text, reason, style }: { text: string; reason: string; style: CSSProperties }) {
+function ExplainedError({
+  text,
+  reason,
+  hidden,
+  style,
+}: {
+  text: string;
+  reason: string;
+  hidden: boolean;
+  style: CSSProperties;
+}) {
   const [open, setOpen] = useState(false);
   const toggle = () => setOpen((was) => !was);
   return (
-    <Tooltip.Root open={open} onOpenChange={setOpen}>
+    <Tooltip.Root open={open && !hidden} onOpenChange={setOpen}>
       <Tooltip.Trigger
         delay={0}
         // A click keeps it open; hover already opened it.

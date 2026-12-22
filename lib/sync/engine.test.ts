@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Row } from '../evaluateRows';
+import type { Row } from '../rows';
 import { createFakeServer, createMemoryStorage, createTabs, type FakeServer } from './fakeServer';
 import {
   addSheet, currentSheet, deleteSheet, groupSheets, renameSheet, selectSheet, setSheetRows, sheetPreview,

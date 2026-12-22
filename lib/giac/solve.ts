@@ -11,7 +11,8 @@ import { toGiac, Untranslatable } from './toGiac';
 export type Root = { value: number; latex: string | null };
 
 /**
- * Why a solve gave no roots, to tell the user:
+ * Why a row has no result, to tell the user. A solve can fail for each; any
+ * other row can be too large, take too long, or have nothing to evaluate it:
  * - 'too-large': Giac crashed on it, which in practice is its numbers being
  *   past what Giac can write out (an integer of ~25,000 digits); or a root
  *   is past the largest double (10^308).
@@ -20,15 +21,15 @@ export type Root = { value: number; latex: string | null };
  * - 'unsolved': Giac, or the CE, found no roots it could give as numbers.
  */
 export const SOLVE_FAILURES = ['too-large', 'timed-out', 'unavailable', 'unsolved'] as const;
-export type SolveFailure = (typeof SOLVE_FAILURES)[number];
+export type FailureReason = (typeof SOLVE_FAILURES)[number];
 
 /** A solve that gave no roots, and why. */
-export type Failed = { failed: SolveFailure };
+export type Failed = { failed: FailureReason };
 
 /** What solve() shows: the real roots, smallest first, or a failure. */
 export type Solution = { roots: Root[] } | Failed;
 
-const FAULTS: Record<GiacFault, SolveFailure> = { crash: 'too-large', stuck: 'timed-out', load: 'unavailable' };
+const FAULTS: Record<GiacFault, FailureReason> = { crash: 'too-large', stuck: 'timed-out', load: 'unavailable' };
 
 /**
  * The Giac command that solves `equation` (the CE's MathJSON) for `variable`;

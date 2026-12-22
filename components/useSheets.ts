@@ -7,7 +7,7 @@
 import { useSyncExternalStore } from 'react';
 import { createSheetStore, type SheetStore } from '@/lib/sheetStore';
 import { addSheet, deleteSheet, renameSheet, selectSheet, setSheetRows, type SheetsState } from '@/lib/sheets';
-import type { Row } from '@/lib/evaluateRows';
+import type { Row } from '@/lib/rows';
 import { browserStorage } from './usePreference';
 
 let store: SheetStore | null = null;

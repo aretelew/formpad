@@ -16,7 +16,7 @@
 // showing it has it.
 
 import { createSheet, isEmptySheet, makeSheetId, sameRows, type SheetsState } from './sheets';
-import { makeRow } from './evaluateRows';
+import { makeRow } from './rows';
 import { createSheetStorage, parseSaved, META_KEY, SHEET_PREFIX, type KeyValueStorage, type Meta } from './sheetStorage';
 import { isKept, newRecord, withContent, type Records, type SheetRecord } from './sync/record';
 import { joinRecords, type SyncContext } from './sync/merge';
