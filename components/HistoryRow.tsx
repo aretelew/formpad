@@ -20,6 +20,9 @@ const FIELD_OPTIONS = {
   // ^ and _ need something on their left, as in Desmos: in an empty exponent
   // they do nothing, rather than nesting another empty exponent inside it.
   supSubsRequireOperand: true,
+  // Typing one of these after x^2 (or x_1) leaves the exponent, as in Desmos.
+  // As the first thing in it they stay, so x^-1 works.
+  charsThatBreakOutOfSupSub: '+-*=<>',
 };
 
 /** A row's box, also drawn empty before the sheets load (components/CalculatorPlaceholder.tsx). */

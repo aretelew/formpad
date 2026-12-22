@@ -166,8 +166,10 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
           onPress={() => { write(mf(), '\\left|\\right|'); keystroke(mf(), 'Left'); }} />
         <Key className="flex-1" variant="fn" label={<span className="italic">a/b</span>}
           onPress={() => cmd(mf(), '\\frac')} />
+        {/* Operators are typed, not written, so they leave an exponent as they
+            do from the keyboard (charsThatBreakOutOfSupSub in HistoryRow.tsx). */}
         <Key className="flex-1" variant="op" label="×"
-          onPress={() => write(mf(), '\\cdot')} />
+          onPress={() => typedText(mf(), '*')} />
         {/* Like Desmos, ÷ starts a fraction over what's before the cursor. */}
         <Key className="flex-1" variant="op" label="÷"
           onPress={() => typedText(mf(), '/')} />
@@ -188,9 +190,9 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
         <Key className="flex-1" variant="fn" label={<>tan<Sup>−1</Sup></>}
           onPress={() => call(mf(), '\\tan^{-1}')} />
         <Key className="flex-1" variant="op" label="+"
-          onPress={() => write(mf(), '+')} />
+          onPress={() => typedText(mf(), '+')} />
         <Key className="flex-1" variant="op" label="−"
-          onPress={() => write(mf(), '-')} />
+          onPress={() => typedText(mf(), '-')} />
       </div>
 
       {/* Row 3 — log / exp / constants */}
