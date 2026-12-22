@@ -12,13 +12,14 @@ import Link from 'next/link';
 import { Menu } from '@base-ui/react/menu';
 import { ChevronsUpDown, LogIn } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import AccountMenu, { type PlanUsage } from './AccountMenu';
+import AccountMenu from './AccountMenu';
 import QuestionDialog, { Answer } from './QuestionDialog';
 import { signOut, useSyncState } from './sheetSync';
 import { describeSync } from './syncStatus';
 import { toast } from './Toast';
-import { loadPlan, useAccount } from './useAccount';
+import { useAccount } from './useAccount';
 import { FADE_OUT, useCutOff } from './useCutOff';
+import { usePlan } from './usePlan';
 
 const PILL = 'flex h-10 w-full items-center gap-2.5 rounded-md border border-sidebar-border px-2.5 text-left cursor-pointer hover:bg-secondary data-[popup-open]:bg-secondary';
 
@@ -38,26 +39,20 @@ export default function AccountPill() {
         </Link>
       ) : (
         // Keyed: nothing of one account's, such as its plan, carries over to another.
-        <SignedIn key={account.user.id} email={account.user.email ?? 'Signed in'} />
+        <SignedIn key={account.user.id} userId={account.user.id} email={account.user.email ?? 'Signed in'} />
       )}
     </div>
   );
 }
 
-function SignedIn({ email }: { email: string }) {
+function SignedIn({ userId, email }: { userId: string; email: string }) {
   const sync = useSyncState();
   const status = describeSync(sync);
   const emailText = useCutOff<HTMLSpanElement>(email);
-  const [plan, setPlan] = useState<PlanUsage>('loading');
+  const { plan, refresh: refreshPlan } = usePlan(userId);
   /** How many sheets signing out would lose, while the warning is up. */
   const [unsaved, setUnsaved] = useState<number | null>(null);
   const [leaving, setLeaving] = useState(false);
-
-  async function refreshPlan() {
-    const next = await loadPlan();
-    // Couldn't ask: what was last known stays.
-    setPlan((was) => next ?? (was === 'loading' ? 'unknown' : was));
-  }
 
   async function leave(evenIfUnsaved: boolean) {
     setLeaving(true);
@@ -70,11 +65,9 @@ function SignedIn({ email }: { email: string }) {
   return (
     <>
       <Menu.Root onOpenChange={(open) => { if (open) void refreshPlan(); }}>
-        <Menu.Trigger className={PILL}>
-          <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded bg-primary/15 text-xs font-medium uppercase text-primary">
-            {email[0]}
-          </span>
-          <span ref={emailText.ref} className={cn('min-w-0 flex-1 overflow-hidden whitespace-nowrap', emailText.cutOff && FADE_OUT)}>{email}</span>
+        {/* Pointing at it or tabbing to it: the menu is likely next, so get a head start. */}
+        <Menu.Trigger className={PILL} onPointerEnter={() => void refreshPlan()} onFocus={() => void refreshPlan()}>
+          <span ref={emailText.ref} title={emailText.cutOff ? email : undefined} className={cn('min-w-0 flex-1 overflow-hidden whitespace-nowrap', emailText.cutOff && FADE_OUT)}>{email}</span>
           {status && (
             <span role="img" aria-label={status.label} title={status.label} className={cn('shrink-0', status.tone)}>
               <status.Icon size={14} className={cn(status.spin && 'animate-spin motion-reduce:animate-none')} />
@@ -85,7 +78,7 @@ function SignedIn({ email }: { email: string }) {
         <Menu.Portal>
           <Menu.Positioner side="top" align="start" sideOffset={6} className="z-40">
             <Menu.Popup className="w-[var(--anchor-width)] rounded-md border border-white/10 bg-[#1f1f23] p-1 text-sm shadow-xl outline-none">
-              <AccountMenu email={emailText.cutOff ? email : null} status={status} plan={plan}
+              <AccountMenu status={status} plan={plan}
                 leaving={leaving} onSignOut={() => void leave(false)} />
             </Menu.Popup>
           </Menu.Positioner>

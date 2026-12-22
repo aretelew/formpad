@@ -8,9 +8,10 @@
 //
 // Motion, after Emil Kowalski's animation standards (the review-animations
 // and choreograph skills):
-// - Only the panel, the calculator and the scrim move, all by WAAPI on one
-//   clock, started on the same frame. The calculator's new place is applied at
-//   once and it glides there (FLIP), so nothing is laid out again per frame.
+// - Only the panel, the calculator, the scrim and the toggle's arrow move, all
+//   by WAAPI on one clock, started on the same frame. The calculator's new
+//   place is applied at once and it glides there (FLIP), so nothing is laid
+//   out again per frame.
 // - Each starts from where it is on screen, so a toggle mid-motion turns
 //   around. A reversal near the start takes less time (never under MIN_MS).
 // - Opening takes OPEN_MS; closing 80% of it (exits are shorter).
@@ -19,8 +20,8 @@
 // - A keyboard toggle is instant.
 // - Reduced motion: the panel and scrim fade (by CSS transition), nothing slides.
 //
-// Tailwind v4's translate-x-* and scale-* set the CSS `translate` and `scale`
-// properties, not `transform`: animate and transition those.
+// Tailwind v4's translate-x-* sets the CSS `translate` property, not
+// `transform`: animate that.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { cn } from '@/lib/utils';
@@ -109,11 +110,15 @@ export function useSidebar() {
 
 export type Sidebar = ReturnType<typeof useSidebar>;
 
+/** The toggle's arrow, drawn pointing right, points the way the sidebar will go. */
+const arrowRotation = (open: boolean) => (open ? '180deg' : '0deg');
+
 function useSidebarMotion(open: boolean, mode: SidebarMode) {
   const reducedMotion = useReducedMotion();
   const panelRef = useRef<HTMLElement>(null);
   const calcRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
+  const arrowRef = useRef<SVGPathElement>(null);
 
   // This toggle should jump, not move. It lasts one change: cleared on the
   // next frame, so later changes animate.
@@ -128,30 +133,31 @@ function useSidebarMotion(open: boolean, mode: SidebarMode) {
   const duration = reducedMotion ? 0 : Math.round(open ? base : base * 0.8);
   const fadeOnly = reducedMotion && !instant;
 
-  const from = useRef<{ calc: number; panel: number; scrim: number } | null>(null);
+  const from = useRef<{ calc: number; panel: number; scrim: number; arrow: string } | null>(null);
 
   /** Right before the state change that opens or closes the sidebar: where things are now. */
   const prepare = useCallback((via: ToggleSource) => {
     setInstant(via === 'keyboard');
-    const calc = calcRef.current, panel = panelRef.current, scrim = scrimRef.current;
-    from.current = calc && panel
+    const calc = calcRef.current, panel = panelRef.current, scrim = scrimRef.current, arrow = arrowRef.current;
+    from.current = calc && panel && arrow
       ? {
           calc: calc.getBoundingClientRect().left,
           panel: panel.getBoundingClientRect().left,
           scrim: scrim ? Number(getComputedStyle(scrim).opacity) : 0,
+          arrow: getComputedStyle(arrow).rotate,
         }
       : null;
   }, []);
 
   useLayoutEffect(() => {
-    const calc = calcRef.current, panel = panelRef.current, start = from.current;
+    const calc = calcRef.current, panel = panelRef.current, arrow = arrowRef.current, start = from.current;
     from.current = null;
-    if (!calc || !panel || start === null) return;
+    if (!calc || !panel || !arrow || start === null) return;
     const scrim = scrimRef.current;
     // Measure the new places with nothing of ours running. Only cancel WAAPI
     // animations: the reduced-motion fades are CSS transitions.
     const ours = (el: Element) => el.getAnimations().filter((a) => !(a instanceof CSSTransition));
-    [calc, panel, ...(scrim ? [scrim] : [])].forEach((el) => ours(el).forEach((a) => a.cancel()));
+    [calc, panel, arrow, ...(scrim ? [scrim] : [])].forEach((el) => ours(el).forEach((a) => a.cancel()));
     if (duration === 0) return;
     const to = open ? 0 : -SIDEBAR_W;
     const time = fadeOnly ? duration
@@ -165,6 +171,7 @@ function useSidebarMotion(open: boolean, mode: SidebarMode) {
     if (fadeOnly) return;
     // The panel sits at left 0, so its translate is its left edge.
     panel.animate([{ translate: `${start.panel}px 0` }, { translate: `${to}px 0` }], timing).startTime = now;
+    arrow.animate([{ rotate: start.arrow }, { rotate: arrowRotation(open) }], timing).startTime = now;
     if (scrim) scrim.animate([{ opacity: start.scrim }, { opacity: open ? 1 : 0 }], timing).startTime = now;
   }, [open, mode, duration, fadeOnly]);
 
@@ -176,14 +183,10 @@ function useSidebarMotion(open: boolean, mode: SidebarMode) {
   const shown = open ? 'opacity-100' : 'pointer-events-none opacity-0';
 
   return {
-    panelRef, calcRef, scrimRef, prepare, reducedMotion,
+    panelRef, calcRef, scrimRef, arrowRef, prepare,
     panelClass: fadeOnly ? shown : cn('will-change-[translate]', open ? 'translate-x-0' : '-translate-x-full'),
     scrimClass: shown,
     fadeStyle,
-    /** The toggle icon's crossfade: the same curve, half the time. */
-    iconStyle: {
-      transitionDuration: `${Math.round((reducedMotion ? base : duration) / 2)}ms`,
-      transitionTimingFunction: EASE,
-    } satisfies React.CSSProperties,
+    arrowRotation: arrowRotation(open),
   };
 }

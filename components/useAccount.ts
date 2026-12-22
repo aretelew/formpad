@@ -7,7 +7,6 @@
 import { useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
-import type { Database } from '@/lib/supabase/database.types';
 import { supabaseEnv } from '@/lib/supabase/env';
 
 export type Account =
@@ -33,12 +32,4 @@ export function useAccount(): Account {
   }, []);
 
   return account;
-}
-
-export type Plan = Database['public']['Functions']['my_plan']['Returns'][number];
-
-/** The account's plan and how much of it is used (docs/database.md, my_plan). null: couldn't ask. */
-export async function loadPlan(): Promise<Plan | null> {
-  const { data } = await createClient().rpc('my_plan');
-  return data?.[0] ?? null;
 }

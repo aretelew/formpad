@@ -236,7 +236,7 @@ What this schema needs from the app, and where each is done. The design is in [s
 - **The limits are enforced where it is cheap:** ↵ adds no row past 500, and names stop at 120 characters. A sheet over a limit (an expression longer than 4,000 characters can still be typed or pasted) is not pushed and is marked "not saved" in the sidebar with the reason, as is one the server rejects.
 - **First sign-in** asks before adding the device's sheets. They are pushed with `base_seq: null`, most recently changed first, 50 per call; `id_taken` gives the sheet a new id and pushes again; `sheet_limit_reached` keeps it local, marked.
 - **Sign-out clears the local cache**, after a last push and a warning if anything is still unsent or was rejected.
-- **Plan usage** from `my_plan` is shown in the account menu ("12 of 100 sheets · Free"). Nothing is gated on `ai_explanations` yet because the feature doesn't exist; `loadPlan` in `components/useAccount.ts` returns the column for when it does.
+- **Plan usage** from `my_plan` is shown in the account menu ("12 of 100 sheets · Free"). The last answer is kept in local storage until sign-out and shown at once while a newer one is fetched (`components/usePlan.ts`); it is for showing only. Nothing is gated on `ai_explanations` yet because the feature doesn't exist; `loadPlan` there returns the column for when it does.
 - **Types:** `Database` is passed to every client. The generated type for `push_sheets` marks `error` and `sheet` as never null; `lib/supabase/syncTransport.ts` casts the result to a type where they can be.
 - **A server-only client with the secret key**, for the webhook route, does not exist yet. Neither does the route.
 

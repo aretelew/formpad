@@ -1,12 +1,10 @@
 'use client';
 
 // The top bar: 64px across the window, drawn as a line under it, with the
-// sidebar's corner (the toggle and the wordmark) at its left, fixed to the
+// sidebar's corner (the wordmark and the toggle) at its left, fixed to the
 // window. The sheet's title, in its middle, belongs to the calculator's column
 // instead (AppShell), so it moves with the sheet.
 
-import { PanelLeft, PanelLeftClose } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import type { Sidebar } from './useSidebar';
 import Wordmark from './Wordmark';
 
@@ -23,29 +21,30 @@ export default function TopBar({ sidebar }: { sidebar: Sidebar }) {
   );
 }
 
-/** The toggle and the wordmark. The sidebar slides in under them; on phones
- *  the wordmark gives its room to the sheet's title. */
+/** The wordmark, where the sign-in pages have it, and the toggle beside it.
+ *  Neither moves: the sidebar slides in under them. On phones the wordmark
+ *  gives its room to the sheet's title, and the toggle takes the corner. */
 function SidebarCorner({ sidebar }: { sidebar: Sidebar }) {
   return (
-    <div className="fixed left-4 top-4 z-30 flex h-8 items-center gap-2">
+    <div className="fixed left-4 top-4 z-30 flex h-8 items-center gap-2 md:left-6">
+      <span className="hidden md:contents"><Wordmark /></span>
       <button aria-label={sidebar.open ? 'Close sidebar' : 'Open sidebar'} title={`${sidebar.open ? 'Close' : 'Open'} sidebar (⌘\\)`}
         aria-expanded={sidebar.open} aria-controls="sheets-sidebar" onClick={() => sidebar.toggle()}
         className={ICON_BUTTON}>
         <ToggleIcon sidebar={sidebar} />
       </button>
-      <span className="hidden md:contents"><Wordmark /></span>
     </div>
   );
 }
 
-/** Two icons in one spot, crossfading. Reduced motion: fade and blur only. */
+/** A panel with an arrow pointing the way the sidebar will go. The shapes are
+ *  Lucide's PanelLeftOpen; half a turn makes it PanelLeftClose. */
 function ToggleIcon({ sidebar }: { sidebar: Sidebar }) {
-  const layer = 'absolute inset-0 flex items-center justify-center transition-[opacity,scale,filter]';
-  const hidden = cn('opacity-0 blur-[2px]', !sidebar.reducedMotion && 'scale-90');
   return (
-    <span className="relative size-[17px]">
-      <span style={sidebar.iconStyle} className={cn(layer, sidebar.open ? hidden : 'opacity-100')}><PanelLeft size={17} /></span>
-      <span style={sidebar.iconStyle} className={cn(layer, sidebar.open ? 'opacity-100' : hidden)}><PanelLeftClose size={17} /></span>
-    </span>
+    <svg aria-hidden viewBox="0 0 24 24" width={17} height={17} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M9 3v18" />
+      <path ref={sidebar.arrowRef} d="m14 9 3 3-3 3" style={{ transformOrigin: '15px 12px', rotate: sidebar.arrowRotation }} />
+    </svg>
   );
 }
