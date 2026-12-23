@@ -41,6 +41,11 @@ describe('evaluateRows in exact mode', () => {
     expect(inverse('2^{\\frac{1}{2^{100}}}')).toBe('1.82883323\\times10^{30}');
   });
 
+  it('keeps 0 for a value that is 0 but for rounding', () => {
+    const zero = '\\ln\\left(6\\right)-\\ln\\left(2\\right)-\\ln\\left(3\\right)';
+    expect(exactResults(`a=${zero}`, 'a!', '\\frac{1}{a}')).toEqual(['0', '1', 'undefined']);
+  });
+
   it('works out a variable the same however many rows it is built up in', () => {
     const row = '\\ln\\left(\\operatorname{ans}+3\\right)';
     expect(exactResults('\\ln\\left(5\\right)', ...Array(40).fill(row)).at(-1)).toBe('1.505241496');

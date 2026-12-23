@@ -8,7 +8,7 @@ import {
 } from '@cortex-js/compute-engine';
 import { extendEngine, solveStatus } from './engineFunctions';
 import type { Failed } from './giac/solve';
-import { canKeepExact, exactForm } from './exactForm';
+import { canKeepExact, exactForm, hasDecimal, isQuick } from './exactForm';
 import type { AnswerModes, NumberSystem } from './modes';
 import { isStillTyping, toComputeEngineLatex } from './inputLatex';
 import { remembered } from './remembered';
@@ -161,27 +161,34 @@ const ROUNDING = 1e-14;
 type NumberForms = { decimal: string; exact: string | null; value: Value; isReal: boolean };
 
 /**
- * Whether `exact` is `rounded` itself, as far as 50 digits can tell. An `a` of
- * tan 20° tan 70° is 1, but worked out again is 0.999…, and 1/(a−1) is −10^21.
+ * Whether `expr` is 0, though rounding leaves something of it: ln 6−ln 2−ln 3
+ * is −7×10^−21. That shrinks with every digit it is worked out to, unlike a
+ * number that is only small.
  */
-function isSameNumber(exact: Expression, rounded: Value): boolean {
+function isZero(expr: Expression): boolean {
   const ce = getCE();
-  const number = ce.box(rounded);
-  const difference = ce.function('N', [ce.function('Subtract', [exact, number]), 50]).evaluate();
-  return Math.hypot(difference.re, difference.im) <= Math.hypot(number.re, number.im) * 1e-40;
+  const [rough, fine] = [50, 100].map((digits) => ce.function('N', [expr, digits]).evaluate());
+  if (fine.is(0)) return true;
+  const [roughSize, fineSize] = [rough, fine].map(({ re, im }) => Math.hypot(re, im));
+  // Too small for a JavaScript number, as e^−1000 is, but not 0.
+  if (fineSize === 0) return false;
+  // At 50 digits the rounding may happen to leave nothing.
+  return fineSize < (roughSize || 1e-50) * 1e-20;
 }
 
 /** The forms of a number, real or complex, from its exact value and its decimal one; null for anything else, or ∞. */
 function numberForms(exact: Expression, decimal: Expression): NumberForms | null {
   if (!isFinite(decimal.re) || !isFinite(decimal.im)) return null;
+  const ce = getCE();
   const least = Math.hypot(decimal.re, decimal.im) * ROUNDING;
   const [re, im] = [decimal.re, decimal.im].map((part) => (Math.abs(part) < least ? 0 : part));
-  // Its value where it has no exact form to show. Where rounding left some of
-  // a part that is 0, the decimal: the exact value would bring that back.
+  // Its value where it has no exact form to show: exact, unless that would
+  // bring back rounding the decimal is free of, in a part that is really 0 or
+  // a number that is that decimal (tan 20° tan 70° is 1).
   const unshown = (): Value => {
     const rounded: Value = im === 0 ? re : ['Complex', re, im];
-    const isUnchanged = re === decimal.re && im === decimal.im;
-    return isUnchanged && canKeepExact(exact) && !isSameNumber(exact, rounded) ? exact.json : rounded;
+    if (re !== decimal.re || im !== decimal.im || !canKeepExact(exact)) return rounded;
+    return isZero(ce.function('Subtract', [exact, ce.box(rounded)])) ? rounded : exact.json;
   };
   if (im === 0) {
     const form = exactForm(exact);
@@ -190,7 +197,6 @@ function numberForms(exact: Expression, decimal: Expression): NumberForms | null
 
   // The imaginary part is the real part of z/i: asked for its Imaginary, the
   // CE leaves √−8 as it is, but divides it by i to 2√2.
-  const ce = getCE();
   const realPart = (z: Expression) => ce.function('Real', [z]).evaluate();
   const exactIm = realPart(ce.function('Divide', [exact, ce.I]).evaluate());
   const reForm = exactForm(realPart(exact));
@@ -246,7 +252,10 @@ function compute(latex: string, { angle, numbers }: AnswerModes, variables: Vari
 
   // The CE evaluates exactly (1/2 + 1/3 is 5/6); a closed result is also
   // approximated. A symbolic one stays exact: N() would show √(2x) as 1.414√x.
-  const exact = evaluateExactly(ce, expr, limits);
+  const evaluated = evaluateExactly(ce, expr, limits);
+  // What a typed decimal is in comes out rounded: only `expr` still has it all.
+  const unrounded = hasDecimal(evaluated.json) ? expr : evaluated;
+  const exact = isQuick(unrounded) && isZero(unrounded) ? ce.Zero : evaluated;
   // A solve, wherever it sits in the expression, waiting for Giac or failed.
   const solve = solveStatus(exact.errors);
   if (solve === 'pending') return 'Pending';

@@ -30,16 +30,21 @@ export function exactForm(value: Expression): string | null {
   return value.latex.replace(/(\d)\\,(?=\d)/g, '$1');
 }
 
-// Functions a kept value may have as well: quick to work out again, unlike an
-// integral or a sum, which each row using it would do over.
+// Other functions that take little to work out, unlike an integral or a sum.
 const FUNCTIONS = new Set([
-  'Ln', 'Log', 'Complex',
+  'Abs', 'Ln', 'Log', 'Complex',
   'Sin', 'Cos', 'Tan', 'Sec', 'Csc', 'Cot', 'Arcsin', 'Arccos', 'Arctan', 'Arcsec', 'Arccsc', 'Arccot',
   'Sinh', 'Cosh', 'Tanh', 'Sech', 'Csch', 'Coth', 'Arsinh', 'Arcosh', 'Artanh', 'Arsech', 'Arcsch', 'Arcoth',
 ]);
 
 // So that a value built on the row above's, row after row, doesn't grow for ever.
-const MAX_KEPT_LENGTH = 200;
+const MAX_LENGTH = 200;
+
+/** Whether `value` is quick to work out again: by the rows that use it, or with more digits. */
+export function isQuick(value: Expression): boolean {
+  const json = value.json;
+  return Array.isArray(json) && isClosedForm(json) && JSON.stringify(json).length <= MAX_LENGTH;
+}
 
 /**
  * Whether a variable can stand for `value` itself, though it has no exact form
@@ -48,13 +53,12 @@ const MAX_KEPT_LENGTH = 200;
  * term of a sum it is in, for seconds.
  */
 export function canKeepExact(value: Expression): boolean {
-  const json = value.json;
-  return Array.isArray(json) && json[0] !== 'Rational' && isClosedForm(json) && JSON.stringify(json).length <= MAX_KEPT_LENGTH;
+  return isQuick(value) && value.operator !== 'Rational' && !hasDecimal(value.json);
 }
 
 function isClosedForm(json: MathJsonExpression): boolean {
   if (typeof json === 'string') return CONSTANTS.has(json);
-  if (!Array.isArray(json)) return !hasDecimal(json);
+  if (!Array.isArray(json)) return isNumber(json);
   const [op, ...args] = json as [string, ...MathJsonExpression[]];
   return (OPERATORS.has(op) || FUNCTIONS.has(op)) && args.every(isClosedForm);
 }

@@ -256,6 +256,39 @@ describe('evaluateLatex', () => {
     });
   });
 
+  describe('a result that is 0 but for rounding', () => {
+    it.each([
+      '\\ln\\left(6\\right)-\\ln\\left(2\\right)-\\ln\\left(3\\right)',
+      '10^{20}\\left(\\ln\\left(6\\right)-\\ln\\left(2\\right)-\\ln\\left(3\\right)\\right)',
+      '\\sin\\left(20\\right)-2\\sin\\left(10\\right)\\cos\\left(10\\right)',
+      '\\sum_{n=1}^{3}\\ln\\left(n\\right)-\\ln\\left(6\\right)',
+      // With decimals typed in.
+      '\\ln\\left(1.5\\right)+\\ln\\left(2\\right)-\\ln\\left(3\\right)',
+      '\\sin\\left(0.5\\right)^{2}+\\cos\\left(0.5\\right)^{2}-1',
+    ])('%s is 0', (latex) => {
+      expect([rad(latex), deg(latex)]).toEqual(['0', '0']);
+    });
+
+    it('has no exact form either', () => {
+      expect(exact('\\sqrt{5+2\\sqrt{6}}-\\sqrt{2}-\\sqrt{3}')).toBeNull();
+    });
+
+    it.each([
+      ['\\frac{\\ln\\left(5\\right)}{2^{70}}', '1.36324694\\times10^{-21}'],
+      ['e^{-500}', '7.12457641\\times10^{-218}'],
+      ['\\cos\\left(10^{-15}\\right)-1', '-5\\times10^{-31}'],
+      ['e^{\\pi\\sqrt{163}}-262537412640768744', '-7.49927403\\times10^{-13}'],
+      // Too big for a JavaScript number.
+      ['e^{1000}\\ln\\left(2\\right)', 'Undefined'],
+    ])('but %s is not: %s', (latex, expected) => {
+      expect(rad(latex)).toBe(expected);
+    });
+
+    it('nor is what is too small for a JavaScript number', () => {
+      expect(exact('2e^{-1000}')).toBe('\\frac{2}{e^{1000}}');
+    });
+  });
+
   describe('factorial', () => {
     it.each([
       ['3.5!', '11.6317284'],
