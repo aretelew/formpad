@@ -4,6 +4,7 @@ import { isExpression, isFunction, isString, isSymbol, type ComputeEngine, type 
 import { DESMOS_FUNCTIONS, LIST_PARAMS } from './desmosFunctions';
 import { askGiac } from './giac/client';
 import { hasDecimal } from './exactForm';
+import { FUNCTION_ENTRIES } from './functionProducts';
 import { isMatrix } from './matrices';
 import type { NumberSystem } from './modes';
 import { byValue, readSolution, rootExpression, solveCommands, SOLVE_FAILURES, type Complex, type SolveFailure, type Solution } from './giac/solve';
@@ -55,6 +56,7 @@ export function extendEngine(ce: ComputeEngine, numbers: () => NumberSystem): vo
   const { latexSyntax } = ce;
   if (!latexSyntax?.addEntries) throw new Error('The Compute Engine has no LaTeX dictionary to extend.');
   latexSyntax.addEntries([
+    ...FUNCTION_ENTRIES,
     ...entries,
     // x% is x/100, exactly: the CE's own percent gives the decimal 0.5 for 50%.
     // A number right before % only reaches this in braces (lib/inputLatex.ts).
