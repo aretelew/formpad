@@ -2,7 +2,7 @@
 
 // The pieces the auth forms are made of.
 
-import { useId } from 'react';
+import { useId, useSyncExternalStore } from 'react';
 import { ChevronLeft, CircleAlert } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -82,9 +82,23 @@ export function Field({ label, aside, hint, problems, onText, ...input }: {
   );
 }
 
+/** A form's box. The script sends it, never the browser: should the browser do so
+ *  anyway (a password manager may), POST keeps what was typed out of the address. */
+export function Form(props: Omit<React.ComponentProps<'form'>, 'method' | 'noValidate' | 'className'>) {
+  return <form {...props} method="post" noValidate className="flex flex-col gap-5" />;
+}
+
+const never = () => () => {};
+/** Whether the page's script runs yet: until then the browser would send the form itself. */
+const useHydrated = () => useSyncExternalStore(never, () => true, () => false);
+
+/** Disabled until the script can take the form, which stops Enter too. It doesn't
+ *  look it: that is a moment, and the button would flicker. */
 export function Submit({ busy, busyLabel, children }: { busy: boolean; busyLabel: string; children: string }) {
+  const hydrated = useHydrated();
   return (
-    <Button type="submit" disabled={busy} className="h-10 w-full cursor-pointer hover:bg-primary/90">
+    <Button type="submit" disabled={busy || !hydrated}
+      className={cn('h-10 w-full cursor-pointer hover:bg-primary/90', !hydrated && 'disabled:opacity-100')}>
       {busy ? busyLabel : children}
     </Button>
   );

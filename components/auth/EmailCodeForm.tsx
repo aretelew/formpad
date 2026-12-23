@@ -11,7 +11,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import CodeStep from './CodeStep';
-import { Field, Header, OrGoogle, Problem, Submit, TEXT_LINK } from './parts';
+import { Field, Form, Header, OrGoogle, Problem, Submit, TEXT_LINK } from './parts';
 import { MIN_PASSWORD, sendCode, setPassword, type CodeSent } from './requests';
 import { useFieldProblems } from './useFieldProblems';
 import { useLeaveOnceSignedIn } from './useLeaveOnceSignedIn';
@@ -66,12 +66,12 @@ function EmailStep({ signingUp, initialEmail, onSent }: {
         {signingUp && 'Already have an account? '}
         <Link href="/sign-in" className={TEXT_LINK}>{signingUp ? 'Sign in' : 'Back to sign in'}</Link>
       </Header>
-      <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+      <Form onSubmit={submit}>
         <Problem>{googleProblem}</Problem>
         <Field label="Email" name="email" type="email" autoFocus autoComplete="email" placeholder="you@example.com"
           value={email} onText={setEmail} problems={problems} />
         <Submit busy={busy} busyLabel="Sending…">Continue</Submit>
-      </form>
+      </Form>
       {signingUp && <OrGoogle onProblem={setGoogleProblem} />}
     </div>
   );
@@ -101,7 +101,7 @@ function PasswordStep({ signingUp, email }: { signingUp: boolean; email: string 
   }
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+    <Form onSubmit={submit}>
       <Header title={signingUp ? 'Choose a password' : 'Choose a new password'} />
       {/* For password managers: whose password this is. */}
       <input type="email" name="email" autoComplete="username" value={email} readOnly hidden />
@@ -113,6 +113,6 @@ function PasswordStep({ signingUp, email }: { signingUp: boolean; email: string 
       <Field label="Confirm password" name="confirm-password" type="password" autoComplete="new-password"
         value={confirmation} onText={setConfirmation} problems={problems} />
       <Submit busy={busy} busyLabel="Saving…">{signingUp ? 'Create account' : 'Save password'}</Submit>
-    </form>
+    </Form>
   );
 }

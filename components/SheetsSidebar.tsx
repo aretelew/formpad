@@ -6,7 +6,7 @@
 // its menu renames or deletes it. Deleting is at once: the app shell offers
 // Undo. A sheet the account couldn't take is marked, with why on hover.
 
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { CloudAlert, MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -49,9 +49,7 @@ export default function SheetsSidebar({ state, notSaved, onSelect, onAdd, onRena
                       onDone={(name) => { if (name !== null) onRename(sheet.id, name); setEditing(null); }} />
                   ) : (
                     <SheetRow sheet={sheet} current={sheet.id === state.currentId} notSaved={notSaved.get(sheet.id)}
-                      onSelect={() => onSelect(sheet.id)}
-                      onRename={() => setEditing(sheet.id)}
-                      onDelete={() => onDelete(sheet.id)} />
+                      onSelect={onSelect} onRename={setEditing} onDelete={onDelete} />
                   )}
                 </li>
               ))}
@@ -68,19 +66,20 @@ export default function SheetsSidebar({ state, notSaved, onSelect, onAdd, onRena
 // name stays put when one swaps for the other.
 const ROW_BOX = 'h-8 pl-2.5 pr-8';
 
-function SheetRow({ sheet, current, notSaved, onSelect, onRename, onDelete }: {
+/** Memoized: the list is drawn again on every key typed in the calculator, which changes one sheet at most. */
+const SheetRow = memo(function SheetRow({ sheet, current, notSaved, onSelect, onRename, onDelete }: {
   sheet: Sheet;
   current: boolean;
   notSaved?: string;
-  onSelect: () => void;
-  onRename: () => void;
-  onDelete: () => void;
+  onSelect: (id: string) => void;
+  onRename: (id: string) => void;
+  onDelete: (id: string) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className={cn('group relative flex items-center rounded-md',
       current ? 'bg-secondary text-foreground' : 'text-foreground/80 hover:bg-[#222]')}>
-      <button onClick={onSelect} aria-current={current ? 'page' : undefined}
+      <button onClick={() => onSelect(sheet.id)} aria-current={current ? 'page' : undefined}
         className={cn(ROW_BOX, 'flex min-w-0 flex-1 cursor-pointer items-center whitespace-nowrap text-left')}>
         {/* Clipped inside the padding, so a long title fades out before the menu button, not under it. */}
         <span className={cn('min-w-0 flex-1 overflow-hidden', FADE_OUT)}>
@@ -101,11 +100,11 @@ function SheetRow({ sheet, current, notSaved, onSelect, onRename, onDelete }: {
         <Menu.Portal>
           <Menu.Positioner side="bottom" align="start" sideOffset={4} className="z-40">
             <Menu.Popup className="min-w-36 rounded-md border border-border bg-popover p-1 text-sm shadow-xl outline-none">
-              <Menu.Item onClick={onRename}
+              <Menu.Item onClick={() => onRename(sheet.id)}
                 className="flex items-center gap-2 rounded px-2 py-1.5 outline-none cursor-pointer data-[highlighted]:bg-secondary">
                 <Pencil size={14} className="text-muted-foreground" /> Rename
               </Menu.Item>
-              <Menu.Item onClick={onDelete}
+              <Menu.Item onClick={() => onDelete(sheet.id)}
                 className="flex items-center gap-2 rounded px-2 py-1.5 text-destructive outline-none cursor-pointer data-[highlighted]:bg-destructive/15">
                 <Trash2 size={14} /> Delete
               </Menu.Item>
@@ -115,4 +114,4 @@ function SheetRow({ sheet, current, notSaved, onSelect, onRename, onDelete }: {
       </Menu.Root>
     </div>
   );
-}
+});

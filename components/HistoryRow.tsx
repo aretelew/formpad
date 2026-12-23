@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import MathField from './MathField';
 import { useSignatureHelp } from './SignatureHelp';
 import { useNameMarks } from './VariableMarks';
@@ -31,11 +31,14 @@ const FIELD_OPTIONS = {
 
 /** A row's box, also drawn empty before the sheets load (components/CalculatorPlaceholder.tsx). */
 export const ROW_BOX = 'flex items-center gap-2 px-4 py-2.5 border-t border-border min-h-[60px] bg-background';
+/** The least a row takes, as above: most rows are one line. */
+export const ROW_HEIGHT = 60;
 
-interface Props {
-  entry: Entry;
+interface Props extends Entry {
   /** The names with a value on the sheet. */
   defined: ReadonlySet<string>;
+  /** Whether it takes the focus once drawn, if it is empty. */
+  focusOnMount: boolean;
   deletable: boolean;
   onCommit: (id: number, latex: string) => void;
   onLiveChange: (id: number, latex: string) => void;
@@ -46,9 +49,16 @@ interface Props {
   registerField: (id: number, handle: FieldHandle | null) => void;
 }
 
-export default function HistoryRow({
-  entry,
+/** Memoized, with the entry's parts as props: a change draws only the rows it changes. */
+export default memo(function HistoryRow({
+  id,
+  latex,
+  result,
+  source,
+  reason,
+  showsExact,
   defined,
+  focusOnMount,
   deletable,
   onCommit,
   onLiveChange,
@@ -62,36 +72,36 @@ export default function HistoryRow({
   const mfHandleRef = useRef<FieldHandle | null>(null);
   const fieldContainerRef = useRef<HTMLDivElement>(null);
   const signatureHelp = useSignatureHelp(fieldContainerRef, mfHandleRef);
-  useNameMarks(rowRef, entry.latex, defined);
+  useNameMarks(rowRef, latex, defined);
 
   // True only for brand-new empty entries that should grab focus on mount
-  const shouldFocusOnMountRef = useRef(!entry.result && !entry.latex);
+  const shouldFocusOnMountRef = useRef(focusOnMount && !result && !latex);
 
   const handlers: MathQuillHandlers = {
-    edit: (mf) => onLiveChange(entry.id, mf.latex()),
-    enter: (mf) => onCommit(entry.id, mf.latex()),
+    edit: (mf) => onLiveChange(id, mf.latex()),
+    enter: (mf) => onCommit(id, mf.latex()),
     // dir is MathQuill's L (-1) or R (1); check < 0 for left (backspace boundary)
     deleteOutOf: (dir) => {
-      if (dir < 0 && deletable) onDelete(entry.id);
+      if (dir < 0 && deletable) onDelete(id);
     },
-    upOutOf: () => onNavigate(entry.id, 'up'),
-    downOutOf: () => onNavigate(entry.id, 'down'),
+    upOutOf: () => onNavigate(id, 'up'),
+    downOutOf: () => onNavigate(id, 'down'),
     cursorMove: signatureHelp.onCursorMove,
   };
 
-  // The field shows entry.latex. Typing changes both together, so this only
+  // The field shows `latex`. Typing changes both together, so this only
   // acts when the text changes from outside: undo, redo, or a row that undo
   // brings back (it mounts empty).
-  const loadLatex = (latex: string) => {
+  const loadLatex = () => {
     const field = mfHandleRef.current;
     if (field && field.getLatex() !== latex) field.setLatex(latex);
   };
-  useEffect(() => loadLatex(entry.latex), [entry.latex]);
+  useEffect(loadLatex, [latex]);
 
   const handleMount = (field: FieldHandle) => {
     mfHandleRef.current = field;
-    loadLatex(entry.latex);
-    registerField(entry.id, field);
+    loadLatex();
+    registerField(id, field);
 
     if (shouldFocusOnMountRef.current) {
       field.focus();
@@ -101,7 +111,7 @@ export default function HistoryRow({
   // Deregister on unmount
   useEffect(() => {
     return () => {
-      registerField(entry.id, null);
+      registerField(id, null);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -125,7 +135,7 @@ export default function HistoryRow({
           options={FIELD_OPTIONS}
           handlers={handlers}
           onMount={handleMount}
-          onFocus={() => onFocus(entry.id)}
+          onFocus={() => onFocus(id)}
           className="mq-field"
           // No min-height: the text sits at the top of the field, so a box taller
           // than the text leaves the extra space below it and lifts the text
@@ -135,13 +145,13 @@ export default function HistoryRow({
         {signatureHelp.popup}
       </div>
       <ResultView
-        result={entry.result}
-        source={entry.source}
-        reason={entry.reason}
-        showsExact={entry.showsExact}
-        onSwitchForm={() => onSwitchForm(entry.id)}
+        result={result}
+        source={source}
+        reason={reason}
+        showsExact={showsExact}
+        onSwitchForm={() => onSwitchForm(id)}
         style={MATH_STYLE}
       />
     </div>
   );
-}
+});

@@ -17,6 +17,7 @@ import type { AnswerModes, NumberSystem } from './modes';
 import { distance, formatNumber, isFiniteNumber, isTooLarge, partsOf, shortenNumbers, sizeOf, toMathJson, withoutNoise } from './numbers';
 import type { FailureReason } from './rows';
 import { isStillTyping, toComputeEngineLatex } from './inputLatex';
+import { compiledSum } from './longSums';
 import { remembered } from './remembered';
 
 let _ce: ComputeEngine | null = null;
@@ -188,7 +189,7 @@ function evaluateExactly(ce: ComputeEngine, expr: Expression, limits: Limits | n
     return ce.withTimeLimit(limits.exact + (symbolic ? limits.decimal : 0), () => expr.evaluate());
   } catch (error) {
     if (symbolic || !isTimeout(error)) throw error;
-    return ce.withTimeLimit(limits.decimal, () => expr.N());
+    return ce.withTimeLimit(limits.decimal, () => compiledSum(ce, expr) ?? expr.N());
   }
 }
 

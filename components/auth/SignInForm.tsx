@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { FOCUS } from './focus';
-import { Field, Header, OrGoogle, Problem, Submit, TEXT_LINK } from './parts';
+import { Field, Form, Header, OrGoogle, Problem, Submit, TEXT_LINK } from './parts';
 import { signInWithPassword } from './requests';
 import { useFieldProblems } from './useFieldProblems';
 import { useLeaveOnceSignedIn } from './useLeaveOnceSignedIn';
@@ -41,7 +41,7 @@ export default function SignInForm() {
       <Header title="Sign in">
         Don’t have an account? <Link href="/sign-up" className={TEXT_LINK}>Sign up</Link>
       </Header>
-      <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+      <Form onSubmit={submit}>
         <Problem>{error}</Problem>
         <Field label="Email" name="email" type="email" autoFocus autoComplete="email" placeholder="you@example.com"
           value={email} onText={setEmail} problems={problems} />
@@ -49,7 +49,7 @@ export default function SignInForm() {
           value={password} onText={setPassword} problems={problems}
           aside={<Link href="/reset-password" className={cn('rounded-sm underline-offset-4 hover:underline', FOCUS)}>Forgot your password?</Link>} />
         <Submit busy={busy} busyLabel="Signing in…">Sign in</Submit>
-      </form>
+      </Form>
       <OrGoogle onProblem={setError} />
     </div>
   );
