@@ -32,7 +32,7 @@ function getCE(): ComputeEngine {
 }
 
 export type Evaluation = {
-  /** LaTeX to show after "=", in decimals. */
+  /** LaTeX to show after "=", in decimals; '' for a statement (2=3), which has no value. */
   display: string;
   /**
    * LaTeX to show in exact mode (5/6, 2√2), where it differs from `display`;
@@ -354,6 +354,10 @@ function compute(latex: string, { angle, numbers }: AnswerModes, variables: Vari
     const restated = number.exact !== null && written.includes(number.exact);
     return { display: number.decimal, exact: restated ? null : number.exact, value: number.value };
   }
+
+  // A statement (2=3, e=2, y>2) has no value to show, as in Desmos: the CE says
+  // whether it is true, in logic symbols (⊤, ⊥).
+  if (result.type.matches('boolean')) return { display: '', exact: null, value: null };
 
   // ∞, or not a number at all.
   if (typeof result.valueOf() === 'number') return 'Undefined';

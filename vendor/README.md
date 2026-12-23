@@ -77,6 +77,8 @@ upstream updates can be merged deliberately.
   operator, drawn at 200%, is set in weight 200 (JetBrains Mono ExtraLight, loaded by
   `app/layout.tsx`) so its strokes come out near the text's, and the lower limit gets
   `margin-top: 0.36em`, as its ink touched the operator's.
+- λ is italic (`src/commands/math/basicSymbols.ts`), as every other variable is here.
+  Upstream draws it upright, as a constant like π.
 - A log's base (`isFinishedLogBase` in `src/commands/math/commands.ts`): typing ( at the
   end of the base in `log_2` leaves it and starts the argument, so `log_2(8)` types as
   it reads. Upstream keeps the ( in the subscript.

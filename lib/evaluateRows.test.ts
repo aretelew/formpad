@@ -141,9 +141,17 @@ describe('evaluateRows', () => {
     expect(results('c', 'c=b\\cdot2', 'b=a+1', 'a=1')).toEqual(['4', '4', '2', '1']);
   });
 
-  it('does not let a definition use itself, or define a constant', () => {
+  it('does not let a definition use itself', () => {
     expect(results('a=a+1')).toEqual(['a+1']);
-    expect(results('e=3', 'e')[1]).toBe('2.718281828');
+  });
+
+  it('does not let a row change a constant', () => {
+    const complex = (...latex: string[]) => evaluateRows(rows(...latex), { ...RAD, numbers: 'COMPLEX' }).map((r) => r.result);
+    for (const constant of ['e', 'i', '\\pi', '\\tau']) {
+      expect(complex(`${constant}+1`, `${constant}=2`)).toEqual([...complex(`${constant}+1`), '']);
+    }
+    // i stays one in real numbers, where it has no value.
+    expect(results('i=2', 'i+1')).toEqual(['', 'undefined']);
   });
 
   it('leaves definitions that go in circles as letters', () => {
@@ -154,6 +162,12 @@ describe('evaluateRows', () => {
 
   it('hides a result that is the row itself', () => {
     expect(results('42', '-5', '0.5')).toEqual(['', '', '']);
+  });
+
+  it('shows nothing for a statement, which has no value', () => {
+    expect(results('2=3', '1+1=2', 'e=2', '2<3', 'y>2', 'y+1=2', '\\neg\\left(2=3\\right)')).toEqual(['', '', '', '', '', '', '']);
+    // Nor once its letters have values.
+    expect(results('x=3', 'x^{2}=9', 'x+y=4', 'x>5')).toEqual(['3', '', '', '']);
   });
 
   it('shows no error while a row is still being typed', () => {

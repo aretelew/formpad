@@ -82,6 +82,27 @@ body {
   font-family: var(--font-math);
 }
 
+/* Names in a row's math, marked by components/VariableMarks.tsx: constants are
+   upright, as π and sin are, and a variable with a value has a faint underline. */
+var[data-kind='constant'] {
+  font-style: normal;
+}
+var[data-kind='defined'] {
+  text-decoration: underline dotted 1.5px color-mix(in srgb, var(--foreground) 45%, transparent);
+  text-underline-offset: 4px;
+}
+/* A numerator sits too close to the fraction's line to fit one: make room. */
+.mq-math-mode .mq-numerator:has(> var[data-kind='defined']) {
+  padding-bottom: 3px;
+}
+.mq-numerator > var[data-kind='defined'] {
+  text-underline-offset: 2px;
+}
+[data-lit] {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--primary) 32%, transparent);
+}
+
 /* Line weight of MathQuill's drawn symbols and lines, close to the font's
    stems. The vendored fork draws the √ with it (--mq-stroke-width), and its
    brackets with the font's own outlines (see vendor/README.md). */
