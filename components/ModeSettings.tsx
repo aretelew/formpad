@@ -55,9 +55,9 @@ const SETTINGS: Setting[] = [
   }),
 ];
 
-/** The settings in the keypad toolbar (number format, angle unit, number system): words in the bar
- *  when there's room for them, and on a phone a settings button that opens
- *  them in a sheet along the bottom of the screen. */
+/** The settings in the keypad toolbar (number format, angle unit, number
+ *  system): words in the bar when there's room for them, and on a phone a
+ *  settings button that opens them in a sheet along the bottom of the screen. */
 export default function ModeSettings({ modes, onModesChange, className }: {
   modes: Modes;
   onModesChange: (modes: Modes) => void;
