@@ -16,6 +16,7 @@ describe('evaluateRows in exact mode', () => {
 
   it('shows the decimal of a row already exact', () => {
     expect(exactResults('\\frac{1}{2}', '\\pi')).toEqual(['0.5', '3.141592654']);
+    expect(exactResults('\\sqrt{1001}', 'e^{-2}', 'e^{-1000}')).toEqual(['31.63858404', '0.1353352832', '5.0759589\\times10^{-435}']);
   });
 
   it('keeps ans and variables exact', () => {
@@ -30,6 +31,12 @@ describe('evaluateRows in exact mode', () => {
     expect(last('8^{\\frac{1}{2^{50}}}', '\\operatorname{ans}^{2^{50}}')).toBe('8');
     expect(last('a=\\ln\\left(5\\right)', 'b=\\frac{a}{2^{60}}', 'e^{2^{60}b}')).toBe('5');
     expect(last('a=\\arctan\\left(3\\right)', '\\tan\\left(a\\right)')).toBe('3');
+  });
+
+  it('keeps giant and tiny values in ans and variables', () => {
+    expect(results('a=200!', 'b=199!', '\\frac{a}{b}')).toEqual(['7.88657867\\times10^{374}', '3.94328934\\times10^{372}', '200']);
+    expect(results('10^{-400}', '\\operatorname{ans}\\cdot10^{401}')).toEqual(['1\\times10^{-400}', '10']);
+    expect(results('a=e^{1000}', '\\ln\\left(a\\right)', 'ax')).toEqual(['1.97007111\\times10^{434}', '1000', expect.stringContaining('x')]);
   });
 
   it('keeps the decimal of a value that is that decimal, free of rounding', () => {

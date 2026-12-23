@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateLatex, formatNumber } from './computeEngine';
+import { evaluateLatex } from './computeEngine';
+import { formatNumber } from './numbers';
 import { evaluateRows } from './evaluateRows';
 import { needsParentheses } from './rows';
 

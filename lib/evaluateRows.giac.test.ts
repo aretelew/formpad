@@ -26,7 +26,7 @@ describe('evaluateRows with Giac', () => {
   });
 
   it('shows numbers too large before the row is entered, and other failures only after', async () => {
-    expect(await settle(solveRow('2x^{73}=902234^{4234}', false))).toEqual({ result: 'error', source: 'error', reason: 'too-large' });
+    expect(await settle(solveRow('2x^{73}=9022342^{4234}', false))).toEqual({ result: 'error', source: 'error', reason: 'too-large' });
     // On the way to x=x^2-2: typing on fixes it.
     expect(await settle(solveRow('x=x', false))).toEqual({ result: '', source: '' });
   });

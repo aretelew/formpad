@@ -216,6 +216,30 @@ describe('evaluateLatex', () => {
   });
 
   describe('undefined and invalid input', () => {
+    // Past the largest JavaScript number, 1.8×10^308, or below the smallest.
+    it.each([
+      ['200!', '7.88657867\\times10^{374}'],
+      ['9^{999}', '1.94207917\\times10^{953}'],
+      ['-9^{999}', '-1.94207917\\times10^{953}'],
+      ['9^{9^{9}}', '4.28124773\\times10^{369693099}'],
+      ['e^{-1000}', '5.0759589\\times10^{-435}'],
+      ['\\frac{200!}{199!}', '200'],
+      ['\\sin\\left(e^{1000}\\right)', '-0.9068741707'],
+      ['\\operatorname{round}\\left(e^{1000}\\right)', '1.97007111\\times10^{434}'],
+      ['\\operatorname{round}\\left(9^{999}\\right)-9^{999}', '0'],
+      ['\\operatorname{stdev}\\left(10^{400},1\\right)', '7.07106781\\times10^{399}'],
+      ['\\left[9^{999},1\\right]', '\\left[1.94207917\\times10^{953},\\ 1\\right]'],
+      ['9^{999}x', '1.94207917\\times10^{953}x'],
+    ])('works out %s in exponential form: %s', (latex, expected) => {
+      expect(rad(latex)).toBe(expected);
+    });
+
+    it('says when a number is past the largest there is, rather than undefined', () => {
+      expect(rad('10^{10^{100}}')).toBe('too-large');
+      expect(rad('9^{9^{9^{9}}}')).toBe('too-large');
+      expect(rad('\\tan\\left(\\frac{\\pi}{2}\\right)')).toBe('Undefined');
+    });
+
     it('returns Undefined for division by zero and log of zero', () => {
       expect(rad('\\frac{1}{0}')).toBe('Undefined');
       expect(rad('\\ln(0)')).toBe('Undefined');
@@ -285,7 +309,7 @@ describe('evaluateLatex', () => {
       ['\\cos\\left(10^{-15}\\right)-1', '-5\\times10^{-31}'],
       ['e^{\\pi\\sqrt{163}}-262537412640768744', '-7.49927403\\times10^{-13}'],
       // Too big for a JavaScript number.
-      ['e^{1000}\\ln\\left(2\\right)', 'Undefined'],
+      ['e^{1000}\\ln\\left(2\\right)', '1.36554924\\times10^{434}'],
     ])('but %s is not: %s', (latex, expected) => {
       expect(rad(latex)).toBe(expected);
     });
@@ -562,9 +586,9 @@ describe('solve', () => {
     expect(await solve('ax=1')).toBe('unsolved');
   });
 
-  it('says when a root is past the largest double', async () => {
-    // Giac finds the root, 2.5×10^346, without crashing.
-    expect(await solve('2x^{73}=902234^{4234}')).toBe('too-large');
+  it('gives roots past the largest JavaScript number', async () => {
+    expect(await solve('2x^{73}=902234^{4234}')).toBe('\\left[2.53740196\\times10^{345}\\right]');
+    expect(await solve('x=9^{999}')).toBe('\\left[1.94207917\\times10^{953}\\right]');
   });
 
   it('says when the numbers are too large for Giac, and solves again after', async () => {

@@ -1,12 +1,10 @@
 // solve() in Giac: the command that asks for the roots, and how its answer is read.
 
-import type { ComputeEngine, Expression, MathJsonExpression } from '@cortex-js/compute-engine';
+import { BigDecimal, type ComputeEngine, type Expression, type MathJsonExpression } from '@cortex-js/compute-engine';
 import type { GiacAnswer, GiacFault } from './engine';
 import type { NumberSystem } from '../modes';
+import { distance, partsOf, sizeOf, toMathJson, withoutNoise, type Complex } from '../numbers';
 import { toGiac, Untranslatable } from './toGiac';
-
-/** A complex number, or a real one, whose `im` is 0. */
-export type Complex = { re: number; im: number };
 
 /**
  * A root: its value, and Giac's LaTeX for it if Giac found it symbolically
@@ -18,8 +16,7 @@ export type Root = Complex & { latex: string | null };
  * Why a solve gave no roots, to tell the user. Any other row can also be too
  * large, take too long, or have nothing to evaluate it:
  * - 'too-large': Giac crashed on it, which in practice is its numbers being
- *   past what Giac can write out (an integer of ~25,000 digits); or a root
- *   is past the largest double (10^308).
+ *   past what Giac can write out (an integer of ~25,000 digits).
  * - 'timed-out': Giac gave up after its timeout, or got stuck.
  * - 'unavailable': Giac couldn't be loaded.
  * - 'unsolved': Giac, or the CE, found no roots it could give as numbers.
@@ -36,10 +33,10 @@ export type Solution = { roots: Root[] } | Failed;
 const FAULTS: Record<GiacFault, SolveFailure> = { crash: 'too-large', stuck: 'timed-out', load: 'unavailable' };
 
 // Numbers that agree to 10 significant digits, which is what a row shows, are the same.
-const digits = (value: number) => Number(value.toPrecision(10));
+const digits = (value: BigDecimal) => value.toPrecision(10);
 
 /** Smallest first, by the real part and then the imaginary: −i, i, 2. */
-export const byValue = (a: Complex, b: Complex) => digits(a.re) - digits(b.re) || a.im - b.im;
+export const byValue = (a: Complex, b: Complex) => digits(a.re).cmp(digits(b.re)) || a.im.cmp(b.im);
 
 /**
  * The Giac commands that solve `equation` (the CE's MathJSON) for `variable`,
@@ -71,9 +68,8 @@ const NOISE = 1e-10;
  * Reads Giac's answer to a solve command: `[["-\sqrt{2}","\sqrt{2}"],[-1.414…,1.414…],[0,0]]`.
  * Anything else is a failure, with why: no answer (GiacFault), an error
  * (`GIAC_ERROR: Unable to isolate function floor`; `User interrupt` past
- * Giac's timeout), a root that isn't a number, such as `x` for x = x, true
- * of every x, or a root past the largest double, which fails the solve
- * rather than leave out a root.
+ * Giac's timeout), or a root that isn't a number, such as `x` for x = x, true
+ * of every x.
  */
 export function readSolution(answer: GiacAnswer): Solution {
   if ('fault' in answer) return { failed: FAULTS[answer.fault] };
@@ -93,21 +89,11 @@ export function readSolution(answer: GiacAnswer): Solution {
   if (forms.length !== re.length || forms.length !== im.length || !decimals.every((part) => NUMBER.test(part))) {
     return { failed: 'unsolved' };
   }
-  // A root past the largest double (0.25e346) has no value to show or use.
-  if (!decimals.every((part) => Number.isFinite(Number(part)))) {
-    return { failed: 'too-large' };
-  }
-  const roots = forms.map((latex, i) => ({
-    ...withoutNoise({ re: Number(re[i]), im: Number(im[i]) }),
-    latex: DECIMAL.test(latex) ? null : latex,
-  }));
+  const roots = forms.map((latex, i) => {
+    const root = { re: new BigDecimal(re[i]), im: new BigDecimal(im[i]) };
+    return { ...withoutNoise(root, sizeOf(root).mul(NOISE)), latex: DECIMAL.test(latex) ? null : latex };
+  });
   return { roots: (roots.some((root) => root.latex === null) ? tidy(roots) : roots).sort(byValue) };
-}
-
-/** `value` with a part tiny next to `scale`, its own size if not given, as 0. */
-function withoutNoise({ re, im }: Complex, scale = Math.hypot(re, im)): Complex {
-  const [cleanRe, cleanIm] = [re, im].map((part) => (Math.abs(part) < scale * NOISE ? 0 : part));
-  return { re: cleanRe, im: cleanIm };
 }
 
 /**
@@ -118,10 +104,13 @@ function withoutNoise({ re, im }: Complex, scale = Math.hypot(re, im)): Complex 
 export function rootExpression(ce: ComputeEngine, { re, im, latex }: Root): Expression {
   if (latex !== null) {
     const root = ce.parse(latex);
-    const read = root.isValid && !root.unknowns.length ? root.N() : null;
-    if (read && Math.hypot(read.re - re, read.im - im) <= 1e-9 * Math.max(1, Math.hypot(re, im))) return root.evaluate();
+    if (root.isValid && !root.unknowns.length) {
+      const size = sizeOf({ re, im });
+      const allowed = (size.gt(1) ? size : BigDecimal.ONE).mul(1e-9);
+      if (distance(partsOf(root.N()), { re, im }).lte(allowed)) return root.evaluate();
+    }
   }
-  return im === 0 ? ce.number(re) : ce.box(['Complex', re, im]);
+  return ce.box(toMathJson({ re, im }));
 }
 
 // Giac's numeric solver leaves noise from rounding: in degrees,
@@ -130,10 +119,10 @@ export function rootExpression(ce: ComputeEngine, { re, im, latex }: Root): Expr
 // significant digits are one root, kept in its symbolic form if it has one.
 // Symbolic roots are never noise.
 function tidy(roots: Root[]): Root[] {
-  const scale = Math.max(...roots.map(({ re, im }) => Math.hypot(re, im)));
+  const largest = roots.map(sizeOf).reduce((a, b) => (a.gt(b) ? a : b));
   const kept = new Map<string, Root>();
   for (const root of roots) {
-    const tidied = root.latex === null ? { ...root, ...withoutNoise(root, scale) } : root;
+    const tidied = root.latex === null ? { ...root, ...withoutNoise(root, largest.mul(NOISE)) } : root;
     const key = `${digits(tidied.re)} ${digits(tidied.im)}`;
     if (!kept.has(key) || tidied.latex !== null) kept.set(key, tidied);
   }

@@ -26,9 +26,11 @@ export function exactForm(value: Expression): string | null {
   if (isNumber(json)) return null;
   const leaves = countLeaves(json);
   if (leaves === null || leaves > MAX_LEAVES) return null;
-  // The CE groups digits (1\,000); the calculator's numbers never are.
-  return value.latex.replace(/(\d)\\,(?=\d)/g, '$1');
+  return ungrouped(value.latex);
 }
+
+/** The CE groups digits (1\,000); the calculator's numbers never are. */
+export const ungrouped = (latex: string) => latex.replace(/(\d)\\,(?=\d)/g, '$1');
 
 // Other functions that take little to work out, unlike an integral or a sum.
 const FUNCTIONS = new Set([

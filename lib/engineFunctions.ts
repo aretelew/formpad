@@ -1,14 +1,14 @@
 // What the calculator adds to the Compute Engine.
 
 import { isExpression, isFunction, isSymbol, type ComputeEngine, type Expression, type MathJsonExpression } from '@cortex-js/compute-engine';
-import { DESMOS_FUNCTIONS, LIST_PARAMS } from './desmosFunctions';
 import { askGiac } from './giac/client';
 import { errorCodes } from './engineErrors';
 import { hasDecimal } from './exactForm';
 import { FUNCTION_ENTRIES } from './functionArguments';
 import { isMatrix } from './matrices';
 import type { NumberSystem } from './modes';
-import { byValue, readSolution, rootExpression, solveCommands, SOLVE_FAILURES, type Complex, type SolveFailure, type Solution } from './giac/solve';
+import { isFiniteNumber, partsOf, roundTo, toMathJson, type Complex } from './numbers';
+import { byValue, readSolution, rootExpression, solveCommands, SOLVE_FAILURES, type SolveFailure, type Solution } from './giac/solve';
 
 // A solve() with no roots to give evaluates to an error the CE carries
 // through whatever contains it (solve(…)+1) to the result's errors: PENDING
@@ -31,14 +31,23 @@ export function solveStatus(result: Expression): 'pending' | SolveFailure | null
   return null;
 }
 
+// These take their values one by one or as lists: stdev(1,2,3) or stdev([1,2,3]).
+const LIST_PARAMS = '(number | list<number>)+';
+
+// Desmos's names for the CE's standard deviations, of a sample and of a population.
+const DEVIATIONS = { stdev: 'StandardDeviation', stdevp: 'PopulationStandardDeviation' };
+
 // A list argument stands for its items: stdev([1,2,3]) is stdev(1,2,3).
 function spreadLists(args: readonly Expression[]): Expression[] {
   return args.flatMap((arg) => (isFunction(arg) && arg.operator === 'List' ? [...arg.ops] : [arg]));
 }
 
-function numVal(arg: Expression): number | null {
-  const v = arg.N().valueOf();
-  return typeof v === 'number' && isFinite(v) ? v : null;
+/** `arg` in decimals; null if it isn't a real number. */
+function realNumber(arg: Expression): Expression | null {
+  // A whole number stays as it is: in decimals it has 21 digits.
+  const value = arg.isInteger ? arg : arg.N();
+  const parts = partsOf(value);
+  return isFiniteNumber(parts) && parts.im.isZero() ? value : null;
 }
 
 /**
@@ -47,18 +56,13 @@ function numVal(arg: Expression): number | null {
  * the number system `numbers` gives at the time.
  */
 export function extendEngine(ce: ComputeEngine, numbers: () => NumberSystem): void {
-  // Desmos's functions, with LaTeX for those the CE would read as another.
-  const entries = Object.entries(DESMOS_FUNCTIONS).flatMap(([name, fn]) =>
-    fn.latex ? [{ name, latexTrigger: fn.latex, kind: 'function' as const }] : []
-  );
-  // The CE reads \operatorname{total} as Σ.
-  entries.push({ name: 'total', latexTrigger: '\\operatorname{total}', kind: 'function' });
-  entries.push({ name: 'RowReduce', latexTrigger: '\\operatorname{rref}', kind: 'function' });
   const { latexSyntax } = ce;
   if (!latexSyntax?.addEntries) throw new Error('The Compute Engine has no LaTeX dictionary to extend.');
   latexSyntax.addEntries([
     ...FUNCTION_ENTRIES,
-    ...entries,
+    // The CE reads \operatorname{total} as Σ.
+    { name: 'total', latexTrigger: '\\operatorname{total}', kind: 'function' },
+    { name: 'RowReduce', latexTrigger: '\\operatorname{rref}', kind: 'function' },
     // x% is x/100, exactly: the CE's own percent gives the decimal 0.5 for 50%.
     // A number right before % only reaches this in braces (lib/inputLatex.ts).
     {
@@ -69,14 +73,28 @@ export function extendEngine(ce: ComputeEngine, numbers: () => NumberSystem): vo
     },
   ]);
 
-  for (const [name, fn] of Object.entries(DESMOS_FUNCTIONS)) {
+  // The CE's own Round has no decimal places.
+  ce.declare('Round', {
+    signature: '(number, integer?) -> number',
+    // undefined leaves the call symbolic: round(x) stays round(x).
+    evaluate: ([number, places]: readonly Expression[]) => {
+      const value = realNumber(number);
+      const digits = places ? realNumber(places) : ce.Zero;
+      if (!value || !digits) return undefined;
+      const { re } = partsOf(value);
+      const rounded = roundTo(re, digits.re);
+      // Already whole, it stays exact, however long.
+      return value.isInteger && rounded.eq(re) ? value : ce.number(rounded);
+    },
+  });
+
+  for (const [name, builtIn] of Object.entries(DEVIATIONS)) {
     ce.declare(name, {
-      signature: `(${fn.params}) -> number`,
+      signature: `(${LIST_PARAMS}) -> number`,
       evaluate: (args: readonly Expression[]) => {
-        const values = spreadLists(args).map(numVal);
-        // undefined leaves the call symbolic: round(x) stays round(x).
-        if (!values.every((v): v is number => v !== null)) return undefined;
-        return ce.number(fn.evaluate(...values));
+        const values = spreadLists(args).map(realNumber);
+        if (!values.every((value) => value !== null)) return undefined;
+        return ce.box(toMathJson(partsOf(ce.function(builtIn, [ce.function('List', values)]).N())));
       },
     });
   }
@@ -133,7 +151,7 @@ export function extendEngine(ce: ComputeEngine, numbers: () => NumberSystem): vo
       const solution = solveWithGiac(ce, equation.canonical.json, variable.symbol, system) ?? solveWithEngine(equation, variable.symbol);
       if (solution === 'pending') return ce.error(PENDING);
       if ('failed' in solution) return failedSolve(ce, solution.failed);
-      const roots = system === 'COMPLEX' ? solution.roots : solution.roots.filter((root) => root.im === 0);
+      const roots = system === 'COMPLEX' ? solution.roots : solution.roots.filter((root) => root.im.isZero());
       // A root found exactly is given exactly (−√2), so exact mode can show it;
       // unless the equation has a decimal in it, which makes its roots
       // decimals, as it would any other result.
@@ -170,9 +188,9 @@ function solveWithEngine(equation: Expression, variable: string): Solution {
   if (!roots.length || roots.some((root) => root.unknowns.length)) return { failed: 'unsolved' };
   return {
     roots: roots
-      .map((root) => ({ root, value: root.N() }))
-      .filter(({ value }) => Number.isFinite(value.re) && Number.isFinite(value.im))
-      .map(({ root, value }) => ({ re: value.re, im: value.im, latex: root.latex }))
+      .map((root) => ({ root, value: partsOf(root.N()) }))
+      .filter(({ value }) => isFiniteNumber(value))
+      .map(({ root, value }) => ({ ...value, latex: root.latex }))
       .sort(byValue),
   };
 }

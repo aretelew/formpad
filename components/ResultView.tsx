@@ -11,7 +11,7 @@ import { functionIn, isNeedsParentheses, type FailureReason, type NeedsParenthes
 
 // Why a row has no result, as its error's tooltip says it.
 const FAILURE_REASONS: Record<Exclude<FailureReason, NeedsParentheses>, string> = {
-  'too-large': 'The numbers are too large to solve.',
+  'too-large': 'The numbers are too large.',
   'timed-out': 'This took too long to work out.',
   unavailable: 'The calculator couldn’t load. Check your connection.',
   unsolved: 'No solution found.',
