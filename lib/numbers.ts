@@ -28,11 +28,11 @@ export function withoutNoise({ re, im }: Complex, least: BigDecimal): Complex {
   return { re: cleanRe, im: cleanIm };
 }
 
-/** `value` as MathJSON, each part a JavaScript number where it fits one, else its first 21 digits, the CE's own precision. */
+/** `value` as MathJSON, each part a JavaScript number where it fits one, else (past 2^53, or below 10^−324) its first 21 digits, the CE's own precision. */
 export function toMathJson({ re, im }: Complex): MathJsonExpression {
   const [jsonRe, jsonIm] = [re, im].map((part) => {
     const number = part.toNumber();
-    const fits = Number.isFinite(number) && (number !== 0 || part.isZero());
+    const fits = Math.abs(number) <= Number.MAX_SAFE_INTEGER && (number !== 0 || part.isZero());
     return fits ? number : { num: part.toPrecision(21).toString() };
   });
   return im.isZero() ? jsonRe : ['Complex', jsonRe, jsonIm];

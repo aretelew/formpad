@@ -20,6 +20,20 @@ describe('evaluateRows with Giac', () => {
       return result.source === 'pending' ? 'Pending' : result;
     });
 
+  it.each([
+    [['x=5', '\\operatorname{solve}\\left(x^{2}=4,x\\right)'], '\\left[-2,\\ 2\\right]'],
+    // The other letters keep their values.
+    [['x=5', 'a=9', '\\operatorname{solve}\\left(x^{2}=a,x\\right)'], '\\left[-3,\\ 3\\right]'],
+    [['speed=5', '\\operatorname{solve}\\left(speed^{2}=4,speed\\right)'], '\\left[-2,\\ 2\\right]'],
+  ])('solves for a variable that has a value: %s', async (sheet, roots) => {
+    const rows = sheet.map((latex, id) => ({ id, latex, committed: true }));
+    const last = await settled(() => {
+      const result = evaluateRows(rows, RAD).at(-1)!;
+      return result.source === 'pending' ? 'Pending' : result;
+    });
+    expect(last.result).toBe(roots);
+  });
+
   it('says why a solve failed', async () => {
     const floor = '\\operatorname{floor}\\left(x\\right)=3';
     expect(await settle(solveRow(floor, true))).toEqual({ result: 'error', source: 'error', reason: 'unsolved' });

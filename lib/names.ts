@@ -1,6 +1,8 @@
 // The names in a row's math: which letters stand for a value given on the
 // sheet, which are constants, and which mean something of the row's own.
 
+import { scanParens } from './brackets';
+import { operatorName } from './functionHints';
 import { GREEK } from './greek';
 import { joinWords, leadingWord } from './words';
 import type { Row } from './rows';
@@ -34,7 +36,7 @@ export type NameKind = 'constant' | 'defined';
 
 /** Tells what a name is in the row `latex`, given the names `defined` on the sheet; null for a letter with no value, or one the row gives a meaning of its own. */
 export function kindsIn(latex: string, defined: ReadonlySet<string>): (name: string) => NameKind | null {
-  const own = ownNames(latex);
+  const own = ownNames(joinWords(latex, wordsIn(defined)));
   return (name) => {
     if (own.includes(name)) return null;
     if (CONSTANTS.includes(name)) return 'constant';
@@ -67,11 +69,21 @@ const DIFFERENTIAL = new RegExp(String.raw`(?<!\\[a-zA-Z]*)d(?=(${NAME}))`, 'g')
 const DERIVATIVE = /\\frac\{d(?:\^\{[^}]*\})?\}\{d./;
 
 // Names a row uses for itself, whatever the sheet says: the index of a sum,
-// product or limit, the variable of an integral with limits, and the d of a
-// differential. By the row, not by each use: in x+∫₀¹x dx, neither x is marked.
+// product or limit, the variable of a solve or of an integral with limits, and
+// the d of a differential. By the row, not by each use: in x+∫₀¹x dx, neither x
+// is marked.
 function ownNames(latex: string): string[] {
   const own = [...latex.matchAll(INDEX)].map((match) => match[1] ?? match[2]);
   if (latex.includes('\\int') || DERIVATIVE.test(latex)) own.push('d');
   if (latex.includes('\\int_')) own.push(...[...latex.matchAll(DIFFERENTIAL)].map((match) => match[1]));
+  own.push(...solvedFor(latex));
   return own.map(drawn);
 }
+
+const LAST_ARGUMENT = new RegExp(String.raw`,\s*(${NAME})\s*$`);
+
+/** The variables of the solves in `latex`: the x of solve(x²=4, x). */
+const solvedFor = (latex: string): string[] =>
+  scanParens(latex).pairs
+    .filter(({ open }) => latex.slice(0, open).trimEnd().endsWith(operatorName('solve')))
+    .flatMap(({ contentStart, close }) => LAST_ARGUMENT.exec(latex.slice(contentStart, close))?.[1] ?? []);
