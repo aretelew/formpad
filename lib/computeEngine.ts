@@ -160,16 +160,32 @@ const ROUNDING = 1e-14;
 /** A number as a row can show it: its LaTeX in decimals and in its exact form, if it has one. */
 type NumberForms = { decimal: string; exact: string | null; value: Value; isReal: boolean };
 
+/**
+ * Whether `exact` is `rounded` itself, as far as 50 digits can tell. An `a` of
+ * tan 20° tan 70° is 1, but worked out again is 0.999…, and 1/(a−1) is −10^21.
+ */
+function isSameNumber(exact: Expression, rounded: Value): boolean {
+  const ce = getCE();
+  const number = ce.box(rounded);
+  const difference = ce.function('N', [ce.function('Subtract', [exact, number]), 50]).evaluate();
+  return Math.hypot(difference.re, difference.im) <= Math.hypot(number.re, number.im) * 1e-40;
+}
+
 /** The forms of a number, real or complex, from its exact value and its decimal one; null for anything else, or ∞. */
 function numberForms(exact: Expression, decimal: Expression): NumberForms | null {
   if (!isFinite(decimal.re) || !isFinite(decimal.im)) return null;
   const least = Math.hypot(decimal.re, decimal.im) * ROUNDING;
   const [re, im] = [decimal.re, decimal.im].map((part) => (Math.abs(part) < least ? 0 : part));
+  // Its value where it has no exact form to show. Where rounding left some of
+  // a part that is 0, the decimal: the exact value would bring that back.
+  const unshown = (): Value => {
+    const rounded: Value = im === 0 ? re : ['Complex', re, im];
+    const isUnchanged = re === decimal.re && im === decimal.im;
+    return isUnchanged && canKeepExact(exact) && !isSameNumber(exact, rounded) ? exact.json : rounded;
+  };
   if (im === 0) {
     const form = exactForm(exact);
-    // An imaginary part that is only rounding goes, rather than get in a later row's way.
-    const keep = form !== null || (decimal.im === 0 && canKeepExact(exact));
-    return { decimal: formatNumber(re), exact: form && toKatexLatex(form), value: keep ? exact.json : re, isReal: true };
+    return { decimal: formatNumber(re), exact: form && toKatexLatex(form), value: form ? exact.json : unshown(), isReal: true };
   }
 
   // The imaginary part is the real part of z/i: asked for its Imaginary, the
@@ -184,7 +200,7 @@ function numberForms(exact: Expression, decimal: Expression): NumberForms | null
   return {
     decimal: complexLatex(formatNumber(re), formatNumber(im)),
     exact: isExact ? complexLatex(reForm ?? formatNumber(re), imForm ?? formatNumber(im)) : null,
-    value: isExact || canKeepExact(exact) ? exact.json : ['Complex', re, im],
+    value: isExact ? exact.json : unshown(),
     isReal: false,
   };
 }
@@ -254,6 +270,8 @@ function compute(latex: string, { angle, numbers }: AnswerModes, variables: Vari
   }
 
   const result = expr.unknowns.length ? exact : exact.N();
+  // A function may only fail once its arguments are decimals: floor(ln −5).
+  if (!result.isValid) return null;
   const number = numberForms(exact, result);
   if (number) {
     if (numbers === 'REAL' && !number.isReal) return 'Undefined';
