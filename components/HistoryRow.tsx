@@ -23,7 +23,10 @@ const FIELD_OPTIONS = {
   // Typing one of these after x^2 (or x_1) leaves the exponent, as in Desmos.
   // As the first thing in it they stay, so x^-1 works.
   charsThatBreakOutOfSupSub: '+-*=<>',
-};
+  // A bracket closes only one of its own kind, as in Desmos: otherwise the
+  // first | of (|x|) closes the parenthesis.
+  restrictMismatchedBrackets: 'none',
+} as const;
 
 /** A row's box, also drawn empty before the sheets load (components/CalculatorPlaceholder.tsx). */
 export const ROW_BOX = 'flex items-center gap-2 px-4 py-2.5 border-t border-border min-h-[60px] bg-background';
