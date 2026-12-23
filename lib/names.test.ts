@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { evaluateRows } from './evaluateRows';
 import { DEFAULT_MODES } from './modes';
-import { definitionsIn, kindsIn } from './names';
+import { definitionsIn, kindsIn, wordsIn } from './names';
 
 /** What a sheet of these rows defines. */
 function definitionsOf(...latex: string[]) {
@@ -26,6 +26,14 @@ describe('definitionsIn', () => {
     expect([...definitionsOf(String.raw`\theta=30`, String.raw`\lambda_{1}=\theta+1`)]).toEqual([
       ['θ', String.raw`\theta=30`],
       ['λ_1', String.raw`\lambda_{1}=31`],
+    ]);
+  });
+
+  test('gives words their value, as they are spelled', () => {
+    expect([...definitionsOf(String.raw`\cos t=5`, 'speed_{1}=2', String.raw`v_{\max}=9`)]).toEqual([
+      ['cost', String.raw`\mathit{cost}=5`],
+      ['speed_1', String.raw`\mathit{speed}_{1}=2`],
+      ['v_max', 'v_{max}=9'],
     ]);
   });
 
@@ -70,4 +78,8 @@ describe('kindsIn', () => {
     expect(kinds(String.raw`\frac{d}{2}`, 'd')).toEqual(['defined']);
     expect(kinds(String.raw`\frac{d^{2}}{x}`, 'd')).toEqual(['defined']);
   });
+});
+
+test('wordsIn has the words among names', () => {
+  expect([...wordsIn(new Set(['x', 'x_12', 'θ', 'speed_1', 'cost']))]).toEqual(['speed', 'cost']);
 });

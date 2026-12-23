@@ -109,6 +109,22 @@ describe('evaluateRows', () => {
     expect(results('\\theta_{1}=2', '\\theta_{1}\\left(3\\right)', '\\theta_{1}+\\theta')).toEqual(['2', '6', '\\theta+2']);
   });
 
+  it('gives words a value', () => {
+    expect(results('speed=5', 'time=3', 'speedtime', '2speedx', 'speed_{1}=7', 'speed_{1}+speed')).toEqual(['5', '3', '15', '10x', '7', '12']);
+    expect(results('\\cos t=5', '2\\cos t', '\\cos\\left(0\\right)')).toEqual(['5', '10', '1']);
+    expect(results('\\operatorname{ans}wer=4', '\\operatorname{ans}wer+1', '\\operatorname{ans}+1')).toEqual(['4', '5', '6']);
+  });
+
+  it('reads a word with no value as letters', () => {
+    expect(results('mgh=x', '\\frac{mgh}{m}')).toEqual(['x', 'gh']);
+    expect(results('m=2', 'g=3', 'h=4', 'mgh')[3]).toBe('24');
+    expect(results('\\sin x=0.5', '\\sin x')[1]).toBe('\\sin(x)');
+  });
+
+  it('gives a letter with a function for a subscript a value', () => {
+    expect(results('v_{\\max}=9', 'v_{\\max}+1', '\\alpha_{\\min}=1', '\\alpha_{\\min}+1')).toEqual(['9', '10', '1', '2']);
+  });
+
   it("doesn't let a row change a Greek constant or function", () => {
     expect(results('\\gamma=3', '\\varphi=3', '\\zeta=3', '\\Gamma=3', '\\sin=3')).toEqual(['', '', '', '', '']);
     expect(results('\\gamma=3', '\\gamma')[1]).toBe('0.5772156649');
