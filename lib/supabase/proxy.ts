@@ -1,4 +1,4 @@
-// Keeps the Supabase session fresh: run from the root proxy.ts on each request.
+// Whose request it is, refreshing their Supabase session: run from the root proxy.ts.
 // Server Components can't write cookies, so the refreshed token is written here,
 // both onto the request (for this render) and onto the response (for the browser).
 
