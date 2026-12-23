@@ -106,6 +106,22 @@ suite('typing with auto-replaces', function () {
       });
     });
 
+    test('formpad: ( leaves the base of a log', function () {
+      [
+        ['log_2(8', '\\log_{2}\\left(8\\right)'],
+        ['log_x(8', '\\log_{x}\\left(8\\right)'],
+        // The parenthesis is the base's own, not the log's.
+        ['log_(2', '\\log_{\\left(2\\right)}'],
+        ['log_sin(2', '\\log_{\\sin\\left(2\\right)}'],
+        // Only a log's base.
+        ['x_2(8', 'x_{2\\left(8\\right)}'],
+        ['log^2(8', '\\log^{2\\left(8\\right)}']
+      ].forEach(function (typed) {
+        mq.latex('').typedText(typed[0]);
+        assertLatex(typed[1]);
+      });
+    });
+
     test('digit grouping ellipsis affects LiveFraction', () => {
       mq.config({
         enableDigitGrouping: true,

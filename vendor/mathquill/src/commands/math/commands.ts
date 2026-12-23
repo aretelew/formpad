@@ -257,6 +257,20 @@ function getCtrlSeqsFromBlock(block: NodeRef): string {
 
 Options.prototype.charsThatBreakOutOfSupSub = '';
 
+// formpad: whether `block`, whose last node is `end`, is the base of a log and
+// ready for its argument: a ( typed after `log_2` starts it. After a function's
+// name (`log_sin`), the ( is that function's.
+function isFinishedLogBase(block: MathBlock, end: MQNode): boolean {
+  const supsub = block.parent as SupSub;
+  const name = supsub[L];
+  return (
+    block === supsub.sub &&
+    name instanceof Letter &&
+    name.endsWord === 'log' &&
+    !(end instanceof Letter && end.endsWord)
+  );
+}
+
 /**
  * A SupSub node is a superscript, subscript, or both. It is possible to edit a SupSub node
  * from being a superscript to a subscript without deleting the node by adding a subscript
@@ -424,7 +438,8 @@ class SupSub extends MathCommand {
         cursor[L] &&
         !cursor[R] &&
         !cursor.selection &&
-        cursor.options.charsThatBreakOutOfSupSub.indexOf(ch) > -1
+        (cursor.options.charsThatBreakOutOfSupSub.indexOf(ch) > -1 ||
+          (ch === '(' && isFinishedLogBase(this, cursor[L])))
       ) {
         cursor.insRightOf(this.parent);
         cursor.controller.aria.queue('Baseline');
