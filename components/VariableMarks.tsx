@@ -3,13 +3,14 @@
 import { useEffect, useState, type RefObject } from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
 import StaticMath from './StaticMath';
-import { kindsIn, type Definitions } from '@/lib/names';
+import { kindsIn, wordsIn, type Definitions } from '@/lib/names';
+import { findWords } from '@/lib/words';
 
 // Marks the names in a row's math (app/globals.css draws the marks): constants
 // are upright, and a variable with a value on the sheet has a dotted underline.
 // Pointing at one shows its value, and lights every use of it.
 
-/** Marks the names in a row, its result's included, as `data-kind` and `data-name` on their letters. */
+/** Marks the names in a row, its result's included, as `data-kind` and `data-name` on their letters, and `data-at`, which letter of the name each is. */
 export function useNameMarks(rowRef: RefObject<HTMLElement | null>, latex: string, defined: ReadonlySet<string>) {
   useEffect(() => {
     const row = rowRef.current!;
@@ -24,30 +25,55 @@ export function useNameMarks(rowRef: RefObject<HTMLElement | null>, latex: strin
 
 function markNames(row: HTMLElement, latex: string, defined: ReadonlySet<string>) {
   const kindOf = kindsIn(latex, defined);
-  for (const letter of row.querySelectorAll<HTMLElement>('.mq-root-block var')) {
-    const name = nameAt(letter);
+  const mark = (letters: HTMLElement[], name: string | null) => {
     const kind = name && kindOf(name);
-    if (kind) {
-      letter.dataset.kind = kind;
-      letter.dataset.name = name;
-    } else {
-      delete letter.dataset.kind;
-      delete letter.dataset.name;
-    }
+    letters.forEach((letter, i) => {
+      if (kind) Object.assign(letter.dataset, { kind, name, at: String(i) });
+      else for (const key of ['kind', 'name', 'at']) delete letter.dataset[key];
+    });
+  };
+  const pieces = piecesOf(row);
+  for (const { letters } of pieces) mark(letters, letters.length === 1 ? nameAt(letters) : null);
+  for (const { start, end } of findWords(pieces.map(({ text }) => text), wordsIn(defined))) {
+    const letters = pieces.slice(start, end).flatMap((piece) => piece.letters);
+    mark(letters, nameAt(letters));
   }
 }
 
-/** The name `letter` starts, with its subscript (`x_1`); null for a letter of a function's name or of a subscript. */
-function nameAt(letter: HTMLElement): string | null {
-  if (letter.matches('.mq-operator-name, .mq-sub *')) return null;
+/** The letters in a row, each on its own or with the others of a function's name; one with no text ends a run. */
+function piecesOf(row: HTMLElement): { text: string | null; letters: HTMLElement[] }[] {
+  const pieces: { text: string | null; letters: HTMLElement[] }[] = [];
+  let previous: HTMLElement | null = null;
+  for (const letter of row.querySelectorAll<HTMLElement>('.mq-root-block var')) {
+    if (previous && nextOf(previous) !== letter) pieces.push({ text: null, letters: [] });
+    const isFunction = letter.matches('.mq-operator-name');
+    const last = pieces.at(-1);
+    if (isFunction && last?.letters.length && previous!.matches('.mq-operator-name:not(.mq-last)')) {
+      last.text += letter.textContent;
+      last.letters.push(letter);
+    } else pieces.push({ text: letter.textContent, letters: [letter] });
+    previous = letter;
+  }
+  return pieces;
+}
+
+/** The name `letters` are, with its subscript (`x_1`); null for those of a subscript. */
+function nameAt(letters: HTMLElement[]): string | null {
+  if (letters[0].matches('.mq-sub *')) return null;
+  const name = letters.map((letter) => letter.textContent).join('');
   // With the cursor in it, a subscript also has a zero-width space.
-  const subscript = subscriptOf(letter)?.textContent?.replace(/\u200b/g, '');
-  return subscript ? `${letter.textContent}_${subscript}` : letter.textContent;
+  const subscript = subscriptOf(letters.at(-1)!)?.textContent?.replace(/\u200b/g, '');
+  return subscript ? `${name}_${subscript}` : name;
+}
+
+/** What is right after `letter`, but for the cursor. */
+function nextOf(letter: HTMLElement): Element | null {
+  const next = letter.nextElementSibling;
+  return next?.matches('.mq-cursor') ? next.nextElementSibling : next;
 }
 
 function subscriptOf(letter: HTMLElement): HTMLElement | null {
-  let next = letter.nextElementSibling;
-  if (next?.matches('.mq-cursor')) next = next.nextElementSibling;
+  const next = nextOf(letter);
   return next?.matches('.mq-supsub') ? next.querySelector<HTMLElement>(':scope > .mq-sub') : null;
 }
 
@@ -61,16 +87,17 @@ function partsOf(letter: HTMLElement): HTMLElement[] {
 // small, but another may be right beside it.
 const REACH = { x: 4, y: 12 };
 
-/** The variable with a value in `row` that is at, or nearest within reach of, a point on the page. */
+/** The first letter of the variable with a value in `row` that is at, or nearest within reach of, a point on the page. */
 function variableNear(row: Element, x: number, y: number): HTMLElement | null {
   let nearest: { letter: HTMLElement; distance: number } | null = null;
-  for (const letter of row.querySelectorAll<HTMLElement>('[data-kind="defined"]')) {
+  const letters = [...row.querySelectorAll<HTMLElement>('[data-kind="defined"]')];
+  for (const [i, letter] of letters.entries()) {
     for (const part of partsOf(letter)) {
       const box = part.getBoundingClientRect();
       const dx = Math.max(box.left - x, x - box.right, 0);
       const dy = Math.max(box.top - y, y - box.bottom, 0);
       const distance = Math.hypot(dx, dy);
-      if (dx <= REACH.x && dy <= REACH.y && (!nearest || distance < nearest.distance)) nearest = { letter, distance };
+      if (dx <= REACH.x && dy <= REACH.y && (!nearest || distance < nearest.distance)) nearest = { letter: letters[i - Number(letter.dataset.at)], distance };
     }
   }
   return nearest?.letter ?? null;

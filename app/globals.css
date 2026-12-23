@@ -98,9 +98,24 @@ var[data-kind='defined'] {
 .mq-numerator > var[data-kind='defined'] {
   text-underline-offset: 2px;
 }
+/* The cos of cost, a variable, is no function: in a row, or as \mathit. */
+.mq-math-mode var.mq-operator-name[data-kind='defined'][data-at],
+.mq-math-mode i.mq-font var.mq-operator-name {
+  padding: 0;
+  font-style: italic;
+}
 [data-lit] {
   border-radius: 3px;
   background: color-mix(in srgb, var(--primary) 32%, transparent);
+}
+/* A word is lit as one. */
+var[data-lit]:has(+ var[data-lit]) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+var[data-lit] + var[data-lit] {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
 }
 
 /* Line weight of MathQuill's drawn symbols and lines, close to the font's

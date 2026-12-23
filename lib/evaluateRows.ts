@@ -1,15 +1,14 @@
 import { evaluateLatex, symbolName, unknownsOf, type Evaluate, type Value, type Variables } from './computeEngine';
 import { isMatrixResult, MATRIX_FAILURES } from './matrices';
 import type { Modes } from './modes';
-import { NAME } from './names';
+import { definitionIn } from './names';
+import { remembered } from './remembered';
 import type { FailureReason, Row, RowResult, Switched } from './rows';
+import { joinWords } from './words';
 
 const NONE_SWITCHED: Switched = new Set();
 
 const ANS_LATEX = '\\operatorname{ans}';
-
-// `a=3` or `x_{1}=2`: a name, then a value.
-const DEFINITION = new RegExp(String.raw`^\s*(${NAME})\s*=([^=]+)$`);
 
 // What stands for the value of a row that has none yet:
 // it is still being worked out, so the rows that use it are pending too;
@@ -52,7 +51,7 @@ export function evaluateRows(
   switched: Switched = NONE_SWITCHED,
   evaluate: Evaluate = evaluateLatex,
 ): RowResult[] {
-  const names = rows.flatMap((row) => definitionIn(row.latex)?.name ?? []);
+  const names = rows.flatMap((row) => definedName(row.latex) ?? []);
   let scope: Scope = Object.fromEntries(names.map((name) => [name, UNSETTLED]));
   let outcomes = evaluateInOrder(rows, modes, switched, scope, evaluate);
   // Each round settles at least one more definition; the limit is for the
@@ -69,10 +68,15 @@ export function evaluateRows(
 }
 
 function evaluateInOrder(rows: Row[], modes: Modes, switched: Switched, scope: Scope, evaluate: Evaluate): Outcome[] {
+  // Words with no value are letters: m, g and h in mgh=x.
+  const words = new Set(rows.flatMap(({ latex }) => {
+    const word = definitionIn(latex)?.word;
+    return word && definedName(latex)! in scope ? [word] : [];
+  }));
   const outcomes: Outcome[] = [];
   let ans: Outcome['value'] = null;
   for (const row of rows) {
-    const outcome = evaluateRow(row, modes, switched.has(row.id), ans === null ? scope : { ...scope, ans }, evaluate);
+    const outcome = evaluateRow({ ...row, latex: joinWords(row.latex, words) }, modes, switched.has(row.id), ans === null ? scope : { ...scope, ans }, evaluate);
     outcomes.push(outcome);
     ans = outcome.value;
   }
@@ -85,9 +89,8 @@ function evaluateRow(row: Row, modes: Modes, switched: boolean, scope: Scope, ev
   if (!latex) return nothing;
   if (latex.includes(ANS_LATEX) && !('ans' in scope)) return failure(row);
 
-  const definition = definitionIn(latex);
-  const defines = definition?.name;
-  const expression = definition?.value ?? latex;
+  const defines = definedName(latex);
+  const expression = defines ? latex.slice(latex.indexOf('=') + 1) : latex;
   const waiting = (value: Waiting): Outcome => ({
     result: { result: '', source: 'pending', ...(defines && { defines }) },
     value,
@@ -127,12 +130,11 @@ function evaluateRow(row: Row, modes: Modes, switched: boolean, scope: Scope, ev
   };
 }
 
-/** What a row such as `a=3` defines: the CE's name for it, and the LaTeX of its value. */
-function definitionIn(latex: string): { name: string; value: string } | null {
-  const match = DEFINITION.exec(latex);
-  const name = match && symbolName(match[1]);
-  return name ? { name, value: match[2] } : null;
-}
+/** The CE's name for what a row such as `a=3` defines. */
+const definedName = remembered((latex: string): string | null => {
+  const definition = definitionIn(latex);
+  return definition && symbolName(definition.name);
+});
 
 function definedBy(outcomes: Outcome[]): Scope {
   const scope: Scope = {};

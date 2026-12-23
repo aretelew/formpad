@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { evaluateRows } from './evaluateRows';
 import { DEFAULT_MODES } from './modes';
-import { definitionsIn, kindsIn } from './names';
+import { definitionsIn, kindsIn, wordsIn } from './names';
 
 /** What a sheet of these rows defines. */
 function definitionsOf(...latex: string[]) {
@@ -20,6 +20,21 @@ describe('definitionsIn', () => {
 
   test('keeps the last of two definitions, as the rows that use it do', () => {
     expect([...definitionsOf('r=4', 'r=5').values()]).toEqual(['r=5']);
+  });
+
+  test('gives Greek letters their value, by the letter drawn', () => {
+    expect([...definitionsOf(String.raw`\theta=30`, String.raw`\lambda_{1}=\theta+1`)]).toEqual([
+      ['θ', String.raw`\theta=30`],
+      ['λ_1', String.raw`\lambda_{1}=31`],
+    ]);
+  });
+
+  test('gives words their value, as they are spelled', () => {
+    expect([...definitionsOf(String.raw`\cos t=5`, 'speed_{1}=2', String.raw`v_{\max}=9`)]).toEqual([
+      ['cost', String.raw`\mathit{cost}=5`],
+      ['speed_1', String.raw`\mathit{speed}_{1}=2`],
+      ['v_max', 'v_{max}=9'],
+    ]);
   });
 
   test('has only names with a value', () => {
@@ -43,6 +58,14 @@ describe('kindsIn', () => {
     expect(kinds(String.raw`\int_{0}^{1}x_{1}dx_{1}`, 'x_1', 'd')).toEqual([null, null]);
   });
 
+  test('tells Greek letters apart in the same way', () => {
+    const greek = (latex: string, ...names: string[]) => names.map(kindsIn(latex, new Set(['θ', 'α', 'δ'])));
+    expect(greek(String.raw`\theta+\beta+\gamma+\tau`, 'θ', 'β', 'γ', 'τ')).toEqual(['defined', null, 'constant', 'constant']);
+    expect(greek(String.raw`\int_{0}^{1}\theta\alpha d\theta`, 'θ', 'α')).toEqual([null, 'defined']);
+    expect(greek(String.raw`\sum_{\alpha=1}^{3}\alpha\theta`, 'α', 'θ')).toEqual([null, 'defined']);
+    expect(greek(String.raw`\int_{0}^{1}\delta edx`, 'δ', 'e')).toEqual(['defined', 'constant']);
+  });
+
   // These use the value: with x=3, d/dx x² is 6.
   test('marks the variable of a derivative or an integral without limits', () => {
     expect(kinds(String.raw`\frac{d}{dx}x^{2}`, 'x', 'd')).toEqual(['defined', null]);
@@ -55,4 +78,8 @@ describe('kindsIn', () => {
     expect(kinds(String.raw`\frac{d}{2}`, 'd')).toEqual(['defined']);
     expect(kinds(String.raw`\frac{d^{2}}{x}`, 'd')).toEqual(['defined']);
   });
+});
+
+test('wordsIn has the words among names', () => {
+  expect([...wordsIn(new Set(['x', 'x_12', 'θ', 'speed_1', 'cost']))]).toEqual(['speed', 'cost']);
 });

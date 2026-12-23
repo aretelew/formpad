@@ -8,6 +8,9 @@
 // readable ASCII math: (a+b)/(c+d), and a matrix to its size: [2×3]. Broken
 // LaTeX keeps what's readable.
 
+import { definitionIn } from './names';
+import { joinWords } from './words';
+
 export type TitleNode = string | { script: 'sup' | 'sub'; children: TitleNode[] };
 
 // While converting, a script is its text between private-use marks, which
@@ -51,7 +54,10 @@ const wrap = (text: string) => (/^[\p{L}\p{N}.]+$/u.test(visible(text)) ? text :
 export function latexToTitle(latex: string): TitleNode[] {
   const root: TitleNode[] = [];
   const stack: TitleNode[][] = [root];
-  for (const part of convert(visible(latex)).split(new RegExp(`(${MARK})`, 'u'))) {
+  // cost=5, not cos t=5.
+  const word = definitionIn(latex)?.word;
+  const spelled = word ? joinWords(latex, new Set([word])) : latex;
+  for (const part of convert(visible(spelled)).split(new RegExp(`(${MARK})`, 'u'))) {
     const into = stack[stack.length - 1];
     if (part === SUP_OPEN || part === SUB_OPEN) {
       const children: TitleNode[] = [];
