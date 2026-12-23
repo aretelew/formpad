@@ -71,6 +71,14 @@ describe('kindsIn', () => {
     expect(['speed', 'x'].map(inSpeed)).toEqual(['defined', null]);
   });
 
+  test('leaves the variable of a solve', () => {
+    expect(kinds(String.raw`\operatorname{solve}\left(x^{2}=n,x\right)`, 'x', 'n')).toEqual([null, 'defined']);
+    expect(kinds(String.raw`\operatorname{solve}\left(\max\left(n,x\right)=4,x_{1}\right)`, 'x_1', 'x')).toEqual([null, 'defined']);
+    expect(kinds(String.raw`\max\left(n,x\right)`, 'x')).toEqual(['defined']);
+    const inSpeed = kindsIn(String.raw`\operatorname{solve}\left(speed=x,speed\right)`, new Set(['speed', 'x']));
+    expect(['speed', 'x'].map(inSpeed)).toEqual([null, 'defined']);
+  });
+
   // These use the value: with x=3, d/dx x² is 6.
   test('marks the variable of a derivative or an integral without limits', () => {
     expect(kinds(String.raw`\frac{d}{dx}x^{2}`, 'x', 'd')).toEqual(['defined', null]);

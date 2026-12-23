@@ -47,6 +47,17 @@ describe('shortenNumbers', () => {
   });
 });
 
+describe('toMathJson', () => {
+  it.each([
+    ['9007199254740991', 9007199254740991],
+    ['12157665459056928801', { num: '12157665459056928801' }],
+    ['-100000000000000001', { num: '-100000000000000001' }],
+    ['0.1', 0.1],
+  ])('writes %s with all its digits', (value, expected) => {
+    expect(toMathJson({ re: new BigDecimal(value), im: BigDecimal.ZERO })).toEqual(expected);
+  });
+});
+
 describe('roundTo', () => {
   it.each([
     ['1.005', 2, '1.01'],

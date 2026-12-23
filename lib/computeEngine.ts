@@ -10,7 +10,7 @@ import {
 } from '@cortex-js/compute-engine';
 import { hasMisformedDerivative } from './derivativeForm';
 import { extendEngine, solveStatus } from './engineFunctions';
-import { canKeepExact, exactForm, hasDecimal, isQuick, ungrouped } from './exactForm';
+import { canKeepExact, exactForm, hasDecimal, isKeptWhole, isQuick, ungrouped } from './exactForm';
 import { missingParentheses } from './functionArguments';
 import { matrixFailure, matrixLatex, matrixMisuse, matrixRows } from './matrices';
 import type { AnswerModes, NumberSystem } from './modes';
@@ -63,8 +63,8 @@ export const symbolName = remembered((latex: string): string | null => {
 
 /**
  * The CE's names for what `latex` may use the value of: its variables, `ans`
- * included, and its functions, as a(b+c) may be a times b+c. None if it can't
- * be read (yet).
+ * included, and its functions, as a(b+c) may be a times b+c. Not what it solves
+ * for, whatever its value on the sheet. None if it can't be read (yet).
  */
 export const unknownsOf = remembered((latex: string): readonly string[] => {
   try {
@@ -72,7 +72,8 @@ export const unknownsOf = remembered((latex: string): readonly string[] => {
     if (isStillTyping(latex) || !parse(latex, { form: 'raw' }).isValid) return [];
     const expr = parse(latex);
     const engineLetters = ENGINE_LETTERS.filter((letter) => expr.symbols.includes(letter));
-    return [...new Set([...expr.unknowns, ...engineLetters, ...functionsIn(expr)])];
+    const solved = solvedFor(expr);
+    return [...new Set([...expr.unknowns, ...engineLetters, ...functionsIn(expr)])].filter((name) => !solved.includes(name));
   } catch {
     return [];
   }
@@ -82,6 +83,12 @@ export const unknownsOf = remembered((latex: string): readonly string[] => {
 // until it knows the letter has a value (parseWith).
 function functionsIn(expr: Expression): string[] {
   return isFunction(expr) ? [expr.operator, ...expr.ops.flatMap(functionsIn)] : [];
+}
+
+/** The variables of the solves in `expr`: the x of solve(x²=4, x). */
+function solvedFor(expr: Expression): string[] {
+  const variables = expr.getSubexpressions('solve').flatMap((solve) => (isFunction(solve) ? solve.ops.slice(1) : []));
+  return variables.filter((variable) => isSymbol(variable)).map(({ symbol }) => symbol);
 }
 
 // Compute Engine serializes some constants with its own commands, which KaTeX
@@ -237,6 +244,7 @@ function numberForms(exact: Expression, decimal: Expression): NumberForms | null
   // bring back rounding the decimal is free of, in a part that is really 0 or
   // a number that is that decimal (tan 20° tan 70° is 1).
   const unshown = (): Value => {
+    if (isKeptWhole(exact)) return exact.json;
     const rounded = toMathJson({ re, im });
     if (!re.eq(parts.re) || !im.eq(parts.im) || !canKeepExact(exact)) return rounded;
     return preciseDecimal(ce.function('Subtract', [exact, ce.box(rounded)])).is(0) ? rounded : exact.json;
@@ -262,9 +270,10 @@ function numberForms(exact: Expression, decimal: Expression): NumberForms | null
   };
 }
 
-/** `value`, or each entry of a matrix, exact only where it has an exact form to show, else rounded. */
+/** `value`, or each entry of a matrix, exact only where it is whole or has an exact form to show, else rounded. */
 function asShown(value: Expression): Expression {
   if (isFunction(value) && value.operator === 'List') return getCE().function('List', value.ops.map(asShown));
+  if (isKeptWhole(value)) return value;
   const decimal = value.N();
   const isShownExact = numberForms(value, decimal)?.exact !== null;
   return isShownExact ? value : getCE().box(toMathJson(partsOf(decimal)));

@@ -52,6 +52,15 @@ export function isQuick(value: Expression): boolean {
 }
 
 /**
+ * Whether `value` is a whole number a variable can stand for with all its
+ * digits: longer ones would double in length with each row that squares the last.
+ */
+export function isKeptWhole(value: Expression): boolean {
+  const json = value.json;
+  return isNumber(json) && value.isInteger === true && JSON.stringify(json).length <= MAX_LENGTH;
+}
+
+/**
  * Whether a variable can stand for `value` itself, though it has no exact form
  * worth showing: 8^(1/2^50) is 1 to the digits a decimal has, but its 2^50th
  * power is 8. A fraction can't: one too long to show gets longer with each

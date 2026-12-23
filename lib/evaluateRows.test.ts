@@ -39,6 +39,25 @@ describe('evaluateRows in exact mode', () => {
     expect(results('a=e^{1000}', '\\ln\\left(a\\right)', 'ax')).toEqual(['1.97007111\\times10^{434}', '1000', expect.stringContaining('x')]);
   });
 
+  it('keeps every digit of whole numbers in ans and variables', () => {
+    const last = (...latex: string[]) => results(...latex).at(-1);
+    expect(last('a=3^{40}', 'a-3^{40}')).toBe('0');
+    expect(last('a=10^{17}+1', 'a-10^{17}')).toBe('1');
+    expect(last('10^{17}+1', '\\operatorname{ans}-10^{17}')).toBe('1');
+    // Past the 21 digits a decimal has.
+    expect(last('a=2^{100}+1', 'a-2^{100}')).toBe('1');
+    expect(last('a=200!+1', 'a-200!')).toBe('1');
+    // In a formula.
+    expect(last('a=2^{100}+1', 'ax-2^{100}x')).toBe('x');
+  });
+
+  it('keeps every digit of whole numbers in a matrix', () => {
+    const matrix = (entry: string) => `\\begin{bmatrix}${entry}&0\\\\0&1\\end{bmatrix}`;
+    const difference = '\\begin{bmatrix}1&0\\\\ 0&0\\end{bmatrix}';
+    expect(results(`A=${matrix('2^{100}+1')}`, `A-${matrix('2^{100}')}`)[1]).toBe(difference);
+    expect(results(matrix('10^{17}+1'), `\\operatorname{ans}-${matrix('10^{17}')}`)[1]).toBe(difference);
+  });
+
   it('keeps the decimal of a value that is that decimal, free of rounding', () => {
     const DEG: Modes = { ...EXACT, angle: 'DEG' };
     const inverse = (value: string) => evaluateRows(rows(`a=${value}`, '\\frac{1}{a-1}'), DEG)[1].result;
