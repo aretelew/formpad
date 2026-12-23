@@ -134,7 +134,7 @@ function SignaturePopup({
     <div
       role="tooltip"
       // A card marked as a hint by a blue left edge (drawn by its rows).
-      className="fixed z-50 min-w-max rounded-[3px_6px_6px_3px] border border-l-0 border-border overflow-hidden bg-hint text-[16px] leading-tight text-popover-foreground shadow-[0_8px_20px_-6px_rgb(0_0_0/0.6)] font-math"
+      className="fixed z-50 min-w-max rounded-[3px_6px_6px_3px] border border-l-0 border-border overflow-hidden bg-hint text-[16px] leading-tight text-popover-foreground shadow-[0_8px_20px_-6px_var(--hint-shadow)] font-math"
       // Shifted left if it would run off the right edge (a translate's % is of
       // the popup's own width).
       style={{ left, bottom, transform: `translateX(min(0px, calc(100vw - ${left}px - 100% - ${GAP}px)))` }}

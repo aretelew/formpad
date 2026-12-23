@@ -3,10 +3,11 @@
 // The top bar: 64px across the window, drawn as a line under it, with the
 // sidebar's corner (the wordmark and the toggle) at its left, fixed to the
 // window. The sheet's title, in its middle, belongs to the calculator's column
-// instead (AppShell), so it moves with the sheet.
+// instead (AppShell), so it moves with the sheet. At its right, the theme.
 
 import { cn } from '@/lib/utils';
 import type { Sidebar } from './useSidebar';
+import ThemeMenu from './ThemeMenu';
 import Wordmark from './Wordmark';
 
 const ICON_BUTTON = 'flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground active:scale-[0.97] transition-[scale,background-color,color] duration-[160ms] ease-[cubic-bezier(0.23,1,0.32,1)] cursor-pointer';
@@ -18,6 +19,8 @@ export default function TopBar({ sidebar }: { sidebar: Sidebar }) {
           and under the drawer's scrim. */}
       <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-[5] h-16 border-b border-border" />
       <SidebarCorner sidebar={sidebar} />
+      {/* Under the drawer's scrim, too. */}
+      <div className="fixed right-4 top-4 z-[6] md:right-6"><ThemeMenu className={ICON_BUTTON} /></div>
     </>
   );
 }

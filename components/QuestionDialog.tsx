@@ -17,7 +17,7 @@ export default function QuestionDialog({ open, title, onCancel, actions, childre
   return (
     <AlertDialog.Root open={open} onOpenChange={(next) => { if (!next) onCancel?.(); }}>
       <AlertDialog.Portal>
-        <AlertDialog.Backdrop className="fixed inset-0 z-40 bg-black/50" />
+        <AlertDialog.Backdrop className="fixed inset-0 z-40 bg-scrim" />
         <AlertDialog.Popup className="fixed left-1/2 top-1/2 z-50 w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-card p-5 text-sm shadow-2xl">
           <AlertDialog.Title className="mb-1 text-[15px] font-medium">{title}</AlertDialog.Title>
           <AlertDialog.Description className="mb-5 text-muted-foreground">{children}</AlertDialog.Description>

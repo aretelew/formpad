@@ -20,7 +20,7 @@ export default function AccountMenu({ status, plan, leaving, onSignOut }: {
   return (
     <>
       {/* Its bottom edge is the line above "Sign out"; with nothing to say, both go. */}
-      <div className="-mx-1 mb-1 flex flex-col gap-2.5 border-b border-white/[0.07] px-3 pb-2.5 pt-1.5 text-xs text-muted-foreground empty:hidden">
+      <div className="-mx-1 mb-1 flex flex-col gap-2.5 border-b border-foreground/[0.07] px-3 pb-2.5 pt-1.5 text-xs text-muted-foreground empty:hidden">
         {/* 'loading' holds its place; 'unknown' is left out. */}
         {plan !== 'unknown' && <Usage plan={plan === 'loading' ? null : plan} />}
         {status && !status.quiet && (
@@ -30,7 +30,7 @@ export default function AccountMenu({ status, plan, leaving, onSignOut }: {
         )}
       </div>
       <Menu.Item disabled={leaving} onClick={onSignOut}
-        className="flex h-8 cursor-pointer items-center gap-2 rounded px-2 outline-none data-[highlighted]:bg-white/[0.07]">
+        className="flex h-8 cursor-pointer items-center gap-2 rounded px-2 outline-none data-[highlighted]:bg-foreground/[0.07]">
         <LogOut size={14} className="text-muted-foreground" /> Sign out
       </Menu.Item>
     </>
@@ -49,15 +49,15 @@ function Usage({ plan }: { plan: ShownPlan | null }) {
             <span className={cn('text-[13px]', plan.rank > 0 ? 'font-medium text-primary' : 'text-foreground')}>
               {plan.plan[0].toUpperCase() + plan.plan.slice(1)} plan
             </span>
-            <span className={cn('tabular-nums', full && 'text-amber-400')}>
+            <span className={cn('tabular-nums', full && 'text-warning')}>
               {plan.sheet_count.toLocaleString('en-US')} of {plan.max_sheets.toLocaleString('en-US')} sheets
             </span>
           </>
         )}
       </div>
-      <div aria-hidden className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10">
+      <div aria-hidden className="mt-1.5 h-1 overflow-hidden rounded-full bg-foreground/10">
         {/* One sheet of 2,000 still shows. */}
-        <div className={cn('h-full rounded-full', full ? 'bg-amber-400' : 'bg-primary')}
+        <div className={cn('h-full rounded-full', full ? 'bg-warning' : 'bg-primary')}
           style={{ width: used > 0 ? `max(${used * 100}%, 4px)` : 0 }} />
       </div>
     </div>

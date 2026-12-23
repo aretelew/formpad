@@ -73,7 +73,7 @@ export function Field({ label, aside, hint, problems, onText, ...input }: {
       {/* 16px on a phone, where iOS zooms into anything smaller. */}
       <input id={id} required aria-invalid={invalid} aria-describedby={described || undefined} {...input}
         onChange={(e) => { problems.clear(input.name); onText(e.target.value); }}
-        className={cn('h-10 w-full rounded-lg border bg-input/30 px-3 text-base outline-none transition-[border-color,box-shadow] duration-150 ease-out placeholder:text-muted-foreground md:text-sm',
+        className={cn('h-10 w-full rounded-lg border bg-field px-3 text-base outline-none transition-[border-color,box-shadow] duration-150 ease-out placeholder:text-muted-foreground md:text-sm',
           invalid ? FLAGGED : 'border-input focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
           problems.shake(input.name))} />
       {hint && <p id={`${id}-hint`} className="text-sm text-muted-foreground">{hint}</p>}

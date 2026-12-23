@@ -38,20 +38,25 @@ export function setPreference(key: string, next: unknown) {
   notify(key);
 }
 
+/** Calls `listener` when a setting changes, here or in another tab. Returns what stops it. */
+export function subscribeToPreference(key: string, listener: () => void): () => void {
+  let set = listeners.get(key);
+  if (!set) listeners.set(key, (set = new Set()));
+  set.add(listener);
+  listenToOtherTabs();
+  return () => { set.delete(listener); };
+}
+
+/** A setting as it is now, outside of rendering. */
+export function getPreference<T>(key: string, parse: (v: unknown) => T | null, fallback: T): T {
+  if (!values.has(key)) values.set(key, read(key, parse, fallback));
+  return values.get(key) as T;
+}
+
 /** `parse` turns what was saved into a T, or null when it isn't one. */
 export function usePreference<T>(key: string, parse: (v: unknown) => T | null, fallback: T): [T, (next: T) => void] {
-  const subscribe = useCallback((listener: () => void) => {
-    let set = listeners.get(key);
-    if (!set) listeners.set(key, (set = new Set()));
-    set.add(listener);
-    listenToOtherTabs();
-    return () => { set.delete(listener); };
-  }, [key]);
-
-  const value = useSyncExternalStore(subscribe, () => {
-    if (!values.has(key)) values.set(key, read(key, parse, fallback));
-    return values.get(key) as T;
-  }, () => fallback);
+  const subscribe = useCallback((listener: () => void) => subscribeToPreference(key, listener), [key]);
+  const value = useSyncExternalStore(subscribe, () => getPreference(key, parse, fallback), () => fallback);
 
   const setValue = useCallback((next: T) => setPreference(key, next), [key]);
 

@@ -11,6 +11,7 @@ import { Menu } from '@base-ui/react/menu';
 import { CloudAlert, MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { currentSheet, groupSheets, isUntouched, type Sheet, type SheetsState } from '@/lib/sheets';
+import { MENU_ITEM, MENU_POPUP } from './menuStyles';
 import { RenameField, SheetTitle } from './SheetName';
 import { FADE_OUT } from './useCutOff';
 
@@ -40,7 +41,7 @@ export default function SheetsSidebar({ state, notSaved, onSelect, onAdd, onRena
       <nav aria-label="Sheets" className="flex-1 overflow-y-auto px-2.5 pb-3">
         {groups.map((group) => (
           <section key={group.label} aria-label={group.label}>
-            <h3 className="px-2.5 pb-1 pt-3 text-[11px] font-normal text-muted-foreground/70">{group.label}</h3>
+            <h3 className="px-2.5 pb-1 pt-3 text-[11px] font-normal text-sidebar-label">{group.label}</h3>
             <ul className="flex flex-col gap-0.5">
               {group.sheets.map((sheet) => (
                 <li key={sheet.id}>
@@ -78,7 +79,7 @@ const SheetRow = memo(function SheetRow({ sheet, current, notSaved, onSelect, on
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className={cn('group relative flex items-center rounded-md',
-      current ? 'bg-secondary text-foreground' : 'text-foreground/80 hover:bg-[#222]')}>
+      current ? 'bg-secondary text-foreground' : 'text-foreground/80 hover:bg-sidebar-accent')}>
       <button onClick={() => onSelect(sheet.id)} aria-current={current ? 'page' : undefined}
         className={cn(ROW_BOX, 'flex min-w-0 flex-1 cursor-pointer items-center whitespace-nowrap text-left')}>
         {/* Clipped inside the padding, so a long title fades out before the menu button, not under it. */}
@@ -86,26 +87,26 @@ const SheetRow = memo(function SheetRow({ sheet, current, notSaved, onSelect, on
           <SheetTitle sheet={sheet} />
         </span>
         {notSaved && (
-          <span title={notSaved} aria-label={notSaved} role="img" className="ml-1.5 shrink-0 text-amber-400">
+          <span title={notSaved} aria-label={notSaved} role="img" className="ml-1.5 shrink-0 text-warning">
             <CloudAlert size={14} />
           </span>
         )}
       </button>
       <Menu.Root open={menuOpen} onOpenChange={setMenuOpen}>
         <Menu.Trigger aria-label="Sheet options"
-          className={cn('absolute right-1 flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-white/10 hover:text-foreground data-[popup-open]:bg-white/10 data-[popup-open]:text-foreground cursor-pointer',
+          className={cn('absolute right-1 flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-foreground/10 hover:text-foreground data-[popup-open]:bg-foreground/10 data-[popup-open]:text-foreground cursor-pointer',
             'opacity-0 focus-visible:opacity-100 group-hover:opacity-100', (current || menuOpen) && 'opacity-100')}>
           <MoreVertical size={15} />
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner side="bottom" align="start" sideOffset={4} className="z-40">
-            <Menu.Popup className="min-w-36 rounded-md border border-border bg-popover p-1 text-sm shadow-xl outline-none">
+            <Menu.Popup className={MENU_POPUP}>
               <Menu.Item onClick={() => onRename(sheet.id)}
-                className="flex items-center gap-2 rounded px-2 py-1.5 outline-none cursor-pointer data-[highlighted]:bg-secondary">
+                className={cn(MENU_ITEM, 'data-[highlighted]:bg-secondary')}>
                 <Pencil size={14} className="text-muted-foreground" /> Rename
               </Menu.Item>
               <Menu.Item onClick={() => onDelete(sheet.id)}
-                className="flex items-center gap-2 rounded px-2 py-1.5 text-destructive outline-none cursor-pointer data-[highlighted]:bg-destructive/15">
+                className={cn(MENU_ITEM, 'text-destructive data-[highlighted]:bg-destructive/15')}>
                 <Trash2 size={14} /> Delete
               </Menu.Item>
             </Menu.Popup>

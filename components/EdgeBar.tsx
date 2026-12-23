@@ -66,7 +66,7 @@ const TONES = {
     group: 'gap-3',
     option: 'text-xs',
     chosen: 'text-foreground',
-    other: 'text-muted-foreground/50 hover:text-muted-foreground',
+    other: 'text-mode-off hover:text-muted-foreground',
     rule: 'bg-muted-foreground',
   },
 };

@@ -36,7 +36,7 @@ export default function SheetTitleField({ sheet, onRename }: {
   }
   return (
     <button ref={ref} onClick={() => setRenaming(true)} title="Rename"
-      className={cn(TITLE_BOX, TITLE_MAX, 'min-w-0 overflow-hidden whitespace-nowrap rounded-md text-foreground/90 hover:bg-white/[0.05] cursor-text', cutOff && FADE)}>
+      className={cn(TITLE_BOX, TITLE_MAX, 'min-w-0 overflow-hidden whitespace-nowrap rounded-md text-foreground/90 hover:bg-foreground/5 cursor-text', cutOff && FADE)}>
       <SheetTitle sheet={sheet} />
     </button>
   );
