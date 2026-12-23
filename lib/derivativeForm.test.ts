@@ -10,6 +10,7 @@ describe('a derivative', () => {
     ['\\frac{d^{2}}{d^{2}x_{1}}x_{1}^{3}'],
     ['\\frac{d^{2}y}{d^{2}x}'],
     ['\\frac{\\partial^{2}}{\\partial^{2}x}x^{5}'],
+    ['\\frac{\\partial}{\\partial^{2}x}x^{3}'],
     ['\\frac{d^{2}}{dx^{3}}x^{5}'],
     ['\\frac{d^{2}}{dx}x^{5}'],
     ['\\frac{d}{dx^{2}}x^{5}'],
@@ -35,6 +36,8 @@ describe('a derivative', () => {
   it.each([
     ['\\frac{d}{2}', '\\frac{d}{2}'],
     ['\\frac{d^{2}}{d^{3}x}', '\\frac{1}{dx}'],
+    ['\\frac{d_{1}}{dx^{2}}', '\\frac{d_1}{dx^2}'],
+    ['\\frac{d_{1}^{2}}{dx^{2}}', '\\frac{d_1^2}{dx^2}'],
   ])('is not any fraction with a d: %s', (latex, display) => {
     expect(evaluate(latex)).toMatchObject({ display });
   });

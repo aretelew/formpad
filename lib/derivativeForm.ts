@@ -7,7 +7,8 @@ const ORDER = String.raw`(?:\^\{([^{}]*)\})?`;
 const D = String.raw`(?:d|\\partial)\s*${ORDER}`;
 const VARIABLE = String.raw`\s*(?:[a-zA-Z]|\\[a-zA-Z]+)\s*(?:_\{[^{}]*\})?`;
 
-const TOP = new RegExp(`^${D}`);
+/** The d at the top, but not a variable's: d₁. */
+const TOP = new RegExp(`^${D}(?!_)`);
 /** dx², or one of those at the bottom of a mixed derivative: dy dx². */
 const DIFFERENTIAL = `${D}${VARIABLE}${ORDER}\\s*`;
 const BOTTOM = new RegExp(`^(?:${DIFFERENTIAL})+$`);
@@ -17,8 +18,10 @@ function isMisformed(top: string, bottom: string): boolean {
   if (!d || !BOTTOM.test(bottom)) return false;
   const order = d[1] ?? '1';
   const parts = [...bottom.matchAll(new RegExp(DIFFERENTIAL, 'g'))].map(([, misplaced, own = '1']) => ({ misplaced, own }));
-  // d²/d²x; but d/(d²x) may well be letters.
-  if (parts.some((part) => part.misplaced)) return parts.length === 1 && parts[0].misplaced === order;
+  // d²/d²x; but d/(d²x) may well be letters, which ∂ never is.
+  if (parts.some((part) => part.misplaced)) {
+    return parts.length === 1 && (parts[0].misplaced === order || bottom.startsWith('\\partial'));
+  }
   if (parts.length === 1) return parts[0].own !== order;
   // Orders in letters, ∂ⁿ/∂y∂xᵐ, can't be added up.
   const total = parts.reduce((sum, { own }) => sum + Number(own), 0);

@@ -308,7 +308,7 @@ function listAnswer(list: Expression & FunctionInterface, numbers: NumberSystem)
 
 function compute(latex: string, { angle, numbers }: AnswerModes, variables: Variables, limits: Limits | null): Answer {
   if (isStillTyping(latex)) return 'Unfinished';
-  // With a value for d, it is a letter like any other.
+  // `variables` has d where the CE reads it as a letter and a row gives it a value.
   if (!('d' in variables) && hasMisformedDerivative(latex)) return { failed: 'derivative-order' };
   const ce = getCE();
 

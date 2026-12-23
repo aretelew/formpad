@@ -359,7 +359,7 @@ class Controller_keystroke extends Controller_focusBlur {
     var cursorDir = cursor[dir];
 
     // formpad: services/derivative.ts
-    if (derivativeArrow(cursor, dir)) return this.notify('move');
+    if (stepWithoutVariable(cursor, dir)) return this.notify('move');
 
     if (cursor.selection) {
       cursor.insDirOf(dir, cursor.selection.getEnd(dir));
@@ -410,7 +410,7 @@ class Controller_keystroke extends Controller_focusBlur {
     var dirOutOf: 'upOutOf' | 'downOutOf';
 
     // formpad: services/derivative.ts
-    if (derivativeArrow(cursor, dir)) return self;
+    if (crossWithoutVariable(cursor, dir)) return self;
 
     if (dir === 'up') {
       dirInto = 'upInto';

@@ -136,27 +136,28 @@ function derivativeTab(cursor: Cursor, dir: Direction) {
   return true;
 }
 
-/** An arrow key in a derivative without its variable: left and right go from
- *  one Tab stop to the next, down goes to where the variable goes, and up to
- *  the top order. Returns false to leave it to MathQuill: in any other place,
- *  or to move within an order. */
-function derivativeArrow(cursor: Cursor, dir: Direction | 'up' | 'down') {
-  if (cursor.selection) return false;
+/** Left or right in a derivative without its variable: from one Tab stop to the
+ *  next. Returns false to leave it to MathQuill, in any other place or within
+ *  an order. */
+function stepWithoutVariable(cursor: Cursor, dir: Direction) {
   var at = tabStopAround(cursor);
-  var d = at ? at.d : derivativeOf(cursor.parent.parent);
-  if (!d || !dWithoutVariable(d)) return false;
-  var inTop = at ? at.stop === 1 : cursor.parent === d.frac.getEnd(L);
-
-  if (dir === 'down') {
-    if (inTop) cursor.insLeftOf(d.bottom);
-    return inTop;
-  }
-  if (dir === 'up') {
-    if (!inTop) cursor.insAtRightEnd(d.top.sup!);
-    return !inTop;
-  }
-  if (!at || (at.stop !== 2 && cursor[dir])) return false;
+  if (cursor.selection || !at || !dWithoutVariable(at.d)) return false;
+  if (at.stop !== 2 && cursor[dir]) return false;
   return derivativeTab(cursor, dir);
+}
+
+/** Up or down in a derivative without its variable: down from the top to where
+ *  the variable goes, up from the bottom to the top order. Returns false to
+ *  leave it to MathQuill. */
+function crossWithoutVariable(cursor: Cursor, dir: 'up' | 'down') {
+  var block = cursor.parent;
+  if (isOrder(block.parent)) block = block.parent.parent;
+  var d = derivativeOf(block.parent);
+  if (cursor.selection || !d || !dWithoutVariable(d)) return false;
+  if (block !== d.frac.getEnd(dir === 'down' ? L : R)) return false;
+  if (dir === 'down') cursor.insLeftOf(d.bottom);
+  else cursor.insAtRightEnd(d.top.sup!);
+  return true;
 }
 
 /** After an arrow or a click put the cursor in the bottom of a derivative

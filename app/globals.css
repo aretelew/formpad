@@ -127,9 +127,11 @@ body {
    fill are drawn as backgrounds, smaller than the slot, so they keep clear of the
    operator's lines without moving the math: 1px at the sides, as limits are
    narrow, and 2px above and below. */
-.mq-math-mode .mq-empty:not(.mq-root-block) {
+.mq-math-mode {
   --slot-fill: color-mix(in srgb, var(--foreground) 12%, var(--background));
   --slot-outline: color-mix(in srgb, var(--foreground) 45%, var(--background));
+}
+.mq-math-mode .mq-empty:not(.mq-root-block) {
   --slot-height: calc(100% - var(--slot-padding, 0px));
   background:
     linear-gradient(var(--slot-fill) 0 0) center top 3px / calc(100% - 4px) calc(var(--slot-height) - 6px) no-repeat,
@@ -149,8 +151,8 @@ body {
   height: 0.8em;
   margin: 0 1px 0 2px;
   vertical-align: -0.1em;
-  background: color-mix(in srgb, var(--foreground) 12%, var(--background));
-  border: 1px solid color-mix(in srgb, var(--foreground) 45%, var(--background));
+  background: var(--slot-fill);
+  border: 1px solid var(--slot-outline);
 }
 
 @theme inline {
