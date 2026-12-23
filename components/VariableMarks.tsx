@@ -10,7 +10,7 @@ import { findWords } from '@/lib/words';
 // are upright, and a variable with a value on the sheet has a dotted underline.
 // Pointing at one shows its value, and lights every use of it.
 
-/** Marks the names in a row, its result's included, as `data-kind` and `data-name` on their letters, and `data-at`, which letter of the name each is. */
+/** Marks the names in a row, its result's included, as `data-kind` and `data-name` on their letters, and `data-at`, which letter of the name each is; and `data-gap` on those to set apart from the word before. */
 export function useNameMarks(rowRef: RefObject<HTMLElement | null>, latex: string, defined: ReadonlySet<string>) {
   useEffect(() => {
     const row = rowRef.current!;
@@ -30,6 +30,7 @@ function markNames(row: HTMLElement, latex: string, defined: ReadonlySet<string>
     letters.forEach((letter, i) => {
       if (kind) Object.assign(letter.dataset, { kind, name, at: String(i) });
       else for (const key of ['kind', 'name', 'at']) delete letter.dataset[key];
+      delete letter.dataset.gap;
     });
   };
   const pieces = piecesOf(row);
@@ -37,6 +38,9 @@ function markNames(row: HTMLElement, latex: string, defined: ReadonlySet<string>
   for (const { start, end } of findWords(pieces.map(({ text }) => text), wordsIn(defined))) {
     const letters = pieces.slice(start, end).flatMap((piece) => piece.letters);
     mark(letters, nameAt(letters));
+    // From the letters it is multiplied by, on either side: speed time, not speedtime.
+    if (pieces[start - 1]?.text) letters[0].dataset.gap = '';
+    if (pieces[end]?.text) pieces[end].letters[0].dataset.gap = '';
   }
 }
 
