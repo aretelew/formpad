@@ -63,6 +63,11 @@ declare namespace MathQuill {
       isUserSelecting: () => boolean;
       /** formpad: what surrounds the cursor (services/cursorContext.ts). */
       cursorContext: () => CursorContext;
+      /**
+       * formpad: adds (by 1) a row or column after the cursor's, or removes
+       * (by -1) the cursor's; nothing outside a matrix (commands/math/matrix.ts).
+       */
+      resizeMatrix: (dimension: 'row' | 'column', by: 1 | -1) => EditableMathQuill;
     }
 
     // formpad: what surrounds the cursor, from MathQuill's tree.

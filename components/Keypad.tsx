@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Undo2, Redo2, ChevronUp, Trash2 } from 'lucide-react';
+import { Undo2, Redo2, ChevronUp, Grid2x2Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { FieldHandle } from '@/types/mathfield';
 import { insertFunctionCall, operatorName } from '@/lib/functionHints';
@@ -12,7 +12,8 @@ import ModeSettings from './ModeSettings';
 import { EdgeButton, EdgeChoice, EdgeDivider } from './EdgeBar';
 import { pressHandlers } from './press';
 
-type Tab = 'main' | 'abc' | 'advanced';
+const TABS = ['main', 'abc', 'advanced', 'matrix'] as const;
+type Tab = (typeof TABS)[number];
 type Variant = 'fn' | 'op' | 'dark' | 'blue';
 
 interface Props {
@@ -53,6 +54,11 @@ function call(mf: FieldHandle | null | undefined, command: string) {
 
 function typedText(mf: FieldHandle | null | undefined, text: string) {
   mf?.typedText(text);
+  mf?.focus();
+}
+
+function resizeMatrix(mf: FieldHandle | null | undefined, dimension: 'row' | 'column', by: 1 | -1) {
+  mf?.resizeMatrix(dimension, by);
   mf?.focus();
 }
 
@@ -128,6 +134,37 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
       onPress={() => call(mf(), operatorName(name))} />
   );
 
+  /** A key that types `c`. */
+  const typedKey = (c: string, variant: Variant = 'fn', label: React.ReactNode = c) => (
+    <Key key={c} className="flex-1" variant={variant} label={label}
+      onPress={() => typedText(mf(), c)} />
+  );
+
+  // Keys on more than one tab.
+  const powerKey = (
+    <Key className="flex-1" variant="fn" label={<>a<Sup>b</Sup></>}
+      onPress={() => cmd(mf(), '^')} />
+  );
+  const arrowKeys = (
+    <>
+      <Key className="flex-1" variant="fn" label="←"
+        onPress={() => keystroke(mf(), 'Left')} />
+      <Key className="flex-1" variant="fn" label="→"
+        onPress={() => keystroke(mf(), 'Right')} />
+    </>
+  );
+  const ansKey = (
+    <Key className="flex-1" variant="fn" label="ans" onPress={() => write(mf(), operatorName('ans'))} />
+  );
+  const backspaceKey = (
+    <Key className="flex-1" variant="dark" label="⌫"
+      onPress={() => keystroke(mf(), 'Backspace')} />
+  );
+  const enterKey = (
+    <Key className="flex-1" variant="blue" label="↵"
+      onPress={() => commitRef.current?.()} />
+  );
+
   // ── Toolbar ────────────────────────────────────────────────────────────────
 
   const toolbar = (
@@ -135,7 +172,7 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
     // control runs the bar's full height, so the tabs' rule and the buttons'
     // hover sit on the line above the keys (components/EdgeBar.tsx).
     <div className="flex items-stretch border-b border-border bg-card [&>*]:shrink-0">
-      <EdgeChoice label="Keys" tone="tab" className="px-2.5 sm:px-3" options={['main', 'abc', 'advanced'] as const} value={tab} onChange={setTab} />
+      <EdgeChoice label="Keys" tone="tab" className="px-2.5 sm:px-3" options={TABS} value={tab} onChange={setTab} />
 
       {/* ml-auto (not a spacer, which would add a gap) pushes the rest right. */}
       <ModeSettings className="ml-auto" modes={modes} onModesChange={onModesChange} />
@@ -154,8 +191,7 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
       <div className="flex gap-1">
         <Key className="flex-1" variant="fn" label={<>a<Sup>2</Sup></>}
           onPress={() => { cmd(mf(), '^'); typedText(mf(), '2'); keystroke(mf(), 'Right'); }} />
-        <Key className="flex-1" variant="fn" label={<>a<Sup>b</Sup></>}
-          onPress={() => cmd(mf(), '^')} />
+        {powerKey}
         <Key className="flex-1" variant="fn" ariaLabel="square root"
           label={<RootLabel />}
           onPress={() => cmd(mf(), '\\sqrt')} />
@@ -168,11 +204,9 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
           onPress={() => cmd(mf(), '\\frac')} />
         {/* Operators are typed, not written, so they leave an exponent as they
             do from the keyboard (charsThatBreakOutOfSupSub in HistoryRow.tsx). */}
-        <Key className="flex-1" variant="op" label="×"
-          onPress={() => typedText(mf(), '*')} />
+        {typedKey('*', 'op', '×')}
         {/* Like Desmos, ÷ starts a fraction over what's before the cursor. */}
-        <Key className="flex-1" variant="op" label="÷"
-          onPress={() => typedText(mf(), '/')} />
+        {typedKey('/', 'op', '÷')}
       </div>
 
       {/* Row 2 — trig */}
@@ -189,10 +223,8 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
           onPress={() => call(mf(), '\\cos^{-1}')} />
         <Key className="flex-1" variant="fn" label={<>tan<Sup>−1</Sup></>}
           onPress={() => call(mf(), '\\tan^{-1}')} />
-        <Key className="flex-1" variant="op" label="+"
-          onPress={() => typedText(mf(), '+')} />
-        <Key className="flex-1" variant="op" label="−"
-          onPress={() => typedText(mf(), '-')} />
+        {typedKey('+', 'op')}
+        {typedKey('-', 'op', '−')}
       </div>
 
       {/* Row 3 — log / exp / constants */}
@@ -205,26 +237,22 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
           onPress={() => { write(mf(), 'e'); cmd(mf(), '^'); }} />
         <Key className="flex-1" variant="fn" label="π"
           onPress={() => write(mf(), '\\pi')} />
-        <Key className="flex-1" variant="fn" label="e"
-          onPress={() => typedText(mf(), 'e')} />
+        {typedKey('e')}
         <Key className="flex-1" variant="fn" label="!"
           onPress={() => write(mf(), '!')} />
-        <Key className="flex-1" variant="fn" label="←"
-          onPress={() => keystroke(mf(), 'Left')} />
-        <Key className="flex-1" variant="fn" label="→"
-          onPress={() => keystroke(mf(), 'Right')} />
+        {arrowKeys}
       </div>
 
       {/* Row 4 — delimiters */}
       <div className="flex gap-1">
-        <Key className="flex-1" variant="fn" label="("   onPress={() => typedText(mf(), '(')} />
-        <Key className="flex-1" variant="fn" label=")"   onPress={() => typedText(mf(), ')')} />
-        <Key className="flex-1" variant="fn" label="["   onPress={() => typedText(mf(), '[')} />
-        <Key className="flex-1" variant="fn" label="]"   onPress={() => typedText(mf(), ']')} />
-        <Key className="flex-1" variant="fn" label=","   onPress={() => write(mf(), ',')} />
-        <Key className="flex-1" variant="fn" label="."   onPress={() => typedText(mf(), '.')} />
+        {typedKey('(')}
+        {typedKey(')')}
+        {typedKey('[')}
+        {typedKey(']')}
+        {typedKey(',')}
+        {typedKey('.')}
         <Key className="flex-1" variant="fn" label="%"   onPress={() => write(mf(), '\\%\\operatorname{of}')} />
-        <Key className="flex-1" variant="fn" label="ans" onPress={() => write(mf(), operatorName('ans'))} />
+        {ansKey}
       </div>
 
       {/* Row 5 — utility + actions */}
@@ -235,10 +263,8 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
           onPress={() => { write(mf(), '10'); cmd(mf(), '^'); }} />
         {namedCallKey('nPr')}
         {namedCallKey('nCr')}
-        <Key className="flex-1" variant="dark" label="⌫"
-          onPress={() => keystroke(mf(), 'Backspace')} />
-        <Key className="flex-1" variant="blue" label="↵"
-          onPress={() => commitRef.current?.()} />
+        {backspaceKey}
+        {enterKey}
       </div>
     </div>
   );
@@ -251,10 +277,7 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
     <div className="flex flex-col gap-1 p-1.5">
       {/* Number row: 1–9, 0 */}
       <div className="flex gap-1">
-        {'1234567890'.split('').map((c) => (
-          <Key key={c} className="flex-1" variant="fn" label={c}
-            onPress={() => typedText(mf(), c)} />
-        ))}
+        {'1234567890'.split('').map((c) => typedKey(c))}
       </div>
 
       {/* Row 1: q w e r t y u i o p */}
@@ -285,8 +308,7 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
             onPress={() => typedText(mf(), letter(c))}
           />
         ))}
-        <Key className="flex-1" variant="dark" label="⌫"
-          onPress={() => keystroke(mf(), 'Backspace')} />
+        {backspaceKey}
       </div>
 
       {/* Row 4: ⇧ { } < > * ' ↵ — six columns, like the other tabs' last
@@ -298,10 +320,7 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
           onPress={() => setShifted((s) => !s)}
         />
         <div className="col-span-4 flex gap-1">
-          {(['{', '}', '<', '>', '*', "'"] as const).map((c) => (
-            <Key key={c} className="flex-1" variant="fn" label={c}
-              onPress={() => typedText(mf(), c)} />
-          ))}
+          {['{', '}', '<', '>', '*', "'"].map((c) => typedKey(c))}
         </div>
         <Key variant="blue" label="↵"
           onPress={() => commitRef.current?.()} />
@@ -385,10 +404,72 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
         <Key className="flex-1" variant="fn"   label="β"  onPress={() => write(mf(), '\\beta')} />
         <Key className="flex-1" variant="fn"   label="θ"  onPress={() => write(mf(), '\\theta')} />
         <Key className="flex-1" variant="fn"   label="λ"  onPress={() => write(mf(), '\\lambda')} />
-        <Key className="flex-1" variant="dark" label="⌫"
-          onPress={() => keystroke(mf(), 'Backspace')} />
-        <Key className="flex-1" variant="blue" label="↵"
-          onPress={() => commitRef.current?.()} />
+        {backspaceKey}
+        {enterKey}
+      </div>
+    </div>
+  );
+
+  // ── Matrix tab ─────────────────────────────────────────────────────────────
+
+  const digitKeys = (digits: string) => digits.split('').map((c) => typedKey(c, 'dark'));
+  const matrixName = (name: string) => typedKey(name, 'fn', <i>{name}</i>);
+
+  const matrixTab = (
+    <div className="flex flex-col gap-1 p-1.5">
+      {/* Row 1 — a matrix, and names to give it (A = …) */}
+      <div className="flex gap-1">
+        <Key className="flex-1" variant="fn" ariaLabel="new matrix" label={<Grid2x2Plus size={18} />}
+          onPress={() => cmd(mf(), '\\matrix')} />
+        {['A', 'B', 'C'].map(matrixName)}
+        {digitKeys('789')}
+        {typedKey('/', 'op', '÷')}
+      </div>
+
+      {/* Row 2 — the size of the matrix the cursor is in */}
+      <div className="flex gap-1">
+        <Key className="flex-1" variant="fn" ariaLabel="add a row" label="+row"
+          onPress={() => resizeMatrix(mf(), 'row', 1)} />
+        <Key className="flex-1" variant="fn" ariaLabel="remove the row" label="−row"
+          onPress={() => resizeMatrix(mf(), 'row', -1)} />
+        <Key className="flex-1" variant="fn" ariaLabel="add a column" label="+col"
+          onPress={() => resizeMatrix(mf(), 'column', 1)} />
+        <Key className="flex-1" variant="fn" ariaLabel="remove the column" label="−col"
+          onPress={() => resizeMatrix(mf(), 'column', -1)} />
+        {digitKeys('456')}
+        {typedKey('*', 'op', '×')}
+      </div>
+
+      {/* Row 3 — inverse, transpose, powers */}
+      <div className="flex gap-1">
+        <Key className="flex-1" variant="fn" ariaLabel="inverse" label={<>a<Sup>−1</Sup></>}
+          onPress={() => write(mf(), '^{-1}')} />
+        <Key className="flex-1" variant="fn" ariaLabel="transpose" label={<>a<Sup>T</Sup></>}
+          onPress={() => write(mf(), '^{T}')} />
+        {powerKey}
+        {typedKey('=')}
+        {digitKeys('123')}
+        {typedKey('-', 'op', '−')}
+      </div>
+
+      {/* Row 4 — delimiters, cursor */}
+      <div className="flex gap-1">
+        {typedKey('(')}
+        {typedKey(')')}
+        {arrowKeys}
+        {digitKeys('0.')}
+        {ansKey}
+        {typedKey('+', 'op')}
+      </div>
+
+      {/* Row 5 — functions, the comma (in a matrix, to the next cell) + actions */}
+      <div className="flex gap-1">
+        <Key className="flex-1" variant="fn" label="det"
+          onPress={() => call(mf(), '\\det')} />
+        {['trace', 'rref'].map(namedCallKey)}
+        {typedKey(',')}
+        {backspaceKey}
+        {enterKey}
       </div>
     </div>
   );
@@ -401,6 +482,7 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
       {tab === 'main'     && mainTab}
       {tab === 'abc'      && abcTab}
       {tab === 'advanced' && advancedTab}
+      {tab === 'matrix'   && matrixTab}
     </div>
   );
 }

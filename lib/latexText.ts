@@ -111,6 +111,7 @@ function convert(latex: string): string {
         // A degree sign is already raised: 90° rather than 90 with a raised ∘.
         append(ch === '^' ? (arg === '∘' ? '°' : sup(arg)) : sub(arg), { attached: true });
       } else if (ch === '-') append('−');
+      else if (ch === '&') append(', ');
       else if (ch === '\\') {
         const name = commandName();
         if (name === 'left' || name === 'right') {
@@ -128,7 +129,12 @@ function convert(latex: string): string {
           }
           const radical = !index ? '√' : index === '3' ? '∛' : index === '4' ? '∜' : `${sup(index)}√`;
           append(radical + wrap(argument()));
-        } else if (name === 'operatorname') appendFunction(argument());
+        } else if (name === 'begin' || name === 'end') {
+          // A matrix, on one line: [1, 2; 3, 4].
+          argument();
+          append(name === 'begin' ? '[' : ']');
+        } else if (name === '\\') append('; ');
+        else if (name === 'operatorname') appendFunction(argument());
         else if (TEXT_COMMANDS.has(name)) append(argument());
         else if (SPACES.has(name)) { if (out && !out.endsWith(' ')) out += ' '; spaceBeforeWord = false; }
         else if (name in BIG_OPERATORS) appendFunction(BIG_OPERATORS[name]);

@@ -1,6 +1,7 @@
 import { evaluateLatex, symbolName, unknownsOf, type Evaluate, type Value, type Variables } from './computeEngine';
+import { isMatrixResult, MATRIX_FAILURES } from './matrices';
 import type { Modes } from './modes';
-import type { Row, RowResult, Switched } from './rows';
+import type { FailureReason, Row, RowResult, Switched } from './rows';
 
 const NONE_SWITCHED: Switched = new Set();
 
@@ -18,6 +19,11 @@ const UNSETTLED = Symbol('unsettled');
 type Waiting = typeof PENDING | typeof UNSETTLED;
 type Scope = Record<string, Value | Waiting>;
 type Outcome = { result: RowResult; value: Value | Waiting | null; defines?: string };
+
+// Failures that can pass while typing: no roots (x=x on the way to x=x^2-2), or
+// a matrix's (A+1 on the way to A+1B). They show only once entered, as other
+// errors; the rest are worth saying at once.
+const PASSING: ReadonlySet<FailureReason> = new Set<FailureReason>(['unsolved', ...MATRIX_FAILURES]);
 
 const blank: RowResult = { result: '', source: '' };
 const nothing: Outcome = { result: blank, value: null };
@@ -94,13 +100,12 @@ function evaluateRow(row: Row, modes: Modes, switched: boolean, scope: Scope, ev
   if (evaluation === null) return failure(row);
   if (evaluation === 'Undefined') return { result: { result: 'undefined', source: 'undefined' }, value: null };
   if ('failed' in evaluation) {
-    // Finding no roots can pass while typing (x=x on the way to x=x^2-2), so
-    // it shows only once entered, as other errors. The rest are worth saying at once.
-    const shown = row.committed || evaluation.failed !== 'unsolved';
+    const shown = row.committed || !PASSING.has(evaluation.failed);
     return { result: shown ? { result: 'error', source: 'error', reason: evaluation.failed } : blank, value: null };
   }
   // Desmos shows nothing after a row that is already its own value (42, −5).
-  const shown = (form: string) => (form === latex ? '' : form);
+  // Nor after a matrix given a name, whose row has it in full already.
+  const shown = (form: string) => (form === latex || (form === expression && isMatrixResult(form)) ? '' : form);
   const decimal = shown(evaluation.display);
   const exact = evaluation.exact === null ? null : shown(evaluation.exact);
   // Only a row with two forms to show can switch between them.

@@ -7,8 +7,7 @@ import StaticMath from './StaticMath';
 import { pressHandlers } from './press';
 import { FADE_OUT, useCutOff } from './useCutOff';
 import { cn } from '@/lib/utils';
-import type { RowResult } from '@/lib/rows';
-import type { FailureReason } from '@/lib/giac/solve';
+import type { FailureReason, RowResult } from '@/lib/rows';
 
 // Why a row has no result, as its error's tooltip says it.
 const FAILURE_REASONS: Record<FailureReason, string> = {
@@ -16,6 +15,10 @@ const FAILURE_REASONS: Record<FailureReason, string> = {
   'timed-out': 'This took too long to work out.',
   unavailable: 'The calculator couldn’t load. Check your connection.',
   unsolved: 'No solution found.',
+  sizes: 'The sizes don’t match.',
+  'not-square': 'This needs a square matrix.',
+  'no-inverse': 'This matrix has no inverse.',
+  'not-for-matrices': 'This can’t be done with a matrix.',
 };
 
 /**

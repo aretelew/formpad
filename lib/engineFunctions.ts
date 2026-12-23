@@ -5,20 +5,20 @@ import { DESMOS_FUNCTIONS, LIST_PARAMS } from './desmosFunctions';
 import { askGiac } from './giac/client';
 import { hasDecimal } from './exactForm';
 import type { NumberSystem } from './modes';
-import { byValue, readSolution, rootExpression, solveCommands, SOLVE_FAILURES, type Complex, type FailureReason, type Solution } from './giac/solve';
+import { byValue, readSolution, rootExpression, solveCommands, SOLVE_FAILURES, type Complex, type SolveFailure, type Solution } from './giac/solve';
 
 // A solve() with no roots to give evaluates to an error the CE carries
 // through whatever contains it (solve(…)+1) to the result's errors: PENDING
 // while it waits for Giac, or the reason it failed. solveStatus reads them.
 const PENDING = 'formpad-giac-pending';
 const FAILED = 'formpad-solve-failed:';
-const failedSolve = (ce: ComputeEngine, reason: FailureReason) => ce.error(`${FAILED}${reason}`);
+const failedSolve = (ce: ComputeEngine, reason: SolveFailure) => ce.error(`${FAILED}${reason}`);
 
 /**
  * Whether a solve in a result's `errors` is still waiting for Giac
  * ('pending'), and if not, why the first that failed did; null for neither.
  */
-export function solveStatus(errors: readonly Expression[]): 'pending' | FailureReason | null {
+export function solveStatus(errors: readonly Expression[]): 'pending' | SolveFailure | null {
   const messages = errors.flatMap((error) => (isFunction(error) && isString(error.op1) ? [error.op1.string] : []));
   if (messages.includes(PENDING)) return 'pending';
   for (const message of messages) {
@@ -50,6 +50,7 @@ export function extendEngine(ce: ComputeEngine, numbers: () => NumberSystem): vo
   );
   // The CE reads \operatorname{total} as Σ.
   entries.push({ name: 'total', latexTrigger: '\\operatorname{total}', kind: 'function' });
+  entries.push({ name: 'RowReduce', latexTrigger: '\\operatorname{rref}', kind: 'function' });
   const { latexSyntax } = ce;
   if (!latexSyntax?.addEntries) throw new Error('The Compute Engine has no LaTeX dictionary to extend.');
   latexSyntax.addEntries([

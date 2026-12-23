@@ -15,8 +15,7 @@ export type Complex = { re: number; im: number };
 export type Root = Complex & { latex: string | null };
 
 /**
- * Why a row has no result, to tell the user. A solve can fail for each; any
- * other row can be too large, take too long, or have nothing to evaluate it:
+ * Why a solve gave no roots, to tell the user. Any other row can also be too large, take too long, or have nothing to evaluate it:
  * - 'too-large': Giac crashed on it, which in practice is its numbers being
  *   past what Giac can write out (an integer of ~25,000 digits); or a root
  *   is past the largest double (10^308).
@@ -25,15 +24,15 @@ export type Root = Complex & { latex: string | null };
  * - 'unsolved': Giac, or the CE, found no roots it could give as numbers.
  */
 export const SOLVE_FAILURES = ['too-large', 'timed-out', 'unavailable', 'unsolved'] as const;
-export type FailureReason = (typeof SOLVE_FAILURES)[number];
+export type SolveFailure = (typeof SOLVE_FAILURES)[number];
 
 /** A solve that gave no roots, and why. */
-export type Failed = { failed: FailureReason };
+export type Failed = { failed: SolveFailure };
 
 /** What a solve found: the roots, in order (byValue), or a failure. */
 export type Solution = { roots: Root[] } | Failed;
 
-const FAULTS: Record<GiacFault, FailureReason> = { crash: 'too-large', stuck: 'timed-out', load: 'unavailable' };
+const FAULTS: Record<GiacFault, SolveFailure> = { crash: 'too-large', stuck: 'timed-out', load: 'unavailable' };
 
 // Numbers that agree to 10 significant digits, which is what a row shows, are the same.
 const digits = (value: number) => Number(value.toPrecision(10));

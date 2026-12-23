@@ -80,6 +80,7 @@ export default function MathField({ options, handlers, onMount, onFocus, classNa
         write: (latex) => field.write(latex),
         cmd: (c) => field.cmd(c),
         typedText: (text) => field.typedText(text),
+        resizeMatrix: (dimension, by) => field.resizeMatrix(dimension, by),
         el: () => el,
         cursorContext: () => field.cursorContext(),
       });

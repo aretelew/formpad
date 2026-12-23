@@ -2,7 +2,8 @@
 // brings in the Compute Engine: the page uses these, and only the workers
 // (lib/evaluation) load the engine.
 
-import type { FailureReason } from './giac/solve';
+import type { SolveFailure } from './giac/solve';
+import type { MatrixFailure } from './matrices';
 
 /** A row of the calculator: what the user typed. */
 export type Row = {
@@ -19,6 +20,9 @@ export type Row = {
 export function makeRow(): Row {
   return { id: Date.now() + Math.floor(Math.random() * 1e6), latex: '', committed: false };
 }
+
+/** Why a row has no result, where it can be told. */
+export type FailureReason = SolveFailure | MatrixFailure;
 
 export type RowResult = {
   /** LaTeX shown after "=", or '' for none. */

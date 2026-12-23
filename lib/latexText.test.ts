@@ -13,6 +13,7 @@ describe('latexToTitle', () => {
     ['x-1', 'x−1'],
     ['\\cos\\left(2x^{2}\\right)', 'cos(2x<sup>2</sup>)'],
     ['x^{10}', 'x<sup>10</sup>'],
+    ['A=\\begin{bmatrix}1&2\\\\ 3&-4\\end{bmatrix}', 'A=[1, 2; 3, −4]'],
     ['x^{-1}', 'x<sup>−1</sup>'],
     ['e^{x}', 'e<sup>x</sup>'],
     ['e^{2x}', 'e<sup>2x</sup>'],

@@ -7,9 +7,10 @@ import {
   type MathJsonExpression,
 } from '@cortex-js/compute-engine';
 import { extendEngine, solveStatus } from './engineFunctions';
-import type { Failed } from './giac/solve';
 import { exactForm } from './exactForm';
+import { inRows, matrixColumns, matrixEntries, matrixFailure, matrixLatex, matrixMisuse } from './matrices';
 import type { AnswerModes, NumberSystem } from './modes';
+import type { FailureReason } from './rows';
 import { isStillTyping, toComputeEngineLatex } from './inputLatex';
 import { remembered } from './remembered';
 
@@ -59,21 +60,37 @@ export type Value = MathJsonExpression;
 /** Values to substitute, keyed by the CE's symbol name (`a`, `x_1`, `ans`). */
 export type Variables = Record<string, Value>;
 
+// Letters the CE has functions of its own for (a derivative, a decimal), which
+// a row can still give a value: it takes the letter's place (parseWith).
+const ENGINE_LETTERS = ['D', 'N'];
+
 /** The symbol `latex` names, if it is free to define: `x_{1}` → `x_1`, but not `e` or `\pi`. */
 export const symbolName = remembered((latex: string): string | null => {
   const expr = getCE().parse(latex);
-  return isSymbol(expr) && expr.unknowns.includes(expr.symbol) ? expr.symbol : null;
+  if (!isSymbol(expr)) return null;
+  return expr.unknowns.includes(expr.symbol) || ENGINE_LETTERS.includes(expr.symbol) ? expr.symbol : null;
 });
 
 /** The CE's names for the variables `latex` uses, `ans` included; none if it can't be read (yet). */
 export const unknownsOf = remembered((latex: string): readonly string[] => {
   try {
+    // Read raw, as whether det(AB) is valid depends on what A and B are.
+    if (isStillTyping(latex) || !parse(latex, { form: 'raw' }).isValid) return [];
     const expr = parse(latex);
-    return !isStillTyping(latex) && expr.isValid ? expr.unknowns : [];
+    const engineLetters = ENGINE_LETTERS.filter((letter) => expr.symbols.includes(letter));
+    return [...new Set([...expr.unknowns, ...engineLetters, ...calledLetters(expr)])];
   } catch {
     return [];
   }
 });
+
+// The CE reads a letter before a parenthesis as a function, a(b+c) as a of b+c,
+// until it knows the letter has a value (parseWith).
+function calledLetters(expr: Expression): string[] {
+  if (!isFunction(expr)) return [];
+  const letter = /^[a-zA-Z](?:_|$)/.test(expr.operator) ? [expr.operator] : [];
+  return [...letter, ...expr.ops.flatMap(calledLetters)];
+}
 
 // Compute Engine serializes some constants with its own commands, which KaTeX
 // rejects. The space keeps a preceding command intact (`\pi e`, not `\pie`).
@@ -95,14 +112,29 @@ function parse(latex: string, options?: { form: 'raw' }): Expression {
   return getCE().parse(toComputeEngineLatex(latex), options);
 }
 
+// `latex` with the variables' values in it. The CE is told what each stands for
+// before it reads the row: it would take A and B for numbers, and put BA in
+// order as AB, or read A^{-1} as 1/A, both wrong for matrices.
+function parseWith(latex: string, variables: Variables): Expression {
+  const ce = getCE();
+  const values = Object.fromEntries(Object.entries(variables).map(([name, value]) => [name, ce.box(value)]));
+  ce.pushScope();
+  try {
+    for (const [name, value] of Object.entries(values)) ce.declare(name, { type: value.type });
+    return parse(latex).subs(values);
+  } finally {
+    ce.popScope();
+  }
+}
+
 // Unreadable `latex` that a number at the end would make readable is only
 // unfinished: `2+`, `x=`. Empty slots are isStillTyping's to catch.
-function readableOnceFinished(latex: string): boolean {
-  return parse(`${latex}1`).isValid;
+function readableOnceFinished(latex: string, variables: Variables): boolean {
+  return parseWith(`${latex}1`, variables).isValid;
 }
 
 /** What evaluating an expression can give: see evaluateLatex. */
-export type Answer = Evaluation | Failed | 'Undefined' | 'Unfinished' | 'Pending' | null;
+export type Answer = Evaluation | { failed: FailureReason } | 'Undefined' | 'Unfinished' | 'Pending' | null;
 
 /** Evaluates `latex`, with the values of the variables it may use. */
 export type Evaluate = (latex: string, modes: AnswerModes, variables: Variables) => Answer;
@@ -117,9 +149,10 @@ const isTimeout = (error: unknown) => error instanceof CancellationError && erro
  * value (1/0), or none in the number system it is evaluated in (√−1);
  * 'Unfinished' for one still being typed (`2+`, `x^{ }`, `\operatorname{nCr}`
  * without its arguments: see isStillTyping); and null for one no further
- * typing could make readable (`2+*3`, `2)`) or a function that failed. 'Pending' is a solve still waiting for Giac: evaluate again
- * once it answers (subscribeToGiac). `{ failed }` is a solve that found no
- * roots, and why.
+ * typing could make readable (`2+*3`, `2)`) or a
+ * function that failed. 'Pending' is a solve still waiting for Giac: evaluate
+ * again once it answers (subscribeToGiac). `{ failed }` is why a solve found no
+ * roots, or a matrix can't be worked out.
  */
 export function evaluateLatex(latex: string, modes: AnswerModes, variables?: Variables): Answer;
 /**
@@ -194,6 +227,45 @@ function complexLatex(a: string, b: string): string {
   return toKatexLatex(a === '0' ? imaginary : `${a}${sign}${imaginary}`);
 }
 
+/**
+ * The answer for several numbers, laid out by `layOut`; null if they aren't all
+ * numbers. Each is approximated on its own, as a solve's variable counts as an
+ * unknown of the row.
+ */
+function entriesAnswer(
+  entries: readonly Expression[],
+  numbers: NumberSystem,
+  layOut: (forms: string[]) => string,
+  valueOf: (values: Value[]) => Value | null,
+): Answer {
+  const items = entries.map((entry) => numberForms(entry, entry.N())).filter((item) => item !== null);
+  if (items.length < entries.length) return null;
+  if (numbers === 'REAL' && !items.every((item) => item.isReal)) return 'Undefined';
+  return {
+    display: layOut(items.map((item) => item.decimal)),
+    exact: items.some((item) => item.exact) ? layOut(items.map((item) => item.exact ?? item.decimal)) : null,
+    value: valueOf(items.map((item) => item.value)),
+  };
+}
+
+/** A list, such as solve's roots: [2, −2]. No other row can use it. */
+function listAnswer(items: readonly Expression[], numbers: NumberSystem): Answer {
+  return entriesAnswer(items, numbers, (forms) => `\\left[${forms.join(',\\ ')}\\right]`, () => null);
+}
+
+function matrixAnswer(matrix: Expression, columns: number, numbers: NumberSystem): Answer {
+  const entries = matrixEntries(matrix);
+  const layOut = (forms: string[]) => matrixLatex(inRows(forms, columns));
+  const answer = entriesAnswer(entries, numbers, layOut, (values) => [
+    'List',
+    ...inRows(values, columns).map((row): Value => ['List', ...row]),
+  ]);
+  if (answer) return answer;
+  // An entry in letters (2x) shows as it is; one with no value (1/0) leaves none to the matrix.
+  if (!matrix.unknowns.length) return 'Undefined';
+  return { display: layOut(entries.map((entry) => toKatexLatex(entry.latex))), exact: null, value: null };
+}
+
 function compute(latex: string, { angle, numbers }: AnswerModes, variables: Variables, limits: Limits | null): Answer {
   if (isStillTyping(latex)) return 'Unfinished';
   const ce = getCE();
@@ -201,10 +273,10 @@ function compute(latex: string, { angle, numbers }: AnswerModes, variables: Vari
   ce.angularUnit = angle === 'DEG' ? 'deg' : 'rad';
   numberSystem = numbers;
 
-  let expr = parse(latex);
-  if (!expr.isValid) return readableOnceFinished(latex) ? 'Unfinished' : null;
-  const known = Object.keys(variables).filter((name) => expr.unknowns.includes(name));
-  if (known.length) expr = expr.subs(Object.fromEntries(known.map((name) => [name, ce.box(variables[name])])));
+  const expr = parseWith(latex, variables);
+  const misused = matrixMisuse(expr);
+  if (misused) return { failed: misused };
+  if (!expr.isValid) return readableOnceFinished(latex, variables) ? 'Unfinished' : null;
 
   // The CE evaluates exactly (1/2 + 1/3 is 5/6); a closed result is also
   // approximated. A symbolic one stays exact: N() would show √(2x) as 1.414√x.
@@ -213,22 +285,15 @@ function compute(latex: string, { angle, numbers }: AnswerModes, variables: Vari
   const solve = solveStatus(exact.errors);
   if (solve === 'pending') return 'Pending';
   if (solve) return { failed: solve };
+  const failed = matrixFailure(exact);
+  if (failed) return { failed };
   // Any other function that failed.
   if (!exact.isValid) return null;
 
-  // A list of numbers, such as solve's roots: [2, −2]. (Not approximated
-  // whole: a solve's variable counts as an unknown of the row.)
   if (isFunction(exact) && exact.operator === 'List') {
-    const items = exact.ops.map((item) => numberForms(item, item.N())).filter((item) => item !== null);
-    if (items.length === exact.ops.length) {
-      if (numbers === 'REAL' && !items.every((item) => item.isReal)) return 'Undefined';
-      const list = (forms: string[]) => `\\left[${forms.join(',\\ ')}\\right]`;
-      return {
-        display: list(items.map((item) => item.decimal)),
-        exact: items.some((item) => item.exact) ? list(items.map((item) => item.exact ?? item.decimal)) : null,
-        value: null,
-      };
-    }
+    const columns = matrixColumns(exact);
+    const answer = columns ? matrixAnswer(exact, columns, numbers) : listAnswer(exact.ops, numbers);
+    if (answer) return answer;
   }
 
   const result = expr.unknowns.length ? exact : exact.N();

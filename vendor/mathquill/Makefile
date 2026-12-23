@@ -56,6 +56,7 @@ SOURCES_FULL = \
   $(SRC_DIR)/commands/math/delimiterGlyphs.ts \
   $(SRC_DIR)/commands/math/stretchySymbols.ts \
   $(SRC_DIR)/commands/math/commands.ts \
+  $(SRC_DIR)/commands/math/matrix.ts \
   $(SRC_DIR)/commands/math/LatexCommandInput.ts \
   $(SRC_DIR)/services/cursorContext.ts \
   $(SRC_DIR)/services/derivative.ts
