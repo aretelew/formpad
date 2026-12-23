@@ -151,6 +151,35 @@ describe('a letter the engine has a function for', () => {
   });
 });
 
+describe('^T', () => {
+  const rows = (...latex: string[]) =>
+    evaluateRows([...GIVEN, ...latex].map((row, id) => ({ id, latex: row, committed: true })), DECIMAL).map((row) => row.result);
+
+  it.each([
+    ['2^{T}', '8'],
+    ['k^{T}', '27'],
+    ['\\left(k+1\\right)^{T}', '64'],
+    ['2^{T}W^{T}', m('8,32;16,40;24,48')],
+    ['\\left(A+B\\right)^{T}', m('1,4;3,4')],
+    ['\\int_{0}^{T}xdx', '4.5'],
+  ])('is a power of anything but a matrix: %s', (latex, expected) => {
+    expect(rows('T=3', latex).at(-1)).toBe(expected);
+  });
+
+  it('is a power without a value for T', () => {
+    expect(result('k^{T}')).toBe('3^{T}');
+  });
+
+  it('is a transpose in the rows that T is worked out from', () => {
+    expect(rows('T=W^{T}').at(-1)).toBe(m('1,4;2,5;3,6'));
+    expect(rows('T=\\det\\left(M\\right)', 'M=A^{T}').slice(-2)).toEqual(['-2', m('1,3;2,4')]);
+  });
+
+  it('can’t be a power of a matrix', () => {
+    expect(rows('T=A', '2^{T}').at(-1)).toBe('error');
+  });
+});
+
 describe('a letter before a parenthesis', () => {
   it('multiplies when it has a value', () => {
     expect(result('k\\left(2+3\\right)')).toBe('15');

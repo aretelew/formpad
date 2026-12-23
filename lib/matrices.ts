@@ -15,7 +15,8 @@ import { isFunction, isString, type Expression } from '@cortex-js/compute-engine
 export const MATRIX_FAILURES = ['sizes', 'not-square', 'no-inverse', 'not-for-matrices'] as const;
 export type MatrixFailure = (typeof MATRIX_FAILURES)[number];
 
-const isMatrix = (expr: Expression) => expr.type.matches('matrix');
+/** Whether an expression is a matrix, as far as its type is known. */
+export const isMatrix = (expr: Expression) => expr.type.matches('matrix');
 const always = () => true;
 
 // The operations that take a matrix, and for which operands.

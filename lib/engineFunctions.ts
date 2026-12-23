@@ -4,6 +4,7 @@ import { isExpression, isFunction, isString, isSymbol, type ComputeEngine, type 
 import { DESMOS_FUNCTIONS, LIST_PARAMS } from './desmosFunctions';
 import { askGiac } from './giac/client';
 import { hasDecimal } from './exactForm';
+import { isMatrix } from './matrices';
 import type { NumberSystem } from './modes';
 import { byValue, readSolution, rootExpression, solveCommands, SOLVE_FAILURES, type Complex, type SolveFailure, type Solution } from './giac/solve';
 
@@ -82,6 +83,22 @@ export function extendEngine(ce: ComputeEngine, numbers: () => NumberSystem): vo
   ce.declare('total', {
     signature: `(${LIST_PARAMS}) -> number`,
     evaluate: (args: readonly Expression[]) => ce.function('Add', spreadLists(args)).evaluate(),
+  });
+
+  // The CE reads any ^T as a transpose. Only a matrix has one: of anything else
+  // it is a power, 2^T. Which it is shows once the operand's type is known.
+  const transpose = ce.lookupDefinition('Transpose');
+  if (!transpose || !('operator' in transpose)) throw new Error('The Compute Engine has no Transpose to extend.');
+  const { type, evaluate } = transpose.operator;
+  ce.declare('Transpose', {
+    signature: '(value) -> value',
+    type,
+    evaluate,
+    canonical: ([operand]) => {
+      const base = operand.canonical;
+      // _fn, as ce.function would come back here to make it canonical.
+      return isMatrix(base) ? ce._fn('Transpose', [base]) : ce.function('Power', [base, ce.symbol('T')]);
+    },
   });
 
   // τ = 2π.
