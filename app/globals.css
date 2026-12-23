@@ -122,9 +122,23 @@ body {
 }
 
 /* Empty block placeholders — MathQuill defaults to a translucent black.
-   Only style nested empty slots (e.g. fraction denominator), not the root block. */
+   Only style nested empty slots (e.g. fraction denominator), not the root block.
+   The outline makes a slot stand out (about 4:1 on the background). It and the
+   fill are drawn as backgrounds, smaller than the slot, so they keep clear of the
+   operator's lines without moving the math: 1px at the sides, as limits are
+   narrow, and 2px above and below. */
 .mq-math-mode .mq-empty:not(.mq-root-block) {
-  background: var(--secondary);
+  --slot-fill: color-mix(in srgb, var(--foreground) 12%, var(--background));
+  --slot-outline: color-mix(in srgb, var(--foreground) 45%, var(--background));
+  --slot-height: calc(100% - var(--slot-padding, 0px));
+  background:
+    linear-gradient(var(--slot-fill) 0 0) center top 3px / calc(100% - 4px) calc(var(--slot-height) - 6px) no-repeat,
+    linear-gradient(var(--slot-outline) 0 0) center top 2px / calc(100% - 2px) calc(var(--slot-height) - 4px) no-repeat;
+}
+/* MathQuill pads a denominator 0.1em above and below, but not a numerator. Left
+   out of the slot's height, so a fraction's two slots match. */
+.mq-math-mode .mq-denominator.mq-empty {
+  --slot-padding: 0.2em;
 }
 
 @theme inline {
