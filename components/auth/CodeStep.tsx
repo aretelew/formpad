@@ -74,7 +74,7 @@ export default function CodeStep({ signingUp, email, firstSent, onBack, onVerifi
           aria-label="Code from the email" aria-invalid={wrong} value={code} readOnly={busy} onChange={(next) => void enter(next)}
           containerClassName={cn('flex justify-center', busy && 'opacity-50', problems.shake('code'))}
           render={({ slots }) => slots.map((slot, i) => (
-            <div key={i} className={cn('relative flex size-11 items-center justify-center border-y border-r border-input bg-input/30 text-lg',
+            <div key={i} className={cn('relative flex size-11 items-center justify-center border-y border-r border-input bg-field text-lg',
               // By number: OTPInput puts its input after the boxes, so none of them is the :last-child.
               i === 0 && 'rounded-l-lg border-l', i === slots.length - 1 && 'rounded-r-lg',
               wrong && 'border-destructive',

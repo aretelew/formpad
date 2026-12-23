@@ -168,7 +168,7 @@ var[data-lit] + var[data-lit] {
    narrow, and 2px above and below. */
 .mq-math-mode {
   --slot-fill: color-mix(in srgb, var(--foreground) 12%, var(--background));
-  --slot-outline: color-mix(in srgb, var(--foreground) 45%, var(--background));
+  --slot-outline: color-mix(in srgb, var(--foreground) var(--slot-contrast), var(--background));
 }
 .mq-math-mode .mq-empty:not(.mq-root-block) {
   --slot-height: calc(100% - var(--slot-padding, 0px));
@@ -214,6 +214,15 @@ var[data-lit] + var[data-lit] {
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-warning: var(--warning);
+  --color-scrim: var(--scrim);
+  --color-field: var(--field);
+  --color-mode-off: var(--mode-off);
+  --color-account-menu: var(--account-menu);
+  --color-sidebar-label: var(--sidebar-label);
+  --color-key-hover: var(--key-hover);
+  --color-key-strong: var(--key-strong);
+  --color-key-strong-hover: var(--key-strong-hover);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -238,41 +247,68 @@ var[data-lit] + var[data-lit] {
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Light: the dark palette below turned over, cool near-whites. The sheet, its
+   rows and the keypad's tray are one white surface; the keys and the sidebar
+   step down from it. The blue is a shade deeper than the logo's, so that white
+   reads on it and it reads on white (4.5:1), as the grays do on the keys. */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #1a1a1e;
+  --card: #ffffff;
+  --card-foreground: #1a1a1e;
+  --popover: #ffffff;
+  --popover-foreground: #1a1a1e;
   /* Signature help (components/SignatureHelp.tsx): its card. */
-  --hint: oklch(0.97 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --hint: #ffffff;
+  --hint-shadow: rgb(0 0 0 / 0.2);
+  /* The account's menu (components/AccountPill.tsx). */
+  --account-menu: #ffffff;
+  --primary: #1a67e8;
+  --primary-foreground: #ffffff;
+  --secondary: #eeeef2;
+  --secondary-foreground: #1a1a1e;
+  /* The keypad (components/Keypad.tsx): a key under the mouse, and the darker
+     ones, digits and ⌫, with theirs. The rest are --secondary. */
+  --key-hover: #e4e4ea;
+  --key-strong: #e0e0e7;
+  --key-strong-hover: #d5d5de;
+  /* How bright a key stays while pressed. */
+  --key-pressed: 90%;
+  /* A setting's other options, in the keypad's bar (components/EdgeBar.tsx). */
+  --mode-off: color-mix(in oklab, var(--muted-foreground) 75%, transparent);
+  /* How strongly an empty slot in the math is outlined. */
+  --slot-contrast: 55%;
+  /* Over the page, behind a dialog or the drawer. */
+  --scrim: rgb(0 0 0 / 0.25);
+  /* What is typed into, on the pages about signing in. */
+  --field: transparent;
+  --muted: #eeeef2;
+  --muted-foreground: #63636c;
+  --accent: #e8e8ed;
+  --accent-foreground: #1a1a1e;
+  --destructive: #c9252d;
+  /* Something that needs looking at, such as sheets that aren't saved. */
+  --warning: #a84d08;
+  --border: #e3e3e8;
+  --input: #d3d3da;
+  --ring: #1a67e8;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: #f8f8fa;
+  --sidebar-foreground: #1a1a1e;
+  --sidebar-primary: #1a67e8;
+  --sidebar-primary-foreground: #ffffff;
+  /* A sheet in the list under the mouse, and the days the list is grouped by. */
+  --sidebar-accent: #f2f2f5;
+  --sidebar-label: var(--muted-foreground);
+  --sidebar-accent-foreground: #1a1a1e;
+  --sidebar-border: #e3e3e8;
+  --sidebar-ring: #1a67e8;
 }
 
 .dark {
@@ -288,15 +324,26 @@ var[data-lit] + var[data-lit] {
   --popover: #252525;
   --popover-foreground: #eeeeee;
   --hint: #222222;
+  --hint-shadow: rgb(0 0 0 / 0.6);
+  --account-menu: #1f1f23;
   --primary: #2b7fff;
   --primary-foreground: #ffffff;
   --secondary: #232328;
   --secondary-foreground: #eeeeee;
+  --key-hover: color-mix(in srgb, var(--secondary) 70%, transparent);
+  --key-strong: color-mix(in oklab, var(--muted-foreground) 15%, transparent);
+  --key-strong-hover: color-mix(in oklab, var(--muted-foreground) 25%, transparent);
+  --key-pressed: 75%;
+  --mode-off: color-mix(in oklab, var(--muted-foreground) 50%, transparent);
+  --slot-contrast: 45%;
+  --scrim: rgb(0 0 0 / 0.5);
+  --field: color-mix(in oklab, var(--input) 30%, transparent);
   --muted: #2f2f2f;
   --muted-foreground: #999999;
   --accent: #2f2f2f;
   --accent-foreground: #eeeeee;
   --destructive: oklch(0.704 0.191 22.216);
+  --warning: oklch(0.828 0.189 84.429);
   --border: #25252a;
   --input: #333333;
   --ring: #2b7fff;
@@ -309,7 +356,8 @@ var[data-lit] + var[data-lit] {
   --sidebar-foreground: #eeeeee;
   --sidebar-primary: #2b7fff;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #2f2f2f;
+  --sidebar-accent: #222222;
+  --sidebar-label: color-mix(in oklab, var(--muted-foreground) 70%, transparent);
   --sidebar-accent-foreground: #eeeeee;
   --sidebar-border: #25252a;
   --sidebar-ring: #2b7fff;

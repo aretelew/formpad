@@ -4,6 +4,8 @@ import { Geist } from "next/font/google";
 import localFont from "next/font/local";
 import { cn } from "@/lib/utils";
 import { MARK_PINNED_SCRIPT } from "@/lib/pinnedSidebar";
+import { MARK_THEME_SCRIPT } from "@/lib/theme";
+import ThemeKeeper from "@/components/ThemeKeeper";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
@@ -33,12 +35,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    // The script below may mark <html> before React sees it.
-    <html lang="en" suppressHydrationWarning className={cn("dark font-sans antialiased", geist.variable, jetbrainsMono.variable)}>
+    // The scripts below mark <html> before React sees it.
+    <html lang="en" suppressHydrationWarning className={cn("font-sans antialiased", geist.variable, jetbrainsMono.variable)}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: MARK_PINNED_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: MARK_THEME_SCRIPT + MARK_PINNED_SCRIPT }} />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <ThemeKeeper />
+      </body>
     </html>
   );
 }

@@ -24,7 +24,7 @@ export function SidebarPanel({ sidebar, children }: { sidebar: Sidebar; children
       </aside>
       {sidebar.mode === 'overlay' && (
         <div ref={sidebar.scrimRef} onClick={() => sidebar.closeDrawer()} aria-hidden style={sidebar.fadeStyle}
-          className={cn('fixed inset-0 z-10 bg-black/50', sidebar.scrimClass)} />
+          className={cn('fixed inset-0 z-10 bg-scrim', sidebar.scrimClass)} />
       )}
     </>
   );

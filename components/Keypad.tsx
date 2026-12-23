@@ -61,11 +61,11 @@ function typedText(mf: FieldHandle | null | undefined, text: string) {
 // ── Key button ───────────────────────────────────────────────────────────────
 
 const KEY =
-  'flex items-center justify-center rounded font-math text-base select-none cursor-pointer h-11 active:brightness-75';
+  'flex items-center justify-center rounded font-math text-base select-none cursor-pointer h-11 active:brightness-(--key-pressed)';
 const KEY_VARIANTS: Record<Variant, string> = {
-  fn:   'bg-secondary text-foreground hover:bg-secondary/70',
-  op:   'bg-secondary text-foreground hover:bg-secondary/70',
-  dark: 'bg-muted-foreground/15 text-foreground hover:bg-muted-foreground/25',
+  fn:   'bg-secondary text-foreground hover:bg-key-hover',
+  op:   'bg-secondary text-foreground hover:bg-key-hover',
+  dark: 'bg-key-strong text-foreground hover:bg-key-strong-hover',
   blue: 'bg-primary text-primary-foreground hover:bg-primary/85 font-semibold',
 };
 

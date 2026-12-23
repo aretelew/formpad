@@ -77,7 +77,7 @@ function SignedIn({ userId, email }: { userId: string; email: string }) {
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner side="top" align="start" sideOffset={6} className="z-40">
-            <Menu.Popup className="w-[var(--anchor-width)] rounded-md border border-white/10 bg-[#1f1f23] p-1 text-sm shadow-xl outline-none">
+            <Menu.Popup className="w-[var(--anchor-width)] rounded-md border border-foreground/10 bg-account-menu p-1 text-sm shadow-xl outline-none">
               <AccountMenu status={status} plan={plan}
                 leaving={leaving} onSignOut={() => void leave(false)} />
             </Menu.Popup>
