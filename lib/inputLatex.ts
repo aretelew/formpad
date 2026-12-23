@@ -15,7 +15,7 @@ const REWRITES: [RegExp, string][] = [
   [/\\int_\{\s*\}\^\{\s*\}/g, '\\int '],
   // The CE's name for a matrix's trace.
   [/\\operatorname\{trace\}/g, '\\operatorname{tr}'],
-  // The keypad writes lim as the letters "lim".
+  // Sheets saved before lim was a function name have it as the letters "lim".
   [/(^|[^\\a-zA-Z])lim_/g, '$1\\lim_'],
 ];
 

@@ -18,5 +18,8 @@ export const TYPED_FUNCTIONS = [
   ...['ln', 'log', 'exp', 'abs', 'sign', 'median', 'total', 'var'],
 ];
 
-/** Words that become a function name, for MathQuill's autoOperatorNames. */
-export const AUTO_OPERATOR_NAMES = [...TYPED_FUNCTIONS, 'ans', functionOperatorNames].join(' ');
+/**
+ * Words that become a function name, for MathQuill's autoOperatorNames. It
+ * looks for `lim` by that name, to keep it out of a fraction typed after it.
+ */
+export const AUTO_OPERATOR_NAMES = [...TYPED_FUNCTIONS, 'lim', 'ans', functionOperatorNames].join(' ');

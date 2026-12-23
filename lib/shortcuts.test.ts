@@ -25,6 +25,7 @@ describe('typed functions', () => {
     const names = AUTO_OPERATOR_NAMES.split(' ');
     expect(TYPED_FUNCTIONS.every((f) => names.includes(f))).toBe(true);
     expect(names).toContain('ans');
+    expect(names).toContain('lim');
     expect(names).toContain('nCr');
   });
 });
