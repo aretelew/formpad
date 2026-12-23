@@ -1,4 +1,5 @@
-// Which exact results are worth showing in place of a decimal.
+// Which exact results are worth showing in place of a decimal, and which are
+// worth keeping for the rows that use them.
 
 import type { Expression, MathJsonExpression } from '@cortex-js/compute-engine';
 
@@ -27,6 +28,35 @@ export function exactForm(value: Expression): string | null {
   if (leaves === null || leaves > MAX_LEAVES) return null;
   // The CE groups digits (1\,000); the calculator's numbers never are.
   return value.latex.replace(/(\d)\\,(?=\d)/g, '$1');
+}
+
+// Functions a kept value may have as well: quick to work out again, unlike an
+// integral or a sum, which each row using it would do over.
+const FUNCTIONS = new Set([
+  'Ln', 'Log', 'Complex',
+  'Sin', 'Cos', 'Tan', 'Sec', 'Csc', 'Cot', 'Arcsin', 'Arccos', 'Arctan', 'Arcsec', 'Arccsc', 'Arccot',
+  'Sinh', 'Cosh', 'Tanh', 'Sech', 'Csch', 'Coth', 'Arsinh', 'Arcosh', 'Artanh', 'Arsech', 'Arcsch', 'Arcoth',
+]);
+
+// So that a value built on the row above's, row after row, doesn't grow for ever.
+const MAX_KEPT_LENGTH = 200;
+
+/**
+ * Whether a variable can stand for `value` itself, though it has no exact form
+ * worth showing: 8^(1/2^50) is 1 to the digits a decimal has, but its 2^50th
+ * power is 8. A fraction can't: one too long to show gets longer with each
+ * term of a sum it is in, for seconds.
+ */
+export function canKeepExact(value: Expression): boolean {
+  const json = value.json;
+  return Array.isArray(json) && json[0] !== 'Rational' && isClosedForm(json) && JSON.stringify(json).length <= MAX_KEPT_LENGTH;
+}
+
+function isClosedForm(json: MathJsonExpression): boolean {
+  if (typeof json === 'string') return CONSTANTS.has(json);
+  if (!Array.isArray(json)) return !hasDecimal(json);
+  const [op, ...args] = json as [string, ...MathJsonExpression[]];
+  return (OPERATORS.has(op) || FUNCTIONS.has(op)) && args.every(isClosedForm);
 }
 
 /** Whether `json` holds a decimal (0.5, 1e-7): what is typed with one is shown in decimals. */

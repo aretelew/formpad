@@ -22,6 +22,26 @@ describe('evaluateRows in exact mode', () => {
     expect(exactResults('\\frac{1}{3}', '\\operatorname{ans}+\\frac{1}{6}')).toEqual(['0.3333333333', '\\frac{1}{2}']);
     expect(exactResults('a=\\sqrt{2}', 'a\\cdot a', 'a+1')).toEqual(['1.414213562', '2', '1+\\sqrt{2}']);
   });
+
+  it('keeps ans and variables exact where their rows show decimals', () => {
+    const last = (...latex: string[]) => exactResults(...latex).at(-1);
+    // 8^(1/2^50) is 1.0000000000000018: too few digits to raise to the 2^50th again.
+    expect(exactResults('a=\\left(8^{\\frac{1}{2^{50}}}\\right)', 'a^{2^{50}}')).toEqual(['1', '8']);
+    expect(last('8^{\\frac{1}{2^{50}}}', '\\operatorname{ans}^{2^{50}}')).toBe('8');
+    expect(last('a=\\ln\\left(5\\right)', 'b=\\frac{a}{2^{60}}', 'e^{2^{60}b}')).toBe('5');
+    expect(last('a=\\arctan\\left(3\\right)', '\\tan\\left(a\\right)')).toBe('3');
+  });
+
+  it('works out a variable the same however many rows it is built up in', () => {
+    const row = '\\ln\\left(\\operatorname{ans}+3\\right)';
+    expect(exactResults('\\ln\\left(5\\right)', ...Array(40).fill(row)).at(-1)).toBe('1.505241496');
+  });
+
+  it('shows a variable in a formula as its own row does', () => {
+    expect(exactResults('a=\\ln\\left(5\\right)', 'ax')[1]).toMatch(/^1\.609.*x$/);
+    expect(exactResults('a=\\sqrt{2}', 'ax')[1]).toBe('\\sqrt{2}x');
+  });
+
   it('says which form a row with two shows, and switches only those rows', () => {
     const shows = (modes: Modes, switched: number[], ...latex: string[]) =>
       evaluateRows(rows(...latex), modes, new Set(switched)).map((r) => [r.result, r.showsExact]);

@@ -8,7 +8,7 @@ import {
 } from '@cortex-js/compute-engine';
 import { extendEngine, solveStatus } from './engineFunctions';
 import type { Failed } from './giac/solve';
-import { exactForm } from './exactForm';
+import { canKeepExact, exactForm } from './exactForm';
 import type { AnswerModes, NumberSystem } from './modes';
 import { isStillTyping, toComputeEngineLatex } from './inputLatex';
 import { remembered } from './remembered';
@@ -53,7 +53,7 @@ export type Evaluation = {
   value: Value | null;
 };
 
-/** A value `ans` or a variable stands for: exact (1/3, as MathJSON) where it has a simple exact form. */
+/** A value `ans` or a variable stands for: exact (1/3, ln 5, as MathJSON) where it can be, whether or not its row shows it so. */
 export type Value = MathJsonExpression;
 
 /** Values to substitute, keyed by the CE's symbol name (`a`, `x_1`, `ans`). */
@@ -167,7 +167,9 @@ function numberForms(exact: Expression, decimal: Expression): NumberForms | null
   const [re, im] = [decimal.re, decimal.im].map((part) => (Math.abs(part) < least ? 0 : part));
   if (im === 0) {
     const form = exactForm(exact);
-    return { decimal: formatNumber(re), exact: form && toKatexLatex(form), value: form ? exact.json : re, isReal: true };
+    // An imaginary part that is only rounding goes, rather than get in a later row's way.
+    const keep = form !== null || (decimal.im === 0 && canKeepExact(exact));
+    return { decimal: formatNumber(re), exact: form && toKatexLatex(form), value: keep ? exact.json : re, isReal: true };
   }
 
   // The imaginary part is the real part of z/i: asked for its Imaginary, the
@@ -182,9 +184,30 @@ function numberForms(exact: Expression, decimal: Expression): NumberForms | null
   return {
     decimal: complexLatex(formatNumber(re), formatNumber(im)),
     exact: isExact ? complexLatex(reForm ?? formatNumber(re), imForm ?? formatNumber(im)) : null,
-    value: isExact ? exact.json : ['Complex', re, im],
+    value: isExact || canKeepExact(exact) ? exact.json : ['Complex', re, im],
     isReal: false,
   };
+}
+
+/** `expr` with the values of the variables it uses. */
+function withValues(expr: Expression, variables: Variables): Expression {
+  const known = expr.unknowns.filter((name) => name in variables);
+  if (!known.length) return expr;
+  // With other letters left, the result is a formula, and shows its values as
+  // their own rows do: 1.609x for ax, not ln(5)x.
+  const isFormula = known.length < expr.unknowns.length;
+  const valueOf = (name: string) => {
+    const value = getCE().box(variables[name]);
+    return isFormula ? asShown(value) : value;
+  };
+  return expr.subs(Object.fromEntries(known.map((name) => [name, valueOf(name)])));
+}
+
+/** `value` exact only where it has an exact form to show, else rounded. */
+function asShown(value: Expression): Expression {
+  const decimal = value.N();
+  const isShownExact = numberForms(value, decimal)?.exact !== null;
+  return isShownExact ? value : getCE().box(['Complex', decimal.re, decimal.im]);
 }
 
 /** a+bi, from the LaTeX of a and b: 2i for 0 and 2, 3−i for 3 and −1. */
@@ -201,10 +224,9 @@ function compute(latex: string, { angle, numbers }: AnswerModes, variables: Vari
   ce.angularUnit = angle === 'DEG' ? 'deg' : 'rad';
   numberSystem = numbers;
 
-  let expr = parse(latex);
-  if (!expr.isValid) return readableOnceFinished(latex) ? 'Unfinished' : null;
-  const known = Object.keys(variables).filter((name) => expr.unknowns.includes(name));
-  if (known.length) expr = expr.subs(Object.fromEntries(known.map((name) => [name, ce.box(variables[name])])));
+  const parsed = parse(latex);
+  if (!parsed.isValid) return readableOnceFinished(latex) ? 'Unfinished' : null;
+  const expr = withValues(parsed, variables);
 
   // The CE evaluates exactly (1/2 + 1/3 is 5/6); a closed result is also
   // approximated. A symbolic one stays exact: N() would show √(2x) as 1.414√x.
