@@ -52,9 +52,6 @@ const STRETCHED = /\\(?:left|right)\s*(?=\\[lr](?:vert|floor|ceil)(?![a-zA-Z]))/
 const THOUSANDS = /(?<![\d.}])[1-9]\d{0,2}(?:\{,\}\d{3})+(?!\d)/g;
 const DECIMAL_COMMA = /(?<=\d)\{,\}(?=\d)/g;
 
-/** Wide space at an end or by a comma. Anywhere else it comes between two expressions. */
-const LOOSE_QUADS = /(?<=^|,)(?:\s|\\quad)+|(?:\s|\\quad)+(?=$|,)/g;
-
 function unwrap(latex: string): string {
   for (const wrapper of WRAPPERS) {
     const content = wrapper.exec(latex)?.[1];
@@ -65,7 +62,8 @@ function unwrap(latex: string): string {
 
 /**
  * The math in LaTeX copied from a document, for MathQuill. Commands it can't
- * read are left in. Null if there is none, or more than one expression.
+ * read are left in. Null if there is none, text around it, or more than one
+ * expression.
  */
 export function documentLatex(text: string): string | null {
   const latex = unwrap(text.trim())
@@ -74,7 +72,12 @@ export function documentLatex(text: string): string | null {
     // Reading a command at a time keeps \\ (a matrix's next row) whole.
     .replace(/\\([a-zA-Z]+|[^])/g, (command, name) => REWRITES.get(name) ?? command)
     .replace(THOUSANDS, (number) => number.replaceAll('{,}', ''))
-    .replace(DECIMAL_COMMA, '.')
-    .replace(LOOSE_QUADS, '');
-  return latex === '' || latex.includes('\\quad') ? null : latex;
+    .replace(DECIMAL_COMMA, '.');
+  // Math among text: $a$ and $b$.
+  if (/(?<!\\)\$/.test(latex)) return null;
+
+  // Wide space sets expressions apart, unless a comma already does.
+  const parts = latex.split('\\quad').map((part) => part.trim()).filter(Boolean);
+  const separate = parts.some((part, i) => i > 0 && !part.startsWith(',') && !parts[i - 1].endsWith(','));
+  return parts.length === 0 || separate ? null : parts.join('');
 }

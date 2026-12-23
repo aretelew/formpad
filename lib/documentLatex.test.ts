@@ -49,11 +49,12 @@ describe('documentLatex', () => {
     l`\bigcup x`,
     l`\foo{3}`,
     l`\leftarrow x`,
+    l`\$5`,
   ])('leaves %s as it is', (latex) => {
     expect(documentLatex(latex)).toBe(latex);
   });
 
-  it.each([l`x=2 \quad y=3`, l`3\qquad4`])('doesn’t run two expressions together: %s', (text) => {
+  it.each([l`x=2 \quad y=3`, l`3\qquad4`, '$a$ and $b$', '$x+1'])('doesn’t run expressions, or math and text, together: %s', (text) => {
     expect(documentLatex(text)).toBeNull();
   });
 
