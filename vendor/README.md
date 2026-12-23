@@ -77,6 +77,9 @@ upstream updates can be merged deliberately.
   operator, drawn at 200%, is set in weight 200 (JetBrains Mono ExtraLight, loaded by
   `app/layout.tsx`) so its strokes come out near the text's, and the lower limit gets
   `margin-top: 0.36em`, as its ink touched the operator's.
+- A log's base (`isFinishedLogBase` in `src/commands/math/commands.ts`): typing ( at the
+  end of the base in `log_2` leaves it and starts the argument, so `log_2(8)` types as
+  it reads. Upstream keeps the ( in the subscript.
 - Matrices (`src/commands/math/matrix.ts`, new, added to the Makefile's source lists;
   `.mq-matrix` in `src/css/math.less`): an editable grid in brackets, read from and
   written as `\begin{bmatrix}…\end{bmatrix}`, and `matrixSize()` and `setMatrixSize()`

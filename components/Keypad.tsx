@@ -113,6 +113,10 @@ function Sup({ children }: { children: React.ReactNode }) {
   return <sup className="text-[0.6em] leading-none">{children}</sup>;
 }
 
+function Sub({ children }: { children: React.ReactNode }) {
+  return <sub className="text-[0.6em] leading-none">{children}</sub>;
+}
+
 // ── Main component ───────────────────────────────────────────────────────────
 
 export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, onClearHistory, canClear, canUndo, canRedo, onUndo, onRedo }: Props) {
@@ -254,8 +258,9 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
 
       {/* Row 5 — utility + actions */}
       <div className="flex gap-1">
-        <Key className="flex-1" variant="fn"   label="∞"
-          onPress={() => write(mf(), '\\infty')} />
+        {/* Into the base; ( then starts the argument. */}
+        <Key className="flex-1" variant="fn" ariaLabel="log base n" label={<>log<Sub>n</Sub></>}
+          onPress={() => { write(mf(), '\\log_{}'); keystroke(mf(), 'Left'); }} />
         <Key className="flex-1" variant="fn"   label={<>10<Sup>x</Sup></>}
           onPress={() => { write(mf(), '10'); cmd(mf(), '^'); }} />
         {namedCallKey('nPr')}
@@ -384,9 +389,10 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
         {['solve', 'simplify', 'factor', 'expand'].map(namedCallKey)}
       </div>
 
-      {/* Row 3 — limit arrow, remainder, divisors & extremes */}
+      {/* Row 3 — limit arrow, infinity, remainder, divisors & extremes */}
       <div className="flex gap-1">
         <Key className="flex-1" variant="fn" label="→"  onPress={() => write(mf(), '\\to')} />
+        <Key className="flex-1" variant="fn" label="∞"  onPress={() => write(mf(), '\\infty')} />
         {['mod', 'gcd', 'lcm', 'min', 'max'].map(namedCallKey)}
       </div>
 
