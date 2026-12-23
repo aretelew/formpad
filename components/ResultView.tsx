@@ -5,6 +5,8 @@ import { Tooltip } from '@base-ui/react/tooltip';
 import Spinner from './Spinner';
 import StaticMath from './StaticMath';
 import { pressHandlers } from './press';
+import { FADE_OUT, useCutOff } from './useCutOff';
+import { cn } from '@/lib/utils';
 import type { RowResult } from '@/lib/rows';
 import type { FailureReason } from '@/lib/giac/solve';
 
@@ -48,8 +50,9 @@ export default function ResultView({
     ) : null;
   }
   return (
-    <span data-result className="relative flex shrink-0 items-center whitespace-nowrap">
-      <span className={`flex items-center gap-1.5 ${pending ? 'result-stale' : ''}`}>
+    // However long the result, the input keeps some of the row.
+    <span data-result className="relative flex max-w-[70%] shrink-0 items-center whitespace-nowrap">
+      <span className={`flex min-w-0 items-center gap-1.5 ${pending ? 'result-stale' : ''}`}>
         {shown.source === 'error' && shown.reason ? (
           <ExplainedError text={shown.result} reason={FAILURE_REASONS[shown.reason]} hidden={pending} style={style} />
         ) : shown.source === 'error' || shown.source === 'undefined' ? (
@@ -57,7 +60,7 @@ export default function ResultView({
             = {shown.result}
           </span>
         ) : (
-          <StaticMath latex={'= ' + shown.result} groupDigits className="math-font text-foreground" style={style} />
+          <MathResult latex={shown.result} style={style} />
         )}
         {shown.showsExact !== undefined && <FormSwitch exact={shown.showsExact} onSwitch={onSwitchForm} />}
       </span>
@@ -66,6 +69,16 @@ export default function ResultView({
           <Waiting style={style} />
         </span>
       )}
+    </span>
+  );
+}
+
+/** A result as math. One too long for its place (a list of complex roots) scrolls sideways. */
+function MathResult({ latex, style }: { latex: string; style: CSSProperties }) {
+  const { ref, cutOff } = useCutOff<HTMLSpanElement>(latex);
+  return (
+    <span ref={ref} className={cn('min-w-0 overflow-x-auto overflow-y-hidden [scrollbar-width:none]', cutOff && FADE_OUT)}>
+      <StaticMath latex={'= ' + latex} groupDigits className="math-font text-foreground" style={style} />
     </span>
   );
 }
