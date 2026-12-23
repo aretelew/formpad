@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { joinWords, leadingWord } from './words';
+import { findWords, joinWords, leadingWord } from './words';
 
 describe('leadingWord', () => {
   test('reads a function in a word as its letters', () => {
@@ -15,6 +15,14 @@ describe('leadingWord', () => {
       expect(leadingWord(latex)).toBeNull();
     }
   });
+});
+
+test('findWords is quick in a long run of letters', () => {
+  const letters = Array(4000).fill('a');
+  const start = performance.now();
+  expect(findWords(letters, new Set())).toEqual([]);
+  expect(findWords([...letters, ...'speed'], new Set(['speed']))).toHaveLength(1);
+  expect(performance.now() - start).toBeLessThan(500);
 });
 
 describe('joinWords', () => {

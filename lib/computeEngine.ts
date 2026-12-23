@@ -207,19 +207,24 @@ function preciseDecimal(expr: Expression): Expression {
   const workOut = (digits: number) => {
     const value = ce.function('N', [expr, digits]).evaluate();
     const parts = partsOf(value);
-    return { value, parts, size: sizeOf(parts) };
+    const size = sizeOf(parts);
+    // Too few digits may leave 0 of a tiny number (1−tanh 100), and ∞ of what is divided by it.
+    return { value, parts, size, isTelling: isFiniteNumber(parts) && !size.isZero() };
   };
-  let last = workOut(50);
+  const readings = [workOut(50)];
   for (const digits of [100, 500, 1000]) {
     const next = workOut(digits);
-    if (!isFiniteNumber(next.parts) || next.size.isZero()) return next.value;
-    // At 50 digits the rounding may happen to leave nothing.
-    const before = last.size.isZero() ? new BigDecimal('1e-50') : last.size;
-    if (next.size.lt(before.mul(1e-5))) return ce.Zero;
-    if (distance(next.parts, last.parts).lt(next.size.mul(SETTLED))) return next.value;
-    last = next;
+    // No number at all: a formula.
+    if (next.parts.re.isNaN()) return next.value;
+    const told = readings.findLast((reading) => reading.isTelling);
+    if (told && next.isTelling) {
+      if (next.size.lt(told.size.mul(1e-5))) return ce.Zero;
+      if (distance(next.parts, told.parts).lt(next.size.mul(SETTLED))) return next.value;
+    }
+    readings.push(next);
   }
-  return ce.NaN;
+  // Still 0, or ∞, near the end: one that tells after it may be rounding.
+  return readings.slice(-2).find((reading) => !reading.isTelling)?.value ?? ce.NaN;
 }
 
 /** The forms of a number, real or complex, from its exact value and its decimal one; null for anything else, or ∞. */

@@ -66,6 +66,11 @@ describe('kindsIn', () => {
     expect(greek(String.raw`\int_{0}^{1}\delta edx`, 'δ', 'e')).toEqual(['defined', 'constant']);
   });
 
+  test('leaves the variable of an integral after a d', () => {
+    const inSpeed = kindsIn(String.raw`\int_{0}^{2}speeddx`, new Set(['speed', 'x']));
+    expect(['speed', 'x'].map(inSpeed)).toEqual(['defined', null]);
+  });
+
   // These use the value: with x=3, d/dx x² is 6.
   test('marks the variable of a derivative or an integral without limits', () => {
     expect(kinds(String.raw`\frac{d}{dx}x^{2}`, 'x', 'd')).toEqual(['defined', null]);

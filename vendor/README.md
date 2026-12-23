@@ -93,7 +93,8 @@ upstream updates can be merged deliberately.
   `src/commands/math/basicSymbols.ts`) becomes the one there.
 - Derivatives (`src/services/derivative.ts`, new, added to the Makefile's source lists):
   dⁿ/dxⁿ keeps its two orders the same, Tab and the arrows go through its stops, and a
-  box shows where a missing variable goes. Called from `keystroke.ts` and `mouse.ts`.
+  box shows where a missing variable goes. Called from `keystroke.ts`, `mouse.ts` and
+  `src/commands/math/commands.ts` (`Fraction`).
 - `canRead(latex)` on an editable field (`src/publicapi.ts`, `src/mathquill.d.ts`):
   whether all of some LaTeX can be read, as writing it otherwise deletes the selection
   and writes nothing. `readLatex` in `src/services/latex.ts` holds the parse that

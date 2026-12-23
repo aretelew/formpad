@@ -34,7 +34,7 @@ function markNames(row: HTMLElement, latex: string, defined: ReadonlySet<string>
     });
   };
   const pieces = piecesOf(row);
-  for (const { letters } of pieces) mark(letters, letters.length === 1 ? nameAt(letters) : null);
+  for (const { text, letters } of pieces) mark(letters, text && letters.length === 1 ? nameAt(letters) : null);
   for (const { start, end } of findWords(pieces.map(({ text }) => text), wordsIn(defined))) {
     const letters = pieces.slice(start, end).flatMap((piece) => piece.letters);
     mark(letters, nameAt(letters));
@@ -44,7 +44,7 @@ function markNames(row: HTMLElement, latex: string, defined: ReadonlySet<string>
   }
 }
 
-/** The letters in a row, each on its own or with the others of a function's name; one with no text ends a run. */
+/** The letters in a row, each on its own or with the others of a function's name. One with no text, as for the letters of a name's subscript, ends a run. */
 function piecesOf(row: HTMLElement): { text: string | null; letters: HTMLElement[] }[] {
   const pieces: { text: string | null; letters: HTMLElement[] }[] = [];
   let previous: HTMLElement | null = null;
@@ -52,7 +52,8 @@ function piecesOf(row: HTMLElement): { text: string | null; letters: HTMLElement
     if (previous && nextOf(previous) !== letter) pieces.push({ text: null, letters: [] });
     const isFunction = letter.matches('.mq-operator-name');
     const last = pieces.at(-1);
-    if (isFunction && last?.letters.length && previous!.matches('.mq-operator-name:not(.mq-last)')) {
+    if (isInName(letter)) pieces.push({ text: null, letters: [letter] });
+    else if (isFunction && last?.letters.length && previous!.matches('.mq-operator-name:not(.mq-last)')) {
       last.text += letter.textContent;
       last.letters.push(letter);
     } else pieces.push({ text: letter.textContent, letters: [letter] });
@@ -61,9 +62,15 @@ function piecesOf(row: HTMLElement): { text: string | null; letters: HTMLElement
   return pieces;
 }
 
-/** The name `letters` are, with its subscript (`x_1`); null for those of a subscript. */
-function nameAt(letters: HTMLElement[]): string | null {
-  if (letters[0].matches('.mq-sub *')) return null;
+/** Whether `letter` is in the subscript of a name (`x_a`), and not under a function, ∫ or lim (`log_a`). */
+function isInName(letter: HTMLElement): boolean {
+  let before = letter.closest('.mq-sub')?.parentElement?.previousElementSibling;
+  if (before?.matches('.mq-cursor')) before = before.previousElementSibling;
+  return !!before?.matches('var:not(.mq-operator-name)');
+}
+
+/** The name `letters` are, with its subscript (`x_1`). */
+function nameAt(letters: HTMLElement[]): string {
   const name = letters.map((letter) => letter.textContent).join('');
   // With the cursor in it, a subscript also has a zero-width space.
   const subscript = subscriptOf(letters.at(-1)!)?.textContent?.replace(/\u200b/g, '');

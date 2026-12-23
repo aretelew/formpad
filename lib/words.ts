@@ -39,11 +39,12 @@ const asName = (word: string) => `\\mathit{${word}}`;
 
 /** Where `words` are in a row of letters and functions, spelled; null for anything between. The longest wins: speeds, not speed·s. */
 export function findWords(spelling: readonly (string | null)[], words: ReadonlySet<string>) {
+  const longestWord = Math.max(0, ...[...words].map((word) => word.length));
   const found: { word: string; start: number; end: number }[] = [];
   for (let start = 0; start < spelling.length; start = Math.max(start + 1, found.at(-1)?.end ?? 0)) {
     let spelled = '';
     let longest: (typeof found)[number] | null = null;
-    for (let i = start; spelling[i]; i++) {
+    for (let i = start; spelling[i] && spelled.length < longestWord; i++) {
       spelled += spelling[i];
       if (words.has(spelled)) longest = { word: spelled, start, end: i + 1 };
     }

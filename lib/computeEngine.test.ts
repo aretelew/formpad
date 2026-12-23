@@ -284,6 +284,14 @@ describe('evaluateLatex', () => {
     expect(rad('\\sin\\left(e^{100}\\right)')).toBe('0.1421981237');
   });
 
+  it.each([
+    ['1-\\tanh\\left(70\\right)', '3.16084012\\times10^{-61}'],
+    ['\\ln\\left(1-\\tanh\\left(100\\right)\\right)', '-199.3068528'],
+    ['\\frac{1}{1-\\tanh\\left(100\\right)}', '3.61298688\\times10^{86}'],
+  ])('works out %s, which is 0 or ∞ in few digits', (latex, display) => {
+    expect(rad(latex)).toBe(display);
+  });
+
   describe('a result that is 0 but for rounding', () => {
     it.each([
       '\\ln\\left(6\\right)-\\ln\\left(2\\right)-\\ln\\left(3\\right)',

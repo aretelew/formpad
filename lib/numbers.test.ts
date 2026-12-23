@@ -72,3 +72,17 @@ describe('isTooLarge', () => {
     (latex) => expect(isTooLarge(ce.parse(latex))).toBe(false),
   );
 });
+
+describe('shortenNumbers', () => {
+  const LONG = '194\\,207\\,916\\,858\\,072\\,401\\,073\\,330';
+  const SHORT = '1.94207917\\times10^{23}';
+  it.each([
+    [`\\frac{${LONG}^{x}}{y}`, `\\frac{\\left(${SHORT}\\right)^{x}}{y}`],
+    [`\\sqrt{${LONG}^{x}}`, `\\sqrt{\\left(${SHORT}\\right)^{x}}`],
+    [`{${LONG}}^{x}`, `\\left(${SHORT}\\right)^{x}`],
+    [`{x${LONG}}^{y}`, `{x${SHORT}}^{y}`],
+    [`x^{${LONG}}`, `x^{${SHORT}}`],
+  ])('keeps the braces of %s in pairs', (latex, short) => {
+    expect(shortenNumbers(latex)).toBe(short);
+  });
+});

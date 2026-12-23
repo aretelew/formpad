@@ -74,10 +74,12 @@ const MAX_WHOLE_DIGITS = 21;
  * show them: 1.94×10^953 x, not all 954 digits. The rest stay as they are.
  */
 export function shortenNumbers(latex: string): string {
-  return latex.replace(WRITTEN, (written, open: string, digits: string, exponent?: string, power?: string) => {
+  return latex.replace(WRITTEN, (written, open: string, digits: string, exponent?: string, power = '') => {
     if (exponent === undefined && ungrouped(digits).split('.')[0].length <= MAX_WHOLE_DIGITS) return written;
     const short = formatNumber(new BigDecimal(`${ungrouped(digits)}e${ungrouped(exponent ?? '0')}`));
-    return power ? `\\left(${short}\\right)^` : `${open}${short}`;
+    if (open && power === '}^') return `\\left(${short}\\right)^`;
+    // A brace with no other is around more than the number: \frac{10^{30}^x}{y}.
+    return power === '^' ? `${open}\\left(${short}\\right)^` : `${open}${short}${power}`;
   });
 }
 

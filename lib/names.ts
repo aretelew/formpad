@@ -62,7 +62,7 @@ const drawn = (name: string) =>
   name.replace('\\mathit', '').replace(/\\([a-zA-Z]+)/, (command, letter) => GREEK[letter] ?? command).replace(/[{}\s]/g, '');
 
 const INDEX = new RegExp(String.raw`\\(?:sum|prod)_\{(${NAME})\s*=|\\lim_\{(${NAME})\s*\\to`, 'g');
-const DIFFERENTIAL = new RegExp(String.raw`(?<!\\[a-zA-Z]*)d(${NAME})`, 'g'); // not the d of \cdot
+const DIFFERENTIAL = new RegExp(String.raw`(?<!\\[a-zA-Z]*)d(?=(${NAME}))`, 'g'); // not the d of \cdot
 // d/dx or d²/dx², but not d/2.
 const DERIVATIVE = /\\frac\{d(?:\^\{[^}]*\})?\}\{d./;
 

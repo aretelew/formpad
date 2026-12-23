@@ -146,6 +146,15 @@ describe('matrices', () => {
   });
 });
 
+describe('a power of a matrix', () => {
+  it.each([
+    ['2.0', 'not-for-matrices'],
+    ['1000001', 'too-large'],
+  ])('is not worked out for %s', (power, reason) => {
+    expect(last(`${m('1,2;3,4')}^{${power}}`)).toMatchObject({ result: 'error', reason });
+  });
+});
+
 describe('a letter the engine has a function for', () => {
   const D = `D=${m('1,2;3,4')}`;
   it.each([

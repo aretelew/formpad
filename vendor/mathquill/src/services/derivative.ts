@@ -5,8 +5,8 @@
 //   whichever one was typed in, as part of the same edit.
 // - Tab goes from the top order to the variable (after the d at the bottom),
 //   then to the bottom order, then out of the fraction; Shift-Tab goes back.
-// - Until it has a variable, a box shows where one goes, and that is where the
-//   arrows and a click in the bottom put the cursor. Anywhere else there, the
+// - Until it has a variable, a box shows where one goes, and that is where
+//   keys and a click in the bottom put the cursor. Anywhere else there, the
 //   variable would be typed where it doesn't belong: dⁿx, xdⁿ.
 //
 // Those need an order at the top and the bottom, and one d at the bottom: a
@@ -160,7 +160,7 @@ function crossWithoutVariable(cursor: Cursor, dir: 'up' | 'down') {
   return true;
 }
 
-/** After an arrow or a click put the cursor in the bottom of a derivative
+/** After a key or a click put the cursor in the bottom of a derivative
  *  without its variable: moves it to where the variable goes. */
 function seekMissingVariable(cursor: Cursor) {
   var d = derivativeOf(cursor.parent.parent);

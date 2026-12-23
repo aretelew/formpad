@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateLatex, type Variables } from './computeEngine';
 import { evaluateRows } from './evaluateRows';
+import { hasMisformedDerivative } from './derivativeForm';
 
 const evaluate = (latex: string, variables?: Variables) => evaluateLatex(latex, { angle: 'RAD', numbers: 'REAL' }, variables);
 
@@ -40,6 +41,12 @@ describe('a derivative', () => {
     ['\\frac{d_{1}^{2}}{dx^{2}}', '\\frac{d_1^2}{dx^2}'],
   ])('is not any fraction with a d: %s', (latex, display) => {
     expect(evaluate(latex)).toMatchObject({ display });
+  });
+
+  it('is quick to tell in a long denominator', () => {
+    const start = performance.now();
+    expect(hasMisformedDerivative(`\\frac{d}{${'dx   '.repeat(200)}2}`)).toBe(false);
+    expect(performance.now() - start).toBeLessThan(500);
   });
 
   it('is not one of a d with a value', () => {

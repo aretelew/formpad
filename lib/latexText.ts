@@ -8,6 +8,7 @@
 // readable ASCII math: (a+b)/(c+d), and a matrix to its size: [2×3]. Broken
 // LaTeX keeps what's readable.
 
+import { GREEK } from './greek';
 import { definitionIn } from './names';
 import { joinWords } from './words';
 
@@ -28,9 +29,7 @@ const VULGAR: Record<string, string> = {
 };
 
 const SYMBOLS: Record<string, string> = {
-  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε', zeta: 'ζ', eta: 'η',
-  theta: 'θ', vartheta: 'ϑ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π',
-  rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
+  ...GREEK, pi: 'π',
   Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
   infty: '∞', cdot: '·', times: '×', div: '÷', pm: '±', mp: '∓',
   le: '≤', leq: '≤', ge: '≥', geq: '≥', ne: '≠', neq: '≠', approx: '≈', equiv: '≡', sim: '∼', propto: '∝',

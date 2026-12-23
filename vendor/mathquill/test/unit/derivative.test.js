@@ -19,7 +19,7 @@ suite('formpad: derivatives', function () {
     assert.equal(mq.latex(), '\\frac{d^{5}}{d^{5}}');
   });
 
-  test('without a variable, the arrows lead to where it goes', function () {
+  test('without a variable, keys lead to where it goes', function () {
     [
       'Tab',
       'Right',
@@ -28,7 +28,13 @@ suite('formpad: derivatives', function () {
       'Tab Up Down',
       'Tab Tab Down',
       'Tab Tab Left Left',
-      'Tab Tab Tab Left'
+      'Tab Tab Tab Left',
+      'Tab Home',
+      'Tab End',
+      'Tab Ctrl-Left',
+      'Tab Ctrl-Right',
+      'Down Meta-Left',
+      'Right Right Right Backspace'
     ].forEach(function (keys) {
       nthDerivative().typedText('5').keystroke(keys).typedText('p');
       assert.equal(mq.latex(), '\\frac{d^{5}}{dp^{5}}', keys);

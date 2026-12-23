@@ -26,7 +26,7 @@ const OPERATIONS: Record<string, (operands: readonly Expression[]) => boolean> =
   Negate: always,
   Multiply: always,
   Divide: ([, denominator]) => !isMatrix(denominator),
-  Power: ([, exponent]) => Number.isInteger(exponent.re) && exponent.im === 0,
+  // A whole power, that is: the CE reads any other, and 2.0, as entry by entry.
   MatrixPower: always,
   Inverse: always,
   Transpose: always,
@@ -56,9 +56,12 @@ export function matrixMisuse(expr: Expression): MatrixFailure | null {
 }
 
 /** Why evaluating an expression with matrices failed, from its `result`; null if it didn't. */
-export function matrixFailure(result: Expression): MatrixFailure | null {
-  // The CE leaves the inverse of a singular matrix as it is.
-  return sizeFailure(result) ?? (result.has('Inverse') && !result.unknowns.length ? 'no-inverse' : null);
+export function matrixFailure(result: Expression): MatrixFailure | 'too-large' | null {
+  const size = sizeFailure(result);
+  if (size || result.unknowns.length) return size;
+  // The CE leaves the inverse of a singular matrix as it is, and a power past the millionth.
+  if (result.has('Inverse')) return 'no-inverse';
+  return result.has('MatrixPower') ? 'too-large' : null;
 }
 
 const operands = (expr: Expression) => (isFunction(expr) ? expr.ops : []);

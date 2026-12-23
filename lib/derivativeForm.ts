@@ -3,14 +3,15 @@
 // fraction of letters, in which d⁵ cancels, and in d²/dx³ goes by the top order
 // alone. Neither is likely what was meant.
 
-const ORDER = String.raw`(?:\^\{([^{}]*)\})?`;
+// Each part takes the spaces after it, so that there is one way to match them.
+const ORDER = String.raw`(?:\^\{([^{}]*)\}\s*)?`;
 const D = String.raw`(?:d|\\partial)\s*${ORDER}`;
-const VARIABLE = String.raw`\s*(?:[a-zA-Z]|\\[a-zA-Z]+)\s*(?:_\{[^{}]*\})?`;
+const VARIABLE = String.raw`(?:[a-zA-Z]|\\[a-zA-Z]+(?![a-zA-Z]))\s*(?:_\{[^{}]*\}\s*)?`;
 
 /** The d at the top, but not a variable's: d₁. */
 const TOP = new RegExp(`^${D}(?!_)`);
 /** dx², or one of those at the bottom of a mixed derivative: dy dx². */
-const DIFFERENTIAL = `${D}${VARIABLE}${ORDER}\\s*`;
+const DIFFERENTIAL = `${D}${VARIABLE}${ORDER}`;
 const BOTTOM = new RegExp(`^(?:${DIFFERENTIAL})+$`);
 
 function isMisformed(top: string, bottom: string): boolean {

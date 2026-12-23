@@ -326,6 +326,8 @@ ControllerBase.onNotify(function (cursor: Cursor, e: ControllerEvent) {
 class Controller_keystroke extends Controller_focusBlur {
   keystroke(key: string, evt?: KeyboardEvent) {
     this.cursor.parent.keystroke(key, evt, this.getControllerSelf());
+    // formpad: services/derivative.ts
+    if (!this.cursor.anticursor) seekMissingVariable(this.cursor);
   }
 
   escapeDir(dir: Direction, _key: string, e?: KeyboardEvent) {
@@ -365,7 +367,6 @@ class Controller_keystroke extends Controller_focusBlur {
       cursor.insDirOf(dir, cursor.selection.getEnd(dir));
     } else if (cursorDir) cursorDir.moveTowards(dir, cursor, updown);
     else cursor.parent.moveOutOf(dir, cursor, updown);
-    seekMissingVariable(cursor);
 
     return this.notify('move');
   }
@@ -440,7 +441,6 @@ class Controller_keystroke extends Controller_focusBlur {
         return undefined;
       });
     }
-    seekMissingVariable(cursor);
     return self;
   }
   deleteDir(dir: Direction) {
