@@ -3,6 +3,7 @@
 import { evaluateLatex } from '../computeEngine';
 import { operatorName } from '../functionHints';
 import { subscribeToGiac, warmUpGiac } from '../giac/client';
+import { DEFAULT_MODES } from '../modes';
 import type { Ready } from './lane';
 import type { FromQuick, ToQuick } from './messages';
 import { QuickEvaluator } from './quick';
@@ -49,5 +50,5 @@ self.onmessage = ({ data }: MessageEvent<ToQuick>) => {
 subscribeToGiac(schedule);
 
 // The first evaluation builds the engine: not while someone waits for a result.
-evaluateLatex('1', 'RAD');
+evaluateLatex('1', DEFAULT_MODES);
 post({ type: 'ready' });

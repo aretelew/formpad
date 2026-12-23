@@ -20,7 +20,7 @@ const NO_TIME = { exact: 0.001, decimal: 0.001 };
 describe('QuickEvaluator', () => {
   it('evaluates again only what a change affects', () => {
     const worked: string[] = [];
-    const evaluator = new QuickEvaluator((key) => worked.push(JSON.parse(key)[1]));
+    const evaluator = new QuickEvaluator((key) => worked.push(JSON.parse(key)[2]));
     expect(shown(evaluator, 'a=3', 'b=4', 'a+1', 'b+1')).toEqual(['3', '4', '4', '5']);
     worked.length = 0;
     expect(shown(evaluator, 'a=5', 'b=4', 'a+1', 'b+1')).toEqual(['5', '4', '6', '5']);
@@ -28,6 +28,13 @@ describe('QuickEvaluator', () => {
     worked.length = 0;
     expect(shown(evaluator, 'a=3', 'b=4', 'a+1', 'b+1')).toEqual(['3', '4', '4', '5']);
     expect(worked).toEqual([]);
+  });
+
+  it('keeps answers apart by number system', () => {
+    const evaluator = new QuickEvaluator();
+    const root = { rows: [{ id: 1, latex: '\\sqrt{-1}', committed: true }], modes, switched: new Set<number>() };
+    expect(evaluator.evaluate(root).rows[0].result.result).toBe('undefined');
+    expect(evaluator.evaluate({ ...root, modes: { ...modes, numbers: 'COMPLEX' } }).rows[0].result.result).toBe('i');
   });
 
   it('keeps answers apart by angle unit', () => {
@@ -56,17 +63,17 @@ describe('QuickEvaluator', () => {
     const [work] = evaluator.evaluate(request(LONG_SUM)).slow;
     expect(evaluator.evaluate(request(LONG_SUM)).slow).toEqual([work]);
     expect(worked).toHaveLength(1);
-    evaluator.answer(work.key, { display: '1.6', exact: null, value: 1.6, complex: false });
+    evaluator.answer(work.key, { display: '1.6', exact: null, value: 1.6 });
     expect(evaluator.evaluate(request(LONG_SUM))).toMatchObject({ rows: [{ result: { result: '1.6' } }], slow: [] });
   });
 
   it('has the rows that use a slow row wait for it', () => {
     const evaluator = new QuickEvaluator();
-    evaluator.leaveToSlow(JSON.stringify(['RAD', '7+1', {}]));
+    evaluator.leaveToSlow(JSON.stringify(['RAD', 'REAL', '7+1', {}]));
     const rows = ['b=a+1', 'a=7+1', '\\operatorname{ans}\\cdot2', 'b+1', '1+1'];
     expect(shown(evaluator, ...rows)).toEqual(['pending', 'pending', 'pending', 'pending', '2']);
     const [work] = evaluator.evaluate(request(...rows)).slow;
-    evaluator.answer(work.key, { display: '8', exact: null, value: 8, complex: false });
+    evaluator.answer(work.key, { display: '8', exact: null, value: 8 });
     expect(shown(evaluator, ...rows)).toEqual(['9', '8', '16', '10', '2']);
   });
 
@@ -88,7 +95,7 @@ describe('QuickEvaluator', () => {
 
   it('shows nothing for a row still being typed, though it uses a pending one', () => {
     const evaluator = new QuickEvaluator();
-    evaluator.leaveToSlow(JSON.stringify(['RAD', '7+1', {}]));
+    evaluator.leaveToSlow(JSON.stringify(['RAD', 'REAL', '7+1', {}]));
     expect(shown(evaluator, 'a=7+1', 'a+', 'a+1')).toEqual(['pending', '', 'pending']);
   });
 
@@ -99,7 +106,7 @@ describe('QuickEvaluator', () => {
     const { rows, slow } = evaluator.evaluate(request(LONG_SUM));
     expect(rows[0].result).toEqual({ result: 'error', source: 'error', reason: 'unavailable' });
     expect(slow).toEqual([work]);
-    evaluator.answer(work.key, { display: '1.6', exact: null, value: 1.6, complex: false });
+    evaluator.answer(work.key, { display: '1.6', exact: null, value: 1.6 });
     expect(shown(evaluator, LONG_SUM)).toEqual(['1.6']);
   });
 

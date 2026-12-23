@@ -21,7 +21,6 @@ type Outcome = { result: RowResult; value: Value | Waiting | null; defines?: str
 
 const blank: RowResult = { result: '', source: '' };
 const nothing: Outcome = { result: blank, value: null };
-const notDefined: Outcome = { result: { result: 'undefined', source: 'undefined' }, value: null };
 const failure = (row: Row): Outcome => ({
   result: row.committed ? { result: 'error', source: 'error' } : blank,
   value: null,
@@ -88,19 +87,18 @@ function evaluateRow(row: Row, modes: Modes, switched: boolean, scope: Scope, ev
   if (names.some((name) => scope[name] === UNSETTLED)) return waiting(UNSETTLED);
   if (names.some((name) => scope[name] === PENDING)) return waiting(PENDING);
   const variables = Object.fromEntries(names.map((name) => [name, scope[name]])) as Variables;
-  const evaluation = evaluate(expression, modes.angle, variables);
+  const evaluation = evaluate(expression, modes, variables);
 
   if (evaluation === 'Unfinished') return nothing;
   if (evaluation === 'Pending') return waiting(PENDING);
   if (evaluation === null) return failure(row);
-  if (evaluation === 'Undefined') return notDefined;
+  if (evaluation === 'Undefined') return { result: { result: 'undefined', source: 'undefined' }, value: null };
   if ('failed' in evaluation) {
     // Finding no roots can pass while typing (x=x on the way to x=x^2-2), so
     // it shows only once entered, as other errors. The rest are worth saying at once.
     const shown = row.committed || evaluation.failed !== 'unsolved';
     return { result: shown ? { result: 'error', source: 'error', reason: evaluation.failed } : blank, value: null };
   }
-  if (evaluation.complex && modes.numbers === 'REAL') return notDefined;
   // Desmos shows nothing after a row that is already its own value (42, −5).
   const shown = (form: string) => (form === latex ? '' : form);
   const decimal = shown(evaluation.display);

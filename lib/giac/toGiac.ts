@@ -83,6 +83,7 @@ export function toGiac(json: MathJsonExpression, variable: string): { giac: stri
       case 'Multiply': return a.length ? a.join('*') : '1';
       case 'Subtract': arity(2); return `${a[0]}-${a[1]}`;
       case 'Negate': arity(1); return `-${a[0]}`;
+      case 'Complex': arity(2); return `${a[0]}+${a[1]}*i`;
       case 'Divide':
       case 'Rational': arity(2); return `${a[0]}/${a[1]}`;
       case 'Power':

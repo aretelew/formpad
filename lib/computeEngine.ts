@@ -9,16 +9,18 @@ import {
 import { extendEngine, solveStatus } from './engineFunctions';
 import type { Failed } from './giac/solve';
 import { exactForm } from './exactForm';
-import type { AngleMode } from './modes';
+import type { AnswerModes, NumberSystem } from './modes';
 import { isStillTyping, toComputeEngineLatex } from './inputLatex';
 import { remembered } from './remembered';
 
 let _ce: ComputeEngine | null = null;
+// For solve(): the engine has a setting of its own for the angle unit, but not for this.
+let numberSystem: NumberSystem = 'REAL';
 
 function getCE(): ComputeEngine {
   if (!_ce) {
     _ce = new ComputeEngine();
-    extendEngine(_ce);
+    extendEngine(_ce, () => numberSystem);
   }
   return _ce;
 }
@@ -49,8 +51,6 @@ export type Evaluation = {
   exact: string | null;
   /** The value, for `ans` and variables; null for a symbolic result. */
   value: Value | null;
-  /** Whether it is a complex number (2i), which a row shows only when set to. */
-  complex: boolean;
 };
 
 /** A value `ans` or a variable stands for: exact (1/3, as MathJSON) where it has a simple exact form. */
@@ -105,7 +105,7 @@ function readableOnceFinished(latex: string): boolean {
 export type Answer = Evaluation | Failed | 'Undefined' | 'Unfinished' | 'Pending' | null;
 
 /** Evaluates `latex`, with the values of the variables it may use. */
-export type Evaluate = (latex: string, angle: AngleMode, variables: Variables) => Answer;
+export type Evaluate = (latex: string, modes: AnswerModes, variables: Variables) => Answer;
 
 /** How long to spend on an exact result, and then, if that ran out, on a decimal, in ms. */
 export type Limits = { exact: number; decimal: number };
@@ -114,28 +114,28 @@ const isTimeout = (error: unknown) => error instanceof CancellationError && erro
 
 /**
  * Evaluates `latex`. Returns 'Undefined' for a valid expression with no
- * value (1/0); 'Unfinished' for one still being typed (`2+`, `x^{ }`,
- * `\operatorname{nCr}` without its arguments: see isStillTyping); and null
- * for one no further typing could make readable (`2+*3`, `2)`) or a function
- * that failed. 'Pending' is a solve still waiting for Giac: evaluate again
+ * value (1/0), or none in the number system it is evaluated in (√−1);
+ * 'Unfinished' for one still being typed (`2+`, `x^{ }`, `\operatorname{nCr}`
+ * without its arguments: see isStillTyping); and null for one no further
+ * typing could make readable (`2+*3`, `2)`) or a function that failed. 'Pending' is a solve still waiting for Giac: evaluate again
  * once it answers (subscribeToGiac). `{ failed }` is a solve that found no
  * roots, and why.
  */
-export function evaluateLatex(latex: string, angle: AngleMode, variables?: Variables): Answer;
+export function evaluateLatex(latex: string, modes: AnswerModes, variables?: Variables): Answer;
 /**
  * The same, giving up past `limits` with 'TimedOut'. An exact result that
  * takes too long (a long sum of fractions) gives way to the decimal, which is
  * often quick.
  */
-export function evaluateLatex(latex: string, angle: AngleMode, variables: Variables, limits: Limits): Answer | 'TimedOut';
+export function evaluateLatex(latex: string, modes: AnswerModes, variables: Variables, limits: Limits): Answer | 'TimedOut';
 export function evaluateLatex(
   latex: string,
-  angle: AngleMode,
+  modes: AnswerModes,
   variables: Variables = {},
   limits: Limits | null = null,
 ): Answer | 'TimedOut' {
   try {
-    return compute(latex, angle, variables, limits);
+    return compute(latex, modes, variables, limits);
   } catch (error) {
     return isTimeout(error) ? 'TimedOut' : null;
   }
@@ -153,22 +153,22 @@ function evaluateExactly(ce: ComputeEngine, expr: Expression, limits: Limits | n
   }
 }
 
-/** An exact form as `latex`'s row shows it: not where the row is already written so (1/2, π^2), and its decimal says more. */
-function exactToShow(form: string | null, latex: string): string | null {
-  if (form === null) return null;
-  const shown = toKatexLatex(form);
-  return shown === toKatexLatex(parse(latex, { form: 'raw' }).latex) ? null : shown;
-}
-
 // What rounding leaves of a part that is really 0, as a share of the number:
 // (−1)^0.2 to the fifth is −1 and 10^−16 of i.
 const ROUNDING = 1e-14;
 
-/** The evaluation of a complex number, from its exact value and its decimal one. */
-function complexAnswer(latex: string, exact: Expression, decimal: Expression): Evaluation {
+/** A number as a row can show it: its LaTeX in decimals and in its exact form, if it has one. */
+type NumberForms = { decimal: string; exact: string | null; value: Value; isReal: boolean };
+
+/** The forms of a number, real or complex, from its exact value and its decimal one; null for anything else, or ∞. */
+function numberForms(exact: Expression, decimal: Expression): NumberForms | null {
+  if (!isFinite(decimal.re) || !isFinite(decimal.im)) return null;
   const least = Math.hypot(decimal.re, decimal.im) * ROUNDING;
   const [re, im] = [decimal.re, decimal.im].map((part) => (Math.abs(part) < least ? 0 : part));
-  if (im === 0) return { display: formatNumber(re), exact: null, value: re, complex: false };
+  if (im === 0) {
+    const form = exactForm(exact);
+    return { decimal: formatNumber(re), exact: form && toKatexLatex(form), value: form ? exact.json : re, isReal: true };
+  }
 
   // The imaginary part is the real part of z/i: asked for its Imaginary, the
   // CE leaves √−8 as it is, but divides it by i to 2√2.
@@ -178,27 +178,28 @@ function complexAnswer(latex: string, exact: Expression, decimal: Expression): E
   const reForm = exactForm(realPart(exact));
   let imForm = exactForm(exactIm);
   if (imForm && exactIm.operator === 'Add') imForm = `\\left(${imForm}\\right)`;
-  const form = reForm || imForm ? complexLatex(reForm ?? formatNumber(re), imForm ?? formatNumber(im)) : null;
+  const isExact = reForm !== null || imForm !== null;
   return {
-    display: toKatexLatex(complexLatex(formatNumber(re), formatNumber(im))),
-    exact: exactToShow(form, latex),
-    value: form ? exact.json : ['Complex', re, im],
-    complex: true,
+    decimal: complexLatex(formatNumber(re), formatNumber(im)),
+    exact: isExact ? complexLatex(reForm ?? formatNumber(re), imForm ?? formatNumber(im)) : null,
+    value: isExact ? exact.json : ['Complex', re, im],
+    isReal: false,
   };
 }
 
 /** a+bi, from the LaTeX of a and b: 2i for 0 and 2, 3−i for 3 and −1. */
 function complexLatex(a: string, b: string): string {
   const imaginary = `${b.replace(/^(-?)1$/, '$1')}\\imaginaryI`;
-  if (a === '0') return imaginary;
-  return b.startsWith('-') ? a + imaginary : `${a}+${imaginary}`;
+  const sign = b.startsWith('-') ? '' : '+';
+  return toKatexLatex(a === '0' ? imaginary : `${a}${sign}${imaginary}`);
 }
 
-function compute(latex: string, angle: AngleMode, variables: Variables, limits: Limits | null): Answer {
+function compute(latex: string, { angle, numbers }: AnswerModes, variables: Variables, limits: Limits | null): Answer {
   if (isStillTyping(latex)) return 'Unfinished';
   const ce = getCE();
 
   ce.angularUnit = angle === 'DEG' ? 'deg' : 'rad';
+  numberSystem = numbers;
 
   let expr = parse(latex);
   if (!expr.isValid) return readableOnceFinished(latex) ? 'Unfinished' : null;
@@ -218,37 +219,34 @@ function compute(latex: string, angle: AngleMode, variables: Variables, limits: 
   // A list of numbers, such as solve's roots: [2, −2]. (Not approximated
   // whole: a solve's variable counts as an unknown of the row.)
   if (isFunction(exact) && exact.operator === 'List') {
-    const values = exact.ops.map((item) => item.N().valueOf());
-    if (values.every((value): value is number => typeof value === 'number' && isFinite(value))) {
-      const forms = exact.ops.map(exactForm);
-      const list = (items: string[]) => `\\left[${items.join(',\\ ')}\\right]`;
+    const items = exact.ops.map((item) => numberForms(item, item.N())).filter((item) => item !== null);
+    if (items.length === exact.ops.length) {
+      if (numbers === 'REAL' && !items.every((item) => item.isReal)) return 'Undefined';
+      const list = (forms: string[]) => `\\left[${forms.join(',\\ ')}\\right]`;
       return {
-        display: list(values.map(formatNumber)),
-        exact: forms.some(Boolean) ? list(forms.map((form, i) => toKatexLatex(form ?? formatNumber(values[i])))) : null,
+        display: list(items.map((item) => item.decimal)),
+        exact: items.some((item) => item.exact) ? list(items.map((item) => item.exact ?? item.decimal)) : null,
         value: null,
-        complex: false,
       };
     }
   }
 
   const result = expr.unknowns.length ? exact : exact.N();
-  const val = result.valueOf();
-  if (typeof val === 'number') {
-    if (!isFinite(val)) return 'Undefined';
-    const form = exactForm(exact);
-    return {
-      display: formatNumber(val),
-      exact: exactToShow(form, latex),
-      value: form ? exact.json : val,
-      complex: false,
-    };
+  const number = numberForms(exact, result);
+  if (number) {
+    if (numbers === 'REAL' && !number.isReal) return 'Undefined';
+    // The row already written as its exact form (1/2, π^2) shows its decimal.
+    const restated = number.exact !== null && number.exact === toKatexLatex(parse(latex, { form: 'raw' }).latex);
+    return { display: number.decimal, exact: restated ? null : number.exact, value: number.value };
   }
-  if (isFinite(result.re) && isFinite(result.im)) return complexAnswer(latex, exact, result);
+
+  // ∞, or not a number at all.
+  if (typeof result.valueOf() === 'number') return 'Undefined';
 
   // For non-numeric results (symbolic), return the LaTeX representation
   const latex_out = toKatexLatex(result.latex);
   if (latex_out && latex_out !== 'Undefined' && latex_out !== 'NaN' && !latex_out.includes('infty')) {
-    return { display: latex_out, exact: null, value: null, complex: false };
+    return { display: latex_out, exact: null, value: null };
   }
 
   return 'Undefined';

@@ -1,7 +1,7 @@
 // What the page and its two evaluation workers say to each other.
 
 import type { Answer, Variables } from '../computeEngine';
-import type { AngleMode, Modes } from '../modes';
+import type { AnswerModes, Modes } from '../modes';
 import type { Row, RowResult, Switched } from '../rows';
 
 /** The rows to evaluate, all of them: they use each other's values. */
@@ -11,7 +11,7 @@ export type RowsRequest = { rows: Row[]; modes: Modes; switched: Switched };
 export type AnsweredRow = { id: number; latex: string; result: RowResult };
 
 /** One expression to evaluate, with the values it uses; `key` tells it from any with another answer. */
-export type Work = { key: string; latex: string; angle: AngleMode; variables: Variables };
+export type Work = { key: string; latex: string; modes: AnswerModes; variables: Variables };
 
 export type ToQuick =
   /** `id` counts the requests, for their results to name. */

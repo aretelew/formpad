@@ -24,20 +24,20 @@ export class QuickEvaluator {
   /** The rows' results, and all they need the slow worker for. */
   evaluate({ rows, modes, switched }: RowsRequest): { rows: AnsweredRow[]; slow: Work[] } {
     const slow = new Map<string, Work>();
-    const evaluate: Evaluate = (latex, angle, variables) => {
-      const key = JSON.stringify([angle, latex, variables]);
+    const evaluate: Evaluate = (latex, { angle, numbers }, variables) => {
+      const key = JSON.stringify([angle, numbers, latex, variables]);
       const known = this.answers.get(key);
       if (known !== undefined) return known;
       if (!this.tooSlow.has(key)) {
         this.onWork(key);
-        const answer = evaluateLatex(latex, angle, variables, this.limits);
+        const answer = evaluateLatex(latex, { angle, numbers }, variables, this.limits);
         if (answer !== 'TimedOut') {
           if (isFinal(answer)) this.answers.set(key, answer);
           return answer;
         }
         this.leaveToSlow(key);
       }
-      slow.set(key, { key, latex, angle, variables });
+      slow.set(key, { key, latex, modes: { angle, numbers }, variables });
       return this.tooSlow.get(key) === 'unavailable' ? { failed: 'unavailable' } : 'Pending';
     };
     const results = evaluateRows(rows, modes, switched, evaluate);

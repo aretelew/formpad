@@ -38,7 +38,7 @@ const request = (...latex: string[]) => ({
   modes: { angle: 'RAD', numberFormat: 'DEC', numbers: 'REAL' } as const,
   switched: new Set<number>(),
 });
-const work = (key: string): Work => ({ key, latex: key, angle: 'RAD', variables: {} });
+const work = (key: string): Work => ({ key, latex: key, modes: { angle: 'RAD', numbers: 'REAL' }, variables: {} });
 /** Results of the first request, which need the slow worker for these. */
 const results = (...slowKeys: string[]): FromQuick => ({ type: 'results', id: 1, rows: [], slow: slowKeys.map(work) });
 const resultOf = (id: number) => evaluator.getResults().rows.get(id)?.result;

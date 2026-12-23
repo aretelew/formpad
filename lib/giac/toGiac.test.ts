@@ -32,6 +32,10 @@ describe('toGiac', () => {
     expect(giac('0.0000001x')).toBe('(1/10000000)*(v_x)');
   });
 
+  it('writes complex numbers', () => {
+    expect(giac('x=2-3i')).toBe('(v_x)=((2)+(-3)*i)');
+  });
+
   it('prefixes the variable, so it can’t mean one of Giac’s names', () => {
     expect(toGiac(ce.parse('x_{1}+e').json, 'x_1')).toEqual({ giac: '(v_x_1)+(e)', name: 'v_x_1' });
     expect(giac('D', 'D')).toBe('v_D');
@@ -43,7 +47,7 @@ describe('toGiac', () => {
   });
 
   it('refuses what it has no entry for', () => {
-    for (const latex of ['x^{2}>4', '\\operatorname{round}\\left(x\\right)', 'i x', '\\infty']) {
+    for (const latex of ['x^{2}>4', '\\operatorname{round}\\left(x\\right)', '\\infty']) {
       expect(() => giac(latex), latex).toThrow(Untranslatable);
     }
   });

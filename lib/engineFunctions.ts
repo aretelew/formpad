@@ -4,7 +4,8 @@ import { isExpression, isFunction, isString, isSymbol, type ComputeEngine, type 
 import { DESMOS_FUNCTIONS, LIST_PARAMS } from './desmosFunctions';
 import { askGiac } from './giac/client';
 import { hasDecimal } from './exactForm';
-import { readSolution, rootExpression, solveCommand, SOLVE_FAILURES, type FailureReason } from './giac/solve';
+import type { NumberSystem } from './modes';
+import { byValue, readSolution, rootExpression, solveCommands, SOLVE_FAILURES, type Complex, type FailureReason, type Solution } from './giac/solve';
 
 // A solve() with no roots to give evaluates to an error the CE carries
 // through whatever contains it (solve(…)+1) to the result's errors: PENDING
@@ -39,9 +40,10 @@ function numVal(arg: Expression): number | null {
 
 /**
  * Adds what the calculator offers beyond the Compute Engine's own library:
- * Desmos's functions, τ, the symbolic helpers and solve.
+ * Desmos's functions, τ, the symbolic helpers and solve, whose roots are in
+ * the number system `numbers` gives at the time.
  */
-export function extendEngine(ce: ComputeEngine): void {
+export function extendEngine(ce: ComputeEngine, numbers: () => NumberSystem): void {
   // Desmos's functions, with LaTeX for those the CE would read as another.
   const entries = Object.entries(DESMOS_FUNCTIONS).flatMap(([name, fn]) =>
     fn.latex ? [{ name, latexTrigger: fn.latex, kind: 'function' as const }] : []
@@ -95,39 +97,61 @@ export function extendEngine(ce: ComputeEngine): void {
   ce.declare('expand', symbolic((arg) => ce.box(['Expand', arg]).evaluate()));
   ce.declare('factor', symbolic((arg) => ce.box(['Factor', arg]).evaluate()));
 
-  // solve(equation, variable): the real roots, as a list, from Giac (lib/giac),
-  // in the angle unit the calculator is set to, smallest first. A root Giac
-  // found exactly is given exactly (−√2), so exact mode can show it; unless
-  // the equation has a decimal in it, which makes its roots decimals, as it
-  // would any other result. Until Giac has
-  // answered, it is the pending error. An equation that can't be written in
-  // Giac's syntax is the CE's to solve. Where no roots are found, that's an
-  // error rather than a claim that there are none.
+  // solve(equation, variable): the roots, as a list, smallest first, in the
+  // angle unit the calculator is set to; only the real ones, unless it is set
+  // to complex numbers. They come from Giac (lib/giac): until it has answered,
+  // the result is the pending error. An equation that can't be written in its
+  // syntax is the CE's to solve. Where no roots are found, that's an error
+  // rather than a claim that there are none.
   ce.declare('solve', {
     signature: '(any, any) -> any',
     lazy: true,
     evaluate: ([equation, variable]: readonly Expression[]) => {
       if (!isSymbol(variable)) return ce.error('expected-symbol');
-      const command = solveCommand(equation.canonical.json, variable.symbol);
-      if (command) {
-        const reply = askGiac({ command, angle: ce.angularUnit === 'deg' ? 'deg' : 'rad' });
-        if (reply === null) return ce.error(PENDING);
-        const answer = readSolution(reply);
-        if ('failed' in answer) return failedSolve(ce, answer.failed);
-        const decimal = hasDecimal(equation.json);
-        return ce.box(['List', ...answer.roots.map((root) => rootExpression(ce, decimal ? { ...root, latex: null } : root))]);
-      }
-      const solved = equation.canonical.solve(variable.symbol);
-      // For one variable, solve gives its roots as expressions.
-      const roots: Expression[] = [];
-      for (const root of Array.isArray(solved) ? solved : []) if (isExpression(root)) roots.push(root.evaluate());
-      // A root in other letters (1/a for ax = 1) is no number to list.
-      if (!roots.length || roots.some((root) => root.unknowns.length)) return failedSolve(ce, 'unsolved');
-      // Like Desmos with complex mode off: only real roots, so x²=−1 has none.
-      const real = roots
-        .map((root) => ({ root, value: root.N().valueOf() }))
-        .filter((item): item is { root: Expression; value: number } => typeof item.value === 'number');
-      return ce.box(['List', ...real.sort((a, b) => a.value - b.value).map(({ root }) => root)]);
+      const system = numbers();
+      const solution = solveWithGiac(ce, equation.canonical.json, variable.symbol, system) ?? solveWithEngine(equation, variable.symbol);
+      if (solution === 'pending') return ce.error(PENDING);
+      if ('failed' in solution) return failedSolve(ce, solution.failed);
+      const roots = system === 'COMPLEX' ? solution.roots : solution.roots.filter((root) => root.im === 0);
+      // A root found exactly is given exactly (−√2), so exact mode can show it;
+      // unless the equation has a decimal in it, which makes its roots
+      // decimals, as it would any other result.
+      const decimal = hasDecimal(equation.json);
+      return ce.box(['List', ...roots.map((root) => rootExpression(ce, decimal ? { ...root, latex: null } : root))]);
     },
   });
+}
+
+/** Giac's solution; 'pending' until it answers; null for an equation that can't be written in its syntax. */
+function solveWithGiac(
+  ce: ComputeEngine,
+  equation: MathJsonExpression,
+  variable: string,
+  numbers: NumberSystem,
+): Solution | 'pending' | null {
+  const angle = ce.angularUnit === 'deg' ? 'deg' : 'rad';
+  let solution: Solution | null = null;
+  for (const command of solveCommands(equation, variable, numbers)) {
+    const reply = askGiac({ command, angle });
+    if (reply === null) return 'pending';
+    solution = readSolution(reply);
+    if (!('failed' in solution && solution.failed === 'unsolved')) break;
+  }
+  return solution;
+}
+
+/** The CE's own solution, for what Giac can't be asked. */
+function solveWithEngine(equation: Expression, variable: string): Solution {
+  const solved = equation.canonical.solve(variable);
+  // For one variable, solve gives its roots as expressions.
+  const roots = (Array.isArray(solved) ? solved : []).filter((root) => isExpression(root)).map((root) => root.evaluate());
+  // A root in other letters (1/a for ax = 1) is no number to list.
+  if (!roots.length || roots.some((root) => root.unknowns.length)) return { failed: 'unsolved' };
+  return {
+    roots: roots
+      .map((root) => ({ root, value: root.N() }))
+      .filter(({ value }) => Number.isFinite(value.re) && Number.isFinite(value.im))
+      .map(({ root, value }) => ({ re: value.re, im: value.im, latex: root.latex }))
+      .sort(byValue),
+  };
 }

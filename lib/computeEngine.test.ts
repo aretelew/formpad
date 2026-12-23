@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { evaluateLatex } from './computeEngine';
 import { settled, useGiacInNode } from './giac/inNode';
-import type { AngleMode } from './modes';
+import type { AngleMode, NumberSystem } from './modes';
 
 type Evaluated = ReturnType<typeof evaluateLatex>;
 const ok = (evaluation: Evaluated) =>
@@ -9,17 +9,21 @@ const ok = (evaluation: Evaluated) =>
 
 // The displayed result, 'Undefined', 'Unfinished', a failed solve's reason
 // ('unsolved'), or null when the CE can't read the input.
-const display = (latex: string, angle: AngleMode) => {
-  const evaluation = evaluateLatex(latex, angle);
+const display = (latex: string, angle: AngleMode, numbers: NumberSystem = 'REAL') => {
+  const evaluation = evaluateLatex(latex, { angle, numbers });
   if (evaluation === null || typeof evaluation === 'string') return evaluation;
   return 'failed' in evaluation ? evaluation.failed : evaluation.display;
 };
 const rad = (latex: string) => display(latex, 'RAD');
 const deg = (latex: string) => display(latex, 'DEG');
 // What exact mode shows in place of the decimal; null for the decimal.
-const exact = (latex: string, angle: AngleMode = 'RAD') => ok(evaluateLatex(latex, angle))?.exact ?? null;
+const exact = (latex: string, angle: AngleMode = 'RAD', numbers: NumberSystem = 'REAL') =>
+  ok(evaluateLatex(latex, { angle, numbers }))?.exact ?? null;
 
 describe('complex numbers', () => {
+  const complex = (latex: string) => display(latex, 'RAD', 'COMPLEX');
+  const complexExact = (latex: string) => exact(latex, 'RAD', 'COMPLEX');
+
   it.each([
     ['i', 'i'],
     ['\\sqrt{-4}', '2i'],
@@ -30,9 +34,10 @@ describe('complex numbers', () => {
     ['\\ln\\left(-1\\right)', '3.141592654i'],
     ['i\\cdot10^{12}', '1\\times10^{12}i'],
     ['\\operatorname{conj}\\left(3+4i\\right)', '3-4i'],
-  ])('%s is %s', (latex, expected) => {
-    expect(rad(latex)).toBe(expected);
-    expect(ok(evaluateLatex(latex, 'RAD'))?.complex).toBe(true);
+    ['\\left[i,2\\right]', '\\left[i,\\ 2\\right]'],
+  ])('%s is %s, and undefined where only real numbers are', (latex, expected) => {
+    expect(complex(latex)).toBe(expected);
+    expect(rad(latex)).toBe('Undefined');
   });
 
   it.each([
@@ -43,9 +48,9 @@ describe('complex numbers', () => {
     ['\\operatorname{imag}\\left(3+4i\\right)', '4'],
     // What rounding leaves of i is dropped.
     ['\\left(\\left(-1\\right)^{0.2}\\right)^{5}', '-1'],
-  ])('%s is the real %s', (latex, expected) => {
+  ])('%s is %s either way', (latex, expected) => {
+    expect(complex(latex)).toBe(expected);
     expect(rad(latex)).toBe(expected);
-    expect(ok(evaluateLatex(latex, 'RAD'))?.complex).toBe(false);
   });
 
   it('gives arg in the angle unit', () => {
@@ -54,17 +59,17 @@ describe('complex numbers', () => {
   });
 
   it('have an exact form where either part does', () => {
-    expect(exact('\\sqrt{-8}')).toBe('2\\sqrt{2}i');
-    expect(exact('\\frac{1+2i}{3-i}')).toBe('\\frac{1}{10}+\\frac{7}{10}i');
-    expect(exact('\\frac{-1-\\sqrt{-3}}{2}')).toBe('-\\frac{1}{2}-\\frac{\\sqrt{3}}{2}i');
-    expect(exact('i\\pi+2')).toBe('2+\\pi i');
-    expect(exact('i\\left(1+\\sqrt{2}\\right)')).toBe('\\left(1+\\sqrt{2}\\right)i');
+    expect(complexExact('\\sqrt{-8}')).toBe('2\\sqrt{2}i');
+    expect(complexExact('\\frac{1+2i}{3-i}')).toBe('\\frac{1}{10}+\\frac{7}{10}i');
+    expect(complexExact('\\frac{-1-\\sqrt{-3}}{2}')).toBe('-\\frac{1}{2}-\\frac{\\sqrt{3}}{2}i');
+    expect(complexExact('i\\pi+2')).toBe('2+\\pi i');
+    expect(complexExact('i\\left(1+\\sqrt{2}\\right)')).toBe('\\left(1+\\sqrt{2}\\right)i');
     // Whole parts are exact as decimals, and a row isn't repeated.
-    for (const latex of ['\\sqrt{-4}', '5+2i+1', 'e^{i}', '\\frac{1}{2}+\\frac{1}{3}i']) expect(exact(latex), latex).toBeNull();
+    for (const latex of ['\\sqrt{-4}', '5+2i+1', 'e^{i}', '\\frac{1}{2}+\\frac{1}{3}i']) expect(complexExact(latex), latex).toBeNull();
   });
 
   it('are undefined at infinity', () => {
-    expect(rad('\\frac{i}{0}')).toBe('Undefined');
+    expect(complex('\\frac{i}{0}')).toBe('Undefined');
   });
 });
 
@@ -374,12 +379,13 @@ describe('solve', () => {
 
   // Waits for Giac, as the calculator does, then shows the result.
   const solveLatex = (equation: string) => `\\operatorname{solve}\\left(${equation},x\\right)`;
-  const solveIn = (angle: AngleMode, equation: string) => settled(() => display(solveLatex(equation), angle));
+  const solveIn = (angle: AngleMode, equation: string, numbers?: NumberSystem) =>
+    settled(() => display(solveLatex(equation), angle, numbers));
   const solve = (equation: string) => solveIn('RAD', equation);
   // Exact mode's list; the decimals where it has none.
-  const solveExactly = (equation: string) =>
+  const solveExactly = (equation: string, numbers: NumberSystem = 'REAL') =>
     settled(() => {
-      const evaluation = evaluateLatex(solveLatex(equation), 'RAD');
+      const evaluation = evaluateLatex(solveLatex(equation), { angle: 'RAD', numbers });
       return evaluation === 'Pending' ? evaluation : (ok(evaluation)?.exact ?? ok(evaluation)?.display ?? null);
     });
 
@@ -412,6 +418,49 @@ describe('solve', () => {
   it('gives an empty list when no root is real', async () => {
     expect(await solve('x^{2}=-1')).toBe('\\left[\\right]');
     expect(await solve('e^{x}=-1')).toBe('\\left[\\right]');
+  });
+
+  describe('with complex numbers', () => {
+    const solveComplex = (equation: string) => solveIn('RAD', equation, 'COMPLEX');
+
+    it.each([
+      ['x^{2}=-1', '-i,\\ i'],
+      ['x^{3}=1', '-0.5-0.8660254038i,\\ -0.5+0.8660254038i,\\ 1'],
+      ['e^{x}=-1', '3.141592654i'],
+      ['\\cos\\left(x\\right)=2', '-1.316957897i,\\ 1.316957897i'],
+      // Found numerically.
+      [
+        'x^{5}-x+1=0',
+        '-1.167303978,\\ -0.1812324445-1.083954101i,\\ -0.1812324445+1.083954101i,\\ 0.7648844336-0.352471546i,\\ 0.7648844336+0.352471546i',
+      ],
+      // An equation with i in it.
+      ['x^{2}=2i', '-1-i,\\ 1+i'],
+      // Real roots are as they were, also where Giac has only those (|x|).
+      ['x^{2}-5x+6=0', '2,\\ 3'],
+      ['\\left|x\\right|=1', '-1,\\ 1'],
+    ])('solves %s', async (equation, roots) => {
+      expect(await solveComplex(equation)).toBe(`\\left[${roots}\\right]`);
+    });
+
+    it('gives roots exactly', async () => {
+      expect(await solveExactly('x^{2}=-8', 'COMPLEX')).toBe('\\left[-2\\sqrt{2}i,\\ 2\\sqrt{2}i\\right]');
+      expect(await solveExactly('x^{2}+x+1=0', 'COMPLEX')).toBe(
+        '\\left[-\\frac{1}{2}-\\frac{\\sqrt{3}}{2}i,\\ -\\frac{1}{2}+\\frac{\\sqrt{3}}{2}i\\right]'
+      );
+    });
+
+    it('solves what Giac can’t be asked', async () => {
+      expect(await solveExactly('x^{2}=-2\\operatorname{sign}\\left(3\\right)', 'COMPLEX')).toBe('\\left[-\\sqrt{2}i,\\ \\sqrt{2}i\\right]');
+      expect(await solveIn('RAD', 'x^{2}=-2\\operatorname{sign}\\left(3\\right)')).toBe('\\left[\\right]');
+    });
+
+    it('works in degrees', async () => {
+      expect(await solveIn('DEG', '\\cos\\left(x\\right)=2', 'COMPLEX')).toBe('\\left[-75.45612929i,\\ 75.45612929i\\right]');
+    });
+
+    it('says when it can’t solve an equation', async () => {
+      expect(await solveComplex('\\operatorname{floor}\\left(x\\right)=3')).toBe('unsolved');
+    });
   });
 
   it('solves cubics, exponentials and logarithms', async () => {
