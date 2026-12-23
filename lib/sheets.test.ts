@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addSheet, clipName, createSheet, currentSheet, deleteSheet, groupSheets, initialSheets, isEmptySheet, isUntouched,
-  isUuid, makeSheetId, parseSheets, renameSheet, selectSheet, serializeSheets, setSheetRows,
+  isUuid, makeSheetId, parseSheet, parseSheets, renameSheet, selectSheet, serializeSheets, setSheetRows,
   sheetPreview, SHEETS_VERSION, type Sheet, type SheetsState,
 } from './sheets';
 
@@ -160,6 +160,11 @@ describe('sheets', () => {
       const r = parseSheets(null, T);
       expect(r.ok && r.state.sheets).toHaveLength(1);
     });
+    it('reads a limit saved as letters', () => {
+      const saved = sheet('a', 'lim_{x\\to0}x');
+      expect(parseSheet(saved)?.rows[0].latex).toBe('\\lim_{x\\to0}x');
+    });
+
     it('unreadable data is an error, not an empty list', () => {
       expect(parseSheets('{not json', T).ok).toBe(false);
       expect(parseSheets('[]', T).ok).toBe(false);

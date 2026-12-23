@@ -64,7 +64,7 @@ describe('compiledSum', () => {
 
 describe('a long sum', () => {
   // The quick worker's limits (lib/evaluation/quick.ts), with room for a busy machine.
-  const evaluate = (latex: string, limits: Limits = { exact: 400, decimal: 400 }) => evaluateLatex(latex, 'RAD', {}, limits);
+  const evaluate = (latex: string, limits: Limits = { exact: 400, decimal: 400 }) => evaluateLatex(latex, { angle: 'RAD', numbers: 'REAL' }, {}, limits);
 
   it('comes to its decimal, where its exact fraction takes too long', () => {
     expect(evaluate(sum('\\frac{1}{n^{2}}', 100_000))).toMatchObject({ display: '1.644924067', exact: null });

@@ -13,6 +13,12 @@ describe('latexToTitle', () => {
     ['x-1', 'x−1'],
     ['\\cos\\left(2x^{2}\\right)', 'cos(2x<sup>2</sup>)'],
     ['x^{10}', 'x<sup>10</sup>'],
+    ['\\cos t=5', 'cost=5'],
+    ['\\varrho+\\phi+\\pi', 'ϱ+ϕ+π'],
+    ['\\cos t+5', 'cos t+5'],
+    ['A=\\begin{bmatrix}1&2&3\\\\ 4&-5&\\frac{1}{2}\\end{bmatrix}+1', 'A=[2×3]+1'],
+    ['\\begin{bmatrix} & \\\\  & \\end{bmatrix}\\begin{bmatrix}5\\end{bmatrix}^{-1}', '[2×2][1×1]<sup>−1</sup>'],
+    ['\\begin{bmatrix}\\begin{bmatrix}1&2&3\\end{bmatrix}\\\\ 4\\end{bmatrix}', '[2×1]'],
     ['x^{-1}', 'x<sup>−1</sup>'],
     ['e^{x}', 'e<sup>x</sup>'],
     ['e^{2x}', 'e<sup>2x</sup>'],
@@ -62,6 +68,7 @@ describe('latexToTitle', () => {
     expect(title('x^{2')).toBe('x<sup>2</sup>');
     expect(title('x^')).toBe('x');
     expect(title('}{')).toBe('');
+    expect(title('\\begin{bmatrix}1&2')).toBe('[1×2]');
     expect(title('x\uE002y\uE000')).toBe('xy');
   });
 });

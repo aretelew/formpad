@@ -455,6 +455,25 @@ function getInterface(v: number): MathQuill.v3.API | MathQuill.v1.API {
       return this;
     }
 
+    // formpad: see services/latex.ts
+    canRead(latex: string) {
+      return readLatex(latex) !== false;
+    }
+
+    // formpad: see commands/math/matrix.ts
+    matrixSize() {
+      const cell = matrixCellAround(this.__controller.cursor);
+      if (!cell) return null;
+      return { rows: cell.parent.rows(), columns: cell.parent.columns };
+    }
+    setMatrixSize(rows: number, columns: number) {
+      const ctrlr = this.__controller.notify(undefined);
+      setMatrixSize(ctrlr.cursor, rows, columns);
+      ctrlr.scrollHoriz();
+      if (ctrlr.blurred) ctrlr.cursor.hide().parent.blur(ctrlr.cursor);
+      return this;
+    }
+
     // formpad: see services/cursorContext.ts
     cursorContext() {
       return cursorContext(this.__controller);

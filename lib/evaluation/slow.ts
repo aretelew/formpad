@@ -27,8 +27,8 @@ export class SlowEvaluator {
   }
 
   private evaluate() {
-    const { key, latex, angle, variables } = this.work!;
-    const answer = evaluateLatex(latex, angle, variables, this.limits);
+    const { key, latex, modes, variables } = this.work!;
+    const answer = evaluateLatex(latex, modes, variables, this.limits);
     if (answer === 'Pending') return this.post({ type: 'waiting' });
     this.work = null;
     if (answer === 'TimedOut') this.post({ type: 'answer', key, answer: { failed: 'timed-out' } });

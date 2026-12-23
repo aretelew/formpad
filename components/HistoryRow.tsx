@@ -3,6 +3,7 @@
 import { memo, useEffect, useRef } from 'react';
 import MathField from './MathField';
 import { useSignatureHelp } from './SignatureHelp';
+import { useNameMarks } from './VariableMarks';
 import type { MathQuillHandlers } from '@/lib/loadMathQuill';
 import ResultView from './ResultView';
 import { AUTO_COMMANDS, AUTO_OPERATOR_NAMES } from '@/lib/shortcuts';
@@ -20,7 +21,13 @@ const FIELD_OPTIONS = {
   // ^ and _ need something on their left, as in Desmos: in an empty exponent
   // they do nothing, rather than nesting another empty exponent inside it.
   supSubsRequireOperand: true,
-};
+  // Typing one of these after x^2 (or x_1) leaves the exponent, as in Desmos.
+  // As the first thing in it they stay, so x^-1 works.
+  charsThatBreakOutOfSupSub: '+-*=<>',
+  // A bracket closes only one of its own kind, as in Desmos: otherwise the
+  // first | of (|x|) closes the parenthesis.
+  restrictMismatchedBrackets: 'none',
+} as const;
 
 /** A row's box, also drawn empty before the sheets load (components/CalculatorPlaceholder.tsx). */
 export const ROW_BOX = 'flex items-center gap-2 px-4 py-2.5 border-t border-border min-h-[60px] bg-background';
@@ -28,6 +35,8 @@ export const ROW_BOX = 'flex items-center gap-2 px-4 py-2.5 border-t border-bord
 export const ROW_HEIGHT = 60;
 
 interface Props extends Entry {
+  /** The names with a value on the sheet. */
+  defined: ReadonlySet<string>;
   /** Whether it takes the focus once drawn, if it is empty. */
   focusOnMount: boolean;
   deletable: boolean;
@@ -48,6 +57,7 @@ export default memo(function HistoryRow({
   source,
   reason,
   showsExact,
+  defined,
   focusOnMount,
   deletable,
   onCommit,
@@ -58,9 +68,11 @@ export default memo(function HistoryRow({
   onSwitchForm,
   registerField,
 }: Props) {
+  const rowRef = useRef<HTMLDivElement>(null);
   const mfHandleRef = useRef<FieldHandle | null>(null);
   const fieldContainerRef = useRef<HTMLDivElement>(null);
   const signatureHelp = useSignatureHelp(fieldContainerRef, mfHandleRef);
+  useNameMarks(rowRef, latex, defined);
 
   // True only for brand-new empty entries that should grab focus on mount
   const shouldFocusOnMountRef = useRef(focusOnMount && !result && !latex);
@@ -88,8 +100,8 @@ export default memo(function HistoryRow({
 
   const handleMount = (field: FieldHandle) => {
     mfHandleRef.current = field;
-    registerField(id, field);
     loadLatex();
+    registerField(id, field);
 
     if (shouldFocusOnMountRef.current) {
       field.focus();
@@ -106,6 +118,8 @@ export default memo(function HistoryRow({
 
   return (
     <div
+      ref={rowRef}
+      data-row
       className={ROW_BOX}
       onClick={(e) => {
         // Clicks on the result, or that end a text selection (double-click,

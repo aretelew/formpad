@@ -16,7 +16,7 @@ const VERSION = 1;
 
 /** Everything the results depend on, the engine aside. */
 const requestKey = ({ rows, modes, switched }: RowsRequest) =>
-  JSON.stringify([VERSION, modes.angle, modes.numberFormat, [...switched], rows.map(({ id, latex, committed }) => [id, latex, committed])]);
+  JSON.stringify([VERSION, modes.angle, modes.numberFormat, modes.numbers, [...switched], rows.map(({ id, latex, committed }) => [id, latex, committed])]);
 
 export const savedResults: SavedResults = {
   read(request) {

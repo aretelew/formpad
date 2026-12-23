@@ -1050,8 +1050,8 @@ LatexCmds['ϱ'] =
 //Greek constants, look best in non-italicized Times New Roman
 LatexCmds.pi = LatexCmds['π'] = () =>
   new NonSymbolaSymbol('\\pi ', h.entityText('&pi;'), 'pi');
-LatexCmds['λ'] = LatexCmds.lambda = () =>
-  new NonSymbolaSymbol('\\lambda ', h.entityText('&lambda;'), 'lambda');
+// formpad: italic, as the other variables; upstream draws it upright, as π.
+LatexCmds['λ'] = LatexCmds.lambda = bindLowercaseGreek('lambda');
 
 //uppercase greek letters
 
@@ -1307,6 +1307,11 @@ class To extends BinaryOperator {
   constructor() {
     super('\\to ', h.entityText('&rarr;'), 'to');
   }
+  // formpad: a limit has its arrow already (commands/math/limit.ts).
+  createLeftOf(cursor: Cursor) {
+    super.createLeftOf(cursor);
+    mergeLimitArrow(cursor);
+  }
   deleteTowards(dir: Direction, cursor: Cursor) {
     if (dir === L) {
       var l = cursor[L] as MQNode;
@@ -1397,7 +1402,8 @@ class Greater extends Inequality {
       cursor[L] = l[L];
       l.remove();
       new To().createLeftOf(cursor);
-      (cursor[L] as MQNode).bubble(function (node) {
+      // formpad: no node on the left if that was merged into a limit's arrow
+      (cursor[L] || cursor.parent).bubble(function (node) {
         node.reflow();
         return undefined;
       });

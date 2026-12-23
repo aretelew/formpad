@@ -82,6 +82,45 @@ body {
   font-family: var(--font-math);
 }
 
+/* Names in a row's math, marked by components/VariableMarks.tsx: constants are
+   upright, as π and sin are, and a variable with a value has a faint underline. */
+var[data-kind='constant'] {
+  font-style: normal;
+}
+var[data-kind='defined'] {
+  text-decoration: underline dotted 1.5px color-mix(in srgb, var(--foreground) 45%, transparent);
+  text-underline-offset: 4px;
+}
+/* A numerator sits too close to the fraction's line to fit one: make room. */
+.mq-math-mode .mq-numerator:has(> var[data-kind='defined']) {
+  padding-bottom: 3px;
+}
+.mq-numerator > var[data-kind='defined'] {
+  text-underline-offset: 2px;
+}
+/* The cos of cost, a variable, is no function: in a row, or as \mathit. */
+.mq-math-mode var.mq-operator-name[data-kind='defined'][data-at],
+.mq-math-mode i.mq-font var.mq-operator-name {
+  padding: 0;
+  font-style: italic;
+}
+var[data-gap] {
+  margin-left: 0.15em;
+}
+[data-lit] {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--primary) 32%, transparent);
+}
+/* A word is lit as one. */
+var[data-lit]:has(+ var[data-lit]) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+var[data-lit] + var[data-lit] {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
 /* Line weight of MathQuill's drawn symbols and lines, close to the font's
    stems. The vendored fork draws the √ with it (--mq-stroke-width), and its
    brackets with the font's own outlines (see vendor/README.md). */
@@ -122,9 +161,37 @@ body {
 }
 
 /* Empty block placeholders — MathQuill defaults to a translucent black.
-   Only style nested empty slots (e.g. fraction denominator), not the root block. */
+   Only style nested empty slots (e.g. fraction denominator), not the root block.
+   The outline makes a slot stand out (about 4:1 on the background). It and the
+   fill are drawn as backgrounds, smaller than the slot, so they keep clear of the
+   operator's lines without moving the math: 1px at the sides, as limits are
+   narrow, and 2px above and below. */
+.mq-math-mode {
+  --slot-fill: color-mix(in srgb, var(--foreground) 12%, var(--background));
+  --slot-outline: color-mix(in srgb, var(--foreground) 45%, var(--background));
+}
 .mq-math-mode .mq-empty:not(.mq-root-block) {
-  background: var(--secondary);
+  --slot-height: calc(100% - var(--slot-padding, 0px));
+  background:
+    linear-gradient(var(--slot-fill) 0 0) center top 3px / calc(100% - 4px) calc(var(--slot-height) - 6px) no-repeat,
+    linear-gradient(var(--slot-outline) 0 0) center top 2px / calc(100% - 2px) calc(var(--slot-height) - 4px) no-repeat;
+}
+/* MathQuill pads a denominator 0.1em above and below, but not a numerator. Left
+   out of the slot's height, so a fraction's two slots match. */
+.mq-math-mode .mq-denominator.mq-empty {
+  --slot-padding: 0.2em;
+}
+/* Where the variable goes in dⁿ/dⁿ, until it is typed (vendor/mathquill,
+   derivative.ts). Like an empty slot, it goes while the cursor is in it. */
+.mq-math-mode .mq-denominator > .mq-variable-missing:not(:has(+ .mq-cursor))::after {
+  content: '';
+  display: inline-block;
+  width: 0.55em;
+  height: 0.8em;
+  margin: 0 1px 0 2px;
+  vertical-align: -0.1em;
+  background: var(--slot-fill);
+  border: 1px solid var(--slot-outline);
 }
 
 @theme inline {

@@ -5,16 +5,27 @@ import { Tooltip } from '@base-ui/react/tooltip';
 import Spinner from './Spinner';
 import StaticMath from './StaticMath';
 import { pressHandlers } from './press';
-import type { RowResult } from '@/lib/rows';
-import type { FailureReason } from '@/lib/giac/solve';
+import { FADE_OUT, useCutOff } from './useCutOff';
+import { cn } from '@/lib/utils';
+import { functionIn, isNeedsParentheses, type FailureReason, type NeedsParentheses, type RowResult } from '@/lib/rows';
 
 // Why a row has no result, as its error's tooltip says it.
-const FAILURE_REASONS: Record<FailureReason, string> = {
-  'too-large': 'The numbers are too large to solve.',
+const FAILURE_REASONS: Record<Exclude<FailureReason, NeedsParentheses>, string> = {
+  'too-large': 'The numbers are too large.',
   'timed-out': 'This took too long to work out.',
   unavailable: 'The calculator couldn’t load. Check your connection.',
   unsolved: 'No solution found.',
+  sizes: 'The sizes don’t match.',
+  'not-square': 'This needs a square matrix.',
+  'no-inverse': 'This matrix has no inverse.',
+  'not-for-matrices': 'This can’t be done with a matrix.',
+  'derivative-order': 'Write the same order after d and after the variable, as in d²/dx².',
 };
+
+const explain = (reason: FailureReason) =>
+  isNeedsParentheses(reason)
+    ? `Use parentheses around the argument of ‘${functionIn(reason)}’.`
+    : FAILURE_REASONS[reason];
 
 /**
  * A row's result, after "=". While it is worked out, the row keeps showing its
@@ -48,16 +59,17 @@ export default function ResultView({
     ) : null;
   }
   return (
-    <span data-result className="relative flex shrink-0 items-center whitespace-nowrap">
-      <span className={`flex items-center gap-1.5 ${pending ? 'result-stale' : ''}`}>
+    // However long the result, the input keeps some of the row.
+    <span data-result className="relative flex max-w-[70%] shrink-0 items-center whitespace-nowrap">
+      <span className={`flex min-w-0 items-center gap-1.5 ${pending ? 'result-stale' : ''}`}>
         {shown.source === 'error' && shown.reason ? (
-          <ExplainedError text={shown.result} reason={FAILURE_REASONS[shown.reason]} hidden={pending} style={style} />
+          <ExplainedError text={shown.result} reason={explain(shown.reason)} hidden={pending} style={style} />
         ) : shown.source === 'error' || shown.source === 'undefined' ? (
           <span className={`math-font ${shown.source === 'error' ? 'text-destructive' : 'text-foreground'}`} style={style}>
             = {shown.result}
           </span>
         ) : (
-          <StaticMath latex={'= ' + shown.result} groupDigits className="math-font text-foreground" style={style} />
+          <MathResult latex={shown.result} style={style} />
         )}
         {shown.showsExact !== undefined && <FormSwitch exact={shown.showsExact} onSwitch={onSwitchForm} />}
       </span>
@@ -66,6 +78,16 @@ export default function ResultView({
           <Waiting style={style} />
         </span>
       )}
+    </span>
+  );
+}
+
+/** A result as math. One too long for its place (a list of complex roots) scrolls sideways. */
+function MathResult({ latex, style }: { latex: string; style: CSSProperties }) {
+  const { ref, cutOff } = useCutOff<HTMLSpanElement>(latex);
+  return (
+    <span ref={ref} className={cn('min-w-0 overflow-x-auto overflow-y-hidden [scrollbar-width:none]', cutOff && FADE_OUT)}>
+      <StaticMath latex={'= ' + latex} groupDigits className="math-font text-foreground" style={style} />
     </span>
   );
 }

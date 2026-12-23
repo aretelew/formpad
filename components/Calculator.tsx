@@ -6,6 +6,7 @@ import HistoryArea from './HistoryArea';
 import Keypad from './Keypad';
 import { background, NO_RESULTS, type Results } from '@/lib/evaluation/background';
 import { makeRow, type Row, type RowResult, type Switched } from '@/lib/rows';
+import { definitionsIn } from '@/lib/names';
 import { MAX_ROWS } from '@/lib/sheets';
 import type { Modes } from '@/lib/modes';
 import { UndoHistory, type Change } from '@/lib/undoHistory';
@@ -49,6 +50,11 @@ export default function Calculator({ initialRows, onRowsChange, className }: Pro
   useEffect(() => background.evaluate({ rows, modes, switched }), [rows, modes, switched]);
   const entries = useMemo<Entry[]>(() => rows.map((row) => ({ ...row, ...resultOf(row, results) })), [rows, results]);
 
+  const definitions = useMemo(() => definitionsIn(rows, results.rows), [rows, results]);
+  // Every row marks its names again for a new set, so it is the same one until a name comes or goes.
+  const names = [...definitions.keys()].join(' ');
+  const defined = useMemo<ReadonlySet<string>>(() => new Set(names.split(' ')), [names]);
+
   const handleModesChange = useCallback((next: Modes) => {
     if (next.numberFormat !== modes.numberFormat) setSwitched(new Set());
     setModes(next);
@@ -74,8 +80,15 @@ export default function Calculator({ initialRows, onRowsChange, className }: Pro
   // Map from entry id → FieldHandle
   const fieldRefs = useRef<Map<number, FieldHandle>>(new Map());
 
-  // After a state update that adds a new entry, focus it
+  // The row to focus once it is on the page and its field has loaded. At once,
+  // not frames later: by then the user may be typing in another.
   const pendingFocusId = useRef<number | null>(null);
+  const focusPending = useCallback(() => {
+    const field = pendingFocusId.current !== null && fieldRefs.current.get(pendingFocusId.current);
+    if (!field) return;
+    pendingFocusId.current = null;
+    field.focus();
+  }, []);
 
   const setRows = useCallback((next: Row[], focusId?: number) => {
     rowsRef.current = next;
@@ -92,17 +105,7 @@ export default function Calculator({ initialRows, onRowsChange, className }: Pro
     setRows(next, focusId);
   }, [history, setRows]);
 
-  useEffect(() => {
-    if (pendingFocusId.current === null) return;
-    const id = pendingFocusId.current;
-    pendingFocusId.current = null;
-    // rAF ensures MathQuill has finished any internal reinit after the render
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        fieldRefs.current.get(id)?.focus();
-      });
-    });
-  }, [rows]);
+  useEffect(focusPending, [rows, focusPending]);
 
   const handleLiveChange = useCallback((id: number, latex: string) => {
     const cur = rowsRef.current;
@@ -146,7 +149,8 @@ export default function Calculator({ initialRows, onRowsChange, className }: Pro
   const registerField = useCallback((id: number, handle: FieldHandle | null) => {
     if (handle) fieldRefs.current.set(id, handle);
     else fieldRefs.current.delete(id);
-  }, []);
+    focusPending();
+  }, [focusPending]);
 
   const handleFocus = useCallback((id: number) => {
     activeMfRef.current = fieldRefs.current.get(id) ?? null;
@@ -203,6 +207,8 @@ export default function Calculator({ initialRows, onRowsChange, className }: Pro
     <div className={cn('flex flex-col overflow-hidden bg-background', className)}>
       <HistoryArea
         entries={entries}
+        definitions={definitions}
+        defined={defined}
         onCommit={handleCommit}
         onLiveChange={handleLiveChange}
         onDelete={handleDelete}

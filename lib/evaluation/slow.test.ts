@@ -4,7 +4,7 @@ import { setGiacBackend } from '../giac/client';
 import type { FromSlow, Work } from './messages';
 import { SlowEvaluator } from './slow';
 
-const work = (latex: string): Work => ({ key: latex, latex, angle: 'RAD', variables: {} });
+const work = (latex: string): Work => ({ key: latex, latex, modes: { angle: 'RAD', numbers: 'REAL' }, variables: {} });
 const SOLVE = work('\\operatorname{solve}\\left(x^{2}=4,x\\right)');
 
 function evaluator(limits?: Limits) {
@@ -30,7 +30,7 @@ describe('SlowEvaluator', () => {
   });
 
   it('waits for the solver, then answers', async () => {
-    setGiacBackend({ run: async () => '[["-2","2"],[-2,2]]' });
+    setGiacBackend({ run: async () => '[["-2","2"],[-2,2],[0,0]]' });
     const { posted, slow } = evaluator();
     slow.take(SOLVE);
     expect(posted).toEqual([{ type: 'waiting' }]);

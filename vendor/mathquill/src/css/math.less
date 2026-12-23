@@ -328,6 +328,28 @@
     position: relative;
   }
 
+  // formpad: a matrix. Its cells fill the grid, so a click anywhere in it is
+  // in one.
+  .mq-matrix {
+    vertical-align: middle;
+  }
+  // Its power goes by its top, where the usual raise would look like a term
+  // after it: A −1. The cursor may be between the two.
+  .mq-matrix + .mq-supsub.mq-sup-only,
+  .mq-matrix + .mq-cursor + .mq-supsub.mq-sup-only {
+    vertical-align: top;
+  }
+  .mq-matrix-cells {
+    display: inline-grid;
+    vertical-align: middle;
+  }
+  .mq-matrix-cell {
+    min-width: 1.4em;
+    padding: 0.2em 0.4em;
+    text-align: center;
+    align-content: center;
+  }
+
   .mq-array {
     vertical-align: middle;
     text-align: center;

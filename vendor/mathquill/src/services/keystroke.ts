@@ -326,6 +326,8 @@ ControllerBase.onNotify(function (cursor: Cursor, e: ControllerEvent) {
 class Controller_keystroke extends Controller_focusBlur {
   keystroke(key: string, evt?: KeyboardEvent) {
     this.cursor.parent.keystroke(key, evt, this.getControllerSelf());
+    // formpad: services/derivative.ts
+    if (!this.cursor.anticursor) seekMissingVariable(this.cursor);
   }
 
   escapeDir(dir: Direction, _key: string, e?: KeyboardEvent) {
@@ -357,6 +359,9 @@ class Controller_keystroke extends Controller_focusBlur {
     var cursor = this.cursor,
       updown = cursor.options.leftRightIntoCmdGoes;
     var cursorDir = cursor[dir];
+
+    // formpad: services/derivative.ts
+    if (stepWithoutVariable(cursor, dir)) return this.notify('move');
 
     if (cursor.selection) {
       cursor.insDirOf(dir, cursor.selection.getEnd(dir));
@@ -404,6 +409,9 @@ class Controller_keystroke extends Controller_focusBlur {
     var cursor = self.notify('upDown').cursor;
     var dirInto: 'upInto' | 'downInto';
     var dirOutOf: 'upOutOf' | 'downOutOf';
+
+    // formpad: services/derivative.ts
+    if (crossWithoutVariable(cursor, dir)) return self;
 
     if (dir === 'up') {
       dirInto = 'upInto';

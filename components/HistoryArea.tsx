@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Entry } from './Calculator';
 import HistoryRow, { ROW_HEIGHT } from './HistoryRow';
+import { VariablePeek } from './VariableMarks';
+import type { Definitions } from '@/lib/names';
 import type { FieldHandle } from '@/types/mathfield';
 import { cn } from '@/lib/utils';
 
@@ -13,6 +15,9 @@ const MORE_ROWS = 10;
 
 interface Props {
   entries: Entry[];
+  definitions: Definitions;
+  /** The names in `definitions`: all the rows need of it. */
+  defined: ReadonlySet<string>;
   onCommit: (id: number, latex: string) => void;
   onLiveChange: (id: number, latex: string) => void;
   onDelete: (id: number) => void;
@@ -22,7 +27,7 @@ interface Props {
   registerField: (id: number, handle: FieldHandle | null) => void;
 }
 
-export default function HistoryArea({ entries, onCommit, onLiveChange, onDelete, onFocus, onNavigate, onSwitchForm, registerField }: Props) {
+export default function HistoryArea({ entries, definitions, defined, onCommit, onLiveChange, onDelete, onFocus, onNavigate, onSwitchForm, registerField }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   // The rows fill the area: the top one is at its top edge or scrolled past it.
@@ -68,6 +73,7 @@ export default function HistoryArea({ entries, onCommit, onLiveChange, onDelete,
           <HistoryRow
             key={entry.id}
             {...entry}
+            defined={defined}
             focusOnMount={!drawnLate.has(entry.id)}
             deletable={entries.length > 1}
             onCommit={onCommit}
@@ -80,6 +86,7 @@ export default function HistoryArea({ entries, onCommit, onLiveChange, onDelete,
           />
         ))}
       </div>
+      <VariablePeek containerRef={containerRef} definitions={definitions} />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { savedResults } from './savedResults';
 
 const request: RowsRequest = {
   rows: [{ id: 1, latex: 'a=2', committed: true }, { id: 2, latex: 'a+1', committed: false }],
-  modes: { angle: 'RAD', numberFormat: 'DEC' },
+  modes: { angle: 'RAD', numberFormat: 'DEC', numbers: 'REAL' },
   switched: new Set(),
 };
 const rows: AnsweredRow[] = [
@@ -28,7 +28,8 @@ describe('savedResults', () => {
   it.each<[string, Partial<RowsRequest>]>([
     ['a row changed', { rows: [{ id: 1, latex: 'a=3', committed: true }, request.rows[1]] }],
     ['a row was entered', { rows: [request.rows[0], { ...request.rows[1], committed: true }] }],
-    ['the angle unit changed', { modes: { angle: 'DEG', numberFormat: 'DEC' } }],
+    ['the angle unit changed', { modes: { ...request.modes, angle: 'DEG' } }],
+    ['the number system changed', { modes: { ...request.modes, numbers: 'COMPLEX' } }],
     ['a row shows its other form', { switched: new Set([1]) }],
   ])('has none once %s', (_, change) => {
     savedResults.write(request, rows);

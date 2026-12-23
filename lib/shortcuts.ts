@@ -4,8 +4,8 @@ import { functionOperatorNames } from './functionHints';
 // becomes the function sinh rather than sin·h. MathQuill matches the longest
 // word, so "arcsinh" wins over "sin".
 
-/** Words that become a symbol or a structure (√, ∛, π, ∞). */
-export const AUTO_COMMANDS = 'sqrt cbrt nthroot pi tau theta alpha phi infinity infty';
+/** Words that become a symbol or a structure (√, ∛, lim with its arrow, π, ∞). */
+export const AUTO_COMMANDS = 'sqrt cbrt nthroot lim pi tau theta alpha phi infinity infty';
 
 const TRIG = ['sin', 'cos', 'tan', 'sec', 'csc', 'cot'];
 

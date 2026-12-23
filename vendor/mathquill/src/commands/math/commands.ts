@@ -257,6 +257,24 @@ function getCtrlSeqsFromBlock(block: NodeRef): string {
 
 Options.prototype.charsThatBreakOutOfSupSub = '';
 
+// formpad: whether `block`, whose last node is `end`, is the base of a log and
+// ready for its argument: a ( typed after `log_2` starts it. After a function's
+// name (`log_sin`), the ( is that function's.
+function isFinishedLogBase(block: MathBlock, end: MQNode): boolean {
+  const supsub = block.parent as SupSub;
+  const name = supsub[L];
+  return (
+    block === supsub.sub &&
+    name instanceof Letter &&
+    name.endsWord === 'log' &&
+    !endsFunctionName(end)
+  );
+}
+
+function endsFunctionName(node: MQNode): boolean {
+  return node instanceof Letter && !!node.endsWord;
+}
+
 /**
  * A SupSub node is a superscript, subscript, or both. It is possible to edit a SupSub node
  * from being a superscript to a subscript without deleting the node by adding a subscript
@@ -424,7 +442,8 @@ class SupSub extends MathCommand {
         cursor[L] &&
         !cursor[R] &&
         !cursor.selection &&
-        cursor.options.charsThatBreakOutOfSupSub.indexOf(ch) > -1
+        (cursor.options.charsThatBreakOutOfSupSub.indexOf(ch) > -1 ||
+          (ch === '(' && isFinishedLogBase(this, cursor[L])))
       ) {
         cursor.insRightOf(this.parent);
         cursor.controller.aria.queue('Baseline');
@@ -954,6 +973,18 @@ var Fraction =
       }
     });
 
+// formpad: whether an operator that applies to what's after it ends at `node`:
+// ∑, ∏, ∫, lim or d/dx, along with any limits written as its sub/superscript.
+function endsPrefixOperator(node: NodeRef): boolean {
+  while (node instanceof SupSub) node = node[L];
+  return (
+    node instanceof SummationNotation ||
+    node instanceof IndefiniteIntegral ||
+    node instanceof Limit ||
+    isDerivativeOperator(node)
+  );
+}
+
 var LiveFraction =
   (LatexCmds.over =
   CharCmds['/'] =
@@ -975,26 +1006,12 @@ var LiveFraction =
                 (leftward instanceof DigitGroupingChar &&
                   leftward._groupingClass === 'mq-ellipsis-end') ||
                 leftward instanceof (LatexCmds.text || noop) ||
-                leftward instanceof SummationNotation ||
+                endsPrefixOperator(leftward) ||
                 leftward.ctrlSeq === '\\ ' ||
                 /^[,;:]$/.test(leftward.ctrlSeq as string)
               ) //lookbehind for operator
             )
               leftward = leftward[L];
-          }
-          if (
-            leftward instanceof SummationNotation &&
-            leftward[R] instanceof SupSub
-          ) {
-            // The previous step scanned too far. `\sum_1^5` looks like [SummationNotation,SupSub],
-            // so scan back right
-            leftward = leftward[R] as MQNode;
-            let leftwardR = leftward[R];
-            if (
-              leftwardR instanceof SupSub &&
-              leftwardR.ctrlSeq != leftward.ctrlSeq
-            )
-              leftward = leftward[R];
           }
 
           // `leftward` is the first node (from-right-to-left) that is broken on, so

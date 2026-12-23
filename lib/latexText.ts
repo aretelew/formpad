@@ -5,7 +5,12 @@
 // Every superscript and subscript is a script node, drawn as <sup> or <sub>,
 // so x², e^(2x) and log₂ look alike whatever the script holds. Unicode covers
 // the rest: Greek letters, √ ∫ ∑ π ≤ ×. What it can't show degrades to
-// readable ASCII math: (a+b)/(c+d). Broken LaTeX keeps what's readable.
+// readable ASCII math: (a+b)/(c+d), and a matrix to its size: [2×3]. Broken
+// LaTeX keeps what's readable.
+
+import { GREEK } from './greek';
+import { definitionIn } from './names';
+import { joinWords } from './words';
 
 export type TitleNode = string | { script: 'sup' | 'sub'; children: TitleNode[] };
 
@@ -24,9 +29,7 @@ const VULGAR: Record<string, string> = {
 };
 
 const SYMBOLS: Record<string, string> = {
-  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε', zeta: 'ζ', eta: 'η',
-  theta: 'θ', vartheta: 'ϑ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π',
-  rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
+  ...GREEK, pi: 'π',
   Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
   infty: '∞', cdot: '·', times: '×', div: '÷', pm: '±', mp: '∓',
   le: '≤', leq: '≤', ge: '≥', geq: '≥', ne: '≠', neq: '≠', approx: '≈', equiv: '≡', sim: '∼', propto: '∝',
@@ -50,7 +53,10 @@ const wrap = (text: string) => (/^[\p{L}\p{N}.]+$/u.test(visible(text)) ? text :
 export function latexToTitle(latex: string): TitleNode[] {
   const root: TitleNode[] = [];
   const stack: TitleNode[][] = [root];
-  for (const part of convert(visible(latex)).split(new RegExp(`(${MARK})`, 'u'))) {
+  // cost=5, not cos t=5.
+  const word = definitionIn(latex)?.word;
+  const spelled = word ? joinWords(latex, new Set([word])) : latex;
+  for (const part of convert(visible(spelled)).split(new RegExp(`(${MARK})`, 'u'))) {
     const into = stack[stack.length - 1];
     if (part === SUP_OPEN || part === SUB_OPEN) {
       const children: TitleNode[] = [];
@@ -81,6 +87,25 @@ function convert(latex: string): string {
     if (latex[i] === '\\') return sequence(true);
     const ch = latex[i++];
     return ch === '-' ? '−' : ch;
+  }
+
+  /** A matrix, from after its \begin through its \end, as its size: [2×3].
+   *  Its entries would run on, and don't read as a matrix on one line. */
+  function matrixSize(): string {
+    let rows = 1, columns = 1;
+    // Inside this one, a matrix in a cell has separators of its own.
+    let depth = 1;
+    while (i < latex.length && depth > 0) {
+      const ch = latex[i++];
+      const command = ch === '\\' ? commandName() : null;
+      if (command === 'begin') depth++;
+      else if (command === 'end') depth--;
+      else if (depth > 1) continue;
+      else if (command === '\\') rows++;
+      else if (ch === '&' && rows === 1) columns++;
+    }
+    argument(); // \end's {bmatrix}
+    return `[${rows}×${columns}]`;
   }
 
   /** Up to the closing brace (consumed) or the end; `one`: a single item only. */
@@ -128,7 +153,8 @@ function convert(latex: string): string {
           }
           const radical = !index ? '√' : index === '3' ? '∛' : index === '4' ? '∜' : `${sup(index)}√`;
           append(radical + wrap(argument()));
-        } else if (name === 'operatorname') appendFunction(argument());
+        } else if (name === 'begin') append(matrixSize());
+        else if (name === 'operatorname') appendFunction(argument());
         else if (TEXT_COMMANDS.has(name)) append(argument());
         else if (SPACES.has(name)) { if (out && !out.endsWith(' ')) out += ' '; spaceBeforeWord = false; }
         else if (name in BIG_OPERATORS) appendFunction(BIG_OPERATORS[name]);

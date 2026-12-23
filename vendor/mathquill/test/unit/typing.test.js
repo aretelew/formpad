@@ -72,6 +72,55 @@ suite('typing with auto-replaces', function () {
       assert.equal(mq_basic.latex(), '\\frac{1}{2}');
     });
 
+    test('formpad: leaves an operator on what follows out of the fraction', function () {
+      [
+        '\\int',
+        '\\int_{0}^{1}',
+        '\\sum_{n=1}^{5}',
+        '\\lim_{x\\to0}',
+        '\\frac{d}{dx}',
+        '\\frac{d^{2}}{dx^{2}}',
+        '\\frac{\\partial^{2}}{\\partial y\\partial x}'
+      ].forEach(function (operator) {
+        mq.latex('2' + operator)
+          .typedText('x^2')
+          .keystroke('Right')
+          .typedText('/x');
+        assertLatex('2' + operator + '\\frac{x^{2}}{x}');
+        mq.latex(operator).typedText('/');
+        assertLatex(operator + '\\frac{ }{ }');
+      });
+    });
+
+    test('formpad: takes in other functions and fractions', function () {
+      [
+        '\\sin x',
+        '\\log_{2}x',
+        '\\frac{d}{2}x',
+        '\\frac{dy}{dx}x',
+        '\\frac{d}{d}x'
+      ].forEach(function (before) {
+        mq.latex(before).typedText('/2');
+        assertLatex('\\frac{' + before + '}{2}');
+      });
+    });
+
+    test('formpad: ( leaves the base of a log', function () {
+      [
+        ['log_2(8', '\\log_{2}\\left(8\\right)'],
+        ['log_x(8', '\\log_{x}\\left(8\\right)'],
+        // The parenthesis is the base's own, not the log's.
+        ['log_(2', '\\log_{\\left(2\\right)}'],
+        ['log_sin(2', '\\log_{\\sin\\left(2\\right)}'],
+        // Only a log's base.
+        ['x_2(8', 'x_{2\\left(8\\right)}'],
+        ['log^2(8', '\\log^{2\\left(8\\right)}']
+      ].forEach(function (typed) {
+        mq.latex('').typedText(typed[0]);
+        assertLatex(typed[1]);
+      });
+    });
+
     test('digit grouping ellipsis affects LiveFraction', () => {
       mq.config({
         enableDigitGrouping: true,
@@ -1445,8 +1494,9 @@ suite('typing with auto-replaces', function () {
     });
 
     test('command is a built-in operator name', function () {
+      // formpad: not lim, a command of its own (commands/math/limit.ts)
       var cmds = (
-        'Pr arg deg det dim exp gcd hom inf ker lg lim ln log max min sup' +
+        'Pr arg deg det dim exp gcd hom inf ker lg ln log max min sup' +
         ' limsup liminf injlim projlim Pr'
       ).split(' ');
       for (var i = 0; i < cmds.length; i += 1) {
@@ -1462,7 +1512,7 @@ suite('typing with auto-replaces', function () {
     test('built-in operator names even after auto-operator names overridden', function () {
       MQ.config({ autoOperatorNames: 'sin inf arcosh cosh cos cosec csc' });
       // ^ happen to be the ones required by autoOperatorNames.test.js
-      var cmds = 'Pr arg deg det exp gcd inf lg lim ln log max min sup'.split(
+      var cmds = 'Pr arg deg det exp gcd inf lg ln log max min sup'.split(
         ' '
       );
       for (var i = 0; i < cmds.length; i += 1) {

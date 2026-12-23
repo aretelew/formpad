@@ -104,6 +104,14 @@ var latexMathParser = (function () {
   return latexMath;
 })();
 
+/** formpad: the math `latex` stands for; false if any of it can't be read. */
+function readLatex(latex: unknown): MathBlock | false {
+  return latexMathParser
+    .skip(Parser.eof)
+    .or(Parser.all.result<false>(false))
+    .parse(latex);
+}
+
 baseOptionProcessors.maxDepth = function (depth: number | undefined) {
   return typeof depth === 'number' ? depth : undefined;
 };
@@ -525,13 +533,7 @@ class Controller_latex extends Controller_keystroke {
   private renderLatexMathFromScratch(latex: unknown) {
     var root = this.root,
       cursor = this.cursor;
-    var all = Parser.all;
-    var eof = Parser.eof;
-
-    var block = latexMathParser
-      .skip(eof)
-      .or(all.result<false>(false))
-      .parse(latex);
+    var block = readLatex(latex);
 
     if (block) {
       root.replaceContents(block);

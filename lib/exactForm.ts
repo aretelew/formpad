@@ -1,4 +1,5 @@
-// Which exact results are worth showing in place of a decimal.
+// Which exact results are worth showing in place of a decimal, and which are
+// worth keeping for the rows that use them.
 
 import type { Expression, MathJsonExpression } from '@cortex-js/compute-engine';
 
@@ -25,8 +26,56 @@ export function exactForm(value: Expression): string | null {
   if (isNumber(json)) return null;
   const leaves = countLeaves(json);
   if (leaves === null || leaves > MAX_LEAVES) return null;
-  // The CE groups digits (1\,000); the calculator's numbers never are.
-  return value.latex.replace(/(\d)\\,(?=\d)/g, '$1');
+  return ungrouped(value.latex);
+}
+
+/** The CE groups digits (1\,000); the calculator's numbers never are. */
+export const ungrouped = (latex: string) => latex.replace(/(\d)\\,(?=\d)/g, '$1');
+
+// Other functions that take little to work out, unlike an integral or a sum.
+const FUNCTIONS = new Set([
+  'Abs', 'Ln', 'Log', 'Complex',
+  'Sin', 'Cos', 'Tan', 'Sec', 'Csc', 'Cot', 'Arcsin', 'Arccos', 'Arctan', 'Arcsec', 'Arccsc', 'Arccot',
+  'Sinh', 'Cosh', 'Tanh', 'Sech', 'Csch', 'Coth', 'Arsinh', 'Arcosh', 'Artanh', 'Arsech', 'Arcsch', 'Arcoth',
+]);
+
+// How long the MathJSON may be of a value worked out again: with more digits,
+// for a formula as long as anyone types; and by the rows that use it, so that
+// one built on the row above's, row after row, doesn't grow for ever.
+const MAX_LENGTH = 1000;
+const MAX_KEPT_LENGTH = 200;
+
+/** Whether `value` is quick to work out again. */
+export function isQuick(value: Expression): boolean {
+  const json = value.json;
+  return Array.isArray(json) && isClosedForm(json) && JSON.stringify(json).length <= MAX_LENGTH;
+}
+
+/**
+ * Whether `value` is a whole number a variable can stand for with all its
+ * digits: longer ones would double in length with each row that squares the last.
+ */
+export function isKeptWhole(value: Expression): boolean {
+  const json = value.json;
+  return isNumber(json) && value.isInteger === true && JSON.stringify(json).length <= MAX_LENGTH;
+}
+
+/**
+ * Whether a variable can stand for `value` itself, though it has no exact form
+ * worth showing: 8^(1/2^50) is 1 to the digits a decimal has, but its 2^50th
+ * power is 8. A fraction can't: one too long to show gets longer with each
+ * term of a sum it is in, for seconds.
+ */
+export function canKeepExact(value: Expression): boolean {
+  const json = value.json;
+  return isQuick(value) && value.operator !== 'Rational' && !hasDecimal(json) && JSON.stringify(json).length <= MAX_KEPT_LENGTH;
+}
+
+function isClosedForm(json: MathJsonExpression): boolean {
+  if (typeof json === 'string') return CONSTANTS.has(json);
+  if (!Array.isArray(json)) return isNumber(json);
+  const [op, ...args] = json as [string, ...MathJsonExpression[]];
+  return (OPERATORS.has(op) || FUNCTIONS.has(op)) && args.every(isClosedForm);
 }
 
 /** Whether `json` holds a decimal (0.5, 1e-7): what is typed with one is shown in decimals. */

@@ -1,13 +1,14 @@
 import { evaluateLatex, symbolName, unknownsOf, type Evaluate, type Value, type Variables } from './computeEngine';
+import { isMatrixResult, MATRIX_FAILURES } from './matrices';
 import type { Modes } from './modes';
-import type { Row, RowResult, Switched } from './rows';
+import { definitionIn } from './names';
+import { remembered } from './remembered';
+import type { FailureReason, Row, RowResult, Switched } from './rows';
+import { joinWords } from './words';
 
 const NONE_SWITCHED: Switched = new Set();
 
 const ANS_LATEX = '\\operatorname{ans}';
-
-// `a=3` or `x_{1}=2`: a name, then a value.
-const DEFINITION = /^\s*([a-zA-Z](?:_\{[a-zA-Z0-9]+\}|_[a-zA-Z0-9])?)\s*=([^=]+)$/;
 
 // What stands for the value of a row that has none yet:
 // it is still being worked out, so the rows that use it are pending too;
@@ -17,7 +18,13 @@ const UNSETTLED = Symbol('unsettled');
 
 type Waiting = typeof PENDING | typeof UNSETTLED;
 type Scope = Record<string, Value | Waiting>;
-type Outcome = { result: RowResult; value: Value | Waiting | null; defines?: string };
+type Outcome = { result: RowResult; value: Value | Waiting | null };
+
+// Failures that can pass while typing: no roots (x=x on the way to x=x^2-2), a
+// matrix's (A+1 on the way to A+1B), or a derivative's (d²/dx on the way to
+// d²/dx²). They show only once entered, as other errors; the rest are worth
+// saying at once.
+const PASSING: ReadonlySet<FailureReason> = new Set<FailureReason>(['unsolved', ...MATRIX_FAILURES, 'derivative-order']);
 
 const blank: RowResult = { result: '', source: '' };
 const nothing: Outcome = { result: blank, value: null };
@@ -44,7 +51,7 @@ export function evaluateRows(
   switched: Switched = NONE_SWITCHED,
   evaluate: Evaluate = evaluateLatex,
 ): RowResult[] {
-  const names = rows.flatMap((row) => definitionIn(row.latex)?.name ?? []);
+  const names = rows.flatMap((row) => definedName(row.latex) ?? []);
   let scope: Scope = Object.fromEntries(names.map((name) => [name, UNSETTLED]));
   let outcomes = evaluateInOrder(rows, modes, switched, scope, evaluate);
   // Each round settles at least one more definition; the limit is for the
@@ -61,10 +68,15 @@ export function evaluateRows(
 }
 
 function evaluateInOrder(rows: Row[], modes: Modes, switched: Switched, scope: Scope, evaluate: Evaluate): Outcome[] {
+  // Words with no value are letters: m, g and h in mgh=x.
+  const words = new Set(rows.flatMap(({ latex }) => {
+    const word = definitionIn(latex)?.word;
+    return word && definedName(latex)! in scope ? [word] : [];
+  }));
   const outcomes: Outcome[] = [];
   let ans: Outcome['value'] = null;
   for (const row of rows) {
-    const outcome = evaluateRow(row, modes, switched.has(row.id), ans === null ? scope : { ...scope, ans }, evaluate);
+    const outcome = evaluateRow({ ...row, latex: joinWords(row.latex, words) }, modes, switched.has(row.id), ans === null ? scope : { ...scope, ans }, evaluate);
     outcomes.push(outcome);
     ans = outcome.value;
   }
@@ -77,30 +89,31 @@ function evaluateRow(row: Row, modes: Modes, switched: boolean, scope: Scope, ev
   if (!latex) return nothing;
   if (latex.includes(ANS_LATEX) && !('ans' in scope)) return failure(row);
 
-  const definition = definitionIn(latex);
-  const defines = definition?.name;
-  const expression = definition?.value ?? latex;
-  const waiting = (value: Waiting): Outcome => ({ result: { result: '', source: 'pending' }, value, defines });
+  const defines = definedName(latex);
+  const expression = defines ? latex.slice(latex.indexOf('=') + 1) : latex;
+  const waiting = (value: Waiting): Outcome => ({
+    result: { result: '', source: 'pending', ...(defines && { defines }) },
+    value,
+  });
 
   // The values it uses. A definition can't use its own name (a=a+1).
   const names = unknownsOf(expression).filter((name) => name in scope && name !== defines);
   if (names.some((name) => scope[name] === UNSETTLED)) return waiting(UNSETTLED);
   if (names.some((name) => scope[name] === PENDING)) return waiting(PENDING);
   const variables = Object.fromEntries(names.map((name) => [name, scope[name]])) as Variables;
-  const evaluation = evaluate(expression, modes.angle, variables);
+  const evaluation = evaluate(expression, modes, variables);
 
   if (evaluation === 'Unfinished') return nothing;
   if (evaluation === 'Pending') return waiting(PENDING);
   if (evaluation === null) return failure(row);
   if (evaluation === 'Undefined') return { result: { result: 'undefined', source: 'undefined' }, value: null };
   if ('failed' in evaluation) {
-    // Finding no roots can pass while typing (x=x on the way to x=x^2-2), so
-    // it shows only once entered, as other errors. The rest are worth saying at once.
-    const shown = row.committed || evaluation.failed !== 'unsolved';
+    const shown = row.committed || !PASSING.has(evaluation.failed);
     return { result: shown ? { result: 'error', source: 'error', reason: evaluation.failed } : blank, value: null };
   }
   // Desmos shows nothing after a row that is already its own value (42, −5).
-  const shown = (form: string) => (form === latex ? '' : form);
+  // Nor after a matrix given a name, whose row has it in full already.
+  const shown = (form: string) => (form === latex || (form === expression && isMatrixResult(form)) ? '' : form);
   const decimal = shown(evaluation.display);
   const exact = evaluation.exact === null ? null : shown(evaluation.exact);
   // Only a row with two forms to show can switch between them.
@@ -111,22 +124,21 @@ function evaluateRow(row: Row, modes: Modes, switched: boolean, scope: Scope, ev
       result: exactFirst && exact !== null ? exact : decimal,
       source: 'ce',
       ...(switchable && { showsExact: exactFirst }),
+      ...(defines && evaluation.value !== null && { defines }),
     },
     value: evaluation.value,
-    defines,
   };
 }
 
-/** What a row such as `a=3` defines: the CE's name for it, and the LaTeX of its value. */
-function definitionIn(latex: string): { name: string; value: string } | null {
-  const match = DEFINITION.exec(latex);
-  const name = match && symbolName(match[1]);
-  return name ? { name, value: match[2] } : null;
-}
+/** The CE's name for what a row such as `a=3` defines. */
+const definedName = remembered((latex: string): string | null => {
+  const definition = definitionIn(latex);
+  return definition && symbolName(definition.name);
+});
 
 function definedBy(outcomes: Outcome[]): Scope {
   const scope: Scope = {};
-  for (const { defines, value } of outcomes) {
+  for (const { result: { defines }, value } of outcomes) {
     if (defines && value !== null) scope[defines] = value;
   }
   return scope;

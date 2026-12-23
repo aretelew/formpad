@@ -13,9 +13,17 @@ const REWRITES: [RegExp, string][] = [
   [/(?<![\d.])(\d+(?:\.\d*)?|\.\d+)\\%/g, '{$1}\\%'],
   // A ∫ whose bounds were left empty is indefinite.
   [/\\int_\{\s*\}\^\{\s*\}/g, '\\int '],
-  // The keypad writes lim as the letters "lim".
-  [/(^|[^\\a-zA-Z])lim_/g, '$1\\lim_'],
+  // The CE's name for a matrix's trace.
+  [/\\operatorname\{trace\}/g, '\\operatorname{tr}'],
 ];
+
+/**
+ * LaTeX from outside the editor, as the editor writes it now. Sheets saved
+ * before lim was a command have it as the letters "lim", as pasted text can.
+ */
+export function upgradeLatex(latex: string): string {
+  return latex.replace(/(^|[^\\a-zA-Z])lim_/g, '$1\\lim_');
+}
 
 /** `latex` in the form the Compute Engine reads. */
 export function toComputeEngineLatex(latex: string): string {
@@ -24,15 +32,18 @@ export function toComputeEngineLatex(latex: string): string {
 
 // A slot still empty, which the CE might even accept, wrongly: an empty
 // placeholder (`x^{ }` reads as x) or brackets (`\sin\left(\right)`), a
-// derivative of any order with no variable yet (d/d reads as 1), or an
-// integral whose differential has no variable yet (`\int x\,d` integrates over
-// d). Checked after the rewrites, which drop ∫'s empty bounds.
+// derivative of any order with no variable yet (d/d reads as 1), an integral
+// whose differential has no variable yet (`\int x\,d` integrates over d), a side
+// of a limit's arrow, or a cell of a matrix. Checked after the rewrites, which
+// drop ∫'s empty bounds.
 const BARE_DIFFERENTIAL = String.raw`(?:d|\\partial)(?:\^\{[^{}]*\})?`; // d, ∂ or dⁿ
 const UNFINISHED = [
   /\{\s*\}/,
   /\\left(?:\(|\[|\|)\s*\\right(?:\)|\]|\|)/,
   new RegExp(String.raw`\\frac\{${BARE_DIFFERENTIAL}\}\{${BARE_DIFFERENTIAL}\}`),
   /\\int.*(?<![a-zA-Z\\])d\s*$/,
+  /\\lim_\{\s*\\to|\\to\s*\}/,
+  /(?:\\begin\{bmatrix\}|&|\\\\)\s*(?=&|\\\\|\\end)/,
 ];
 
 /** The row is still being typed, so it has no result yet. */

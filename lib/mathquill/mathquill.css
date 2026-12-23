@@ -346,6 +346,23 @@
 .mq-math-mode .mq-bracket-container {
   position: relative;
 }
+.mq-math-mode .mq-matrix {
+  vertical-align: middle;
+}
+.mq-math-mode .mq-matrix + .mq-supsub.mq-sup-only,
+.mq-math-mode .mq-matrix + .mq-cursor + .mq-supsub.mq-sup-only {
+  vertical-align: top;
+}
+.mq-math-mode .mq-matrix-cells {
+  display: inline-grid;
+  vertical-align: middle;
+}
+.mq-math-mode .mq-matrix-cell {
+  min-width: 1.4em;
+  padding: 0.2em 0.4em;
+  text-align: center;
+  align-content: center;
+}
 .mq-math-mode .mq-array {
   vertical-align: middle;
   text-align: center;
