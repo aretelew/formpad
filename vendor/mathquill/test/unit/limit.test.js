@@ -28,6 +28,30 @@ suite('formpad: limits', function () {
     assertLatex('x\\to0', 'outside a limit');
   });
 
+  test('an arrow pasted or selected into the variable becomes the one there', function () {
+    mq.cmd('\\lim').write('x\\to0').typedText('1');
+    assertLatex('\\lim_{x\\to01}');
+    mq.latex('x\\to0').select().cmd('\\lim').typedText('1');
+    assertLatex('\\lim_{x\\to01}');
+    mq.latex('x').select().cmd('\\lim').typedText('1');
+    assertLatex('\\lim_{x\\to1}', 'without an arrow');
+    mq.latex('\\lim_{xy\\to0}').keystroke('Ctrl-Home Right Right').typedText('->1');
+    assertLatex('\\lim_{x\\to1y0}', 'typed in the middle');
+  });
+
+  test('a ( typed after what it approaches leaves the limit', function () {
+    [
+      ['limx->0(y', '\\lim_{x\\to0}\\left(y\\right)'],
+      ['limx->a(y', '\\lim_{x\\to a}\\left(y\\right)'],
+      ['limx->(y', '\\lim_{x\\to\\left(y\\right)}'],
+      ['limx->-(y', '\\lim_{x\\to-\\left(y\\right)}'],
+      ['limx->sin(y', '\\lim_{x\\to\\sin\\left(y\\right)}']
+    ].forEach(function (pair) {
+      mq.latex('').typedText(pair[0]);
+      assertLatex(pair[1]);
+    });
+  });
+
   test('left and right go through both slots', function () {
     mq.latex('\\lim_{x\\to0}').keystroke('Left Left Left').typedText('y');
     assertLatex('\\lim_{xy\\to0}');

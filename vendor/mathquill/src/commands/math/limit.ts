@@ -2,8 +2,10 @@
 // arrow is part of it, with a slot on each side. Upstream has only the name,
 // whose subscript the arrow had to be typed into.
 //
-// - Typing an arrow (-> or →) after the variable goes on to the other slot, so
-//   a limit also types as it reads.
+// - An arrow typed (-> or →), pasted or selected into the variable's slot
+//   becomes the limit's own, and what follows it goes to the other slot.
+// - Typing ( after what the variable approaches leaves the limit, as after a
+//   log's base. So `lim x->0 (x+1)` types as it reads.
 // - Backspace at the start of a slot goes back to the one before, or out of the
 //   limit, and removes a limit that is empty.
 
@@ -28,6 +30,13 @@ class Limit extends MathCommand {
     ])
   );
 
+  createLeftOf(cursor: Cursor) {
+    super.createLeftOf(cursor);
+    // What was selected is now the variable, with the cursor in the other slot.
+    var variable = this.getEnd(L);
+    if (firstArrow(variable)) mergeLimitArrow(cursor.insAtRightEnd(variable));
+  }
+
   latexRecursive(ctx: LatexContext) {
     this.checkCursorContextOpen(ctx);
     ctx.uncleanedLatex += this.ctrlSeq + '_{';
@@ -47,8 +56,7 @@ class Limit extends MathCommand {
       .or(Parser.succeed(new MathBlock()))
       .map((subscript) => {
         this.createBlocks();
-        var arrow = subscript.getEnd(L);
-        while (arrow && !isArrow(arrow)) arrow = arrow[R];
+        var arrow = firstArrow(subscript);
         var before = arrow ? arrow[L] : subscript.getEnd(R);
         var after = arrow && arrow[R];
         if (after) {
@@ -76,20 +84,52 @@ class Limit extends MathCommand {
         else cursor.insDirOf(dir, this.parent);
       };
     });
+    variable.writeLatex = function (cursor: Cursor, latex: string) {
+      MathBlock.prototype.writeLatex.call(this, cursor, latex);
+      mergeLimitArrow(cursor);
+    };
+    target.write = function (cursor: Cursor, ch: string) {
+      var end = cursor[L];
+      if (
+        ch === '(' &&
+        end &&
+        !cursor[R] &&
+        !cursor.selection &&
+        !(end instanceof BinaryOperator) &&
+        !endsFunctionName(end)
+      ) {
+        cursor.insRightOf(this.parent);
+      }
+      MathBlock.prototype.write.call(this, cursor, ch);
+    };
   }
 }
 
 LatexCmds.lim = Limit;
 
-function isArrow(node: MQNode) {
-  return node.ctrlSeq === '\\to ' || node.ctrlSeq === '\\rightarrow ';
+function firstArrow(block: MQNode): NodeRef {
+  var node = block.getEnd(L);
+  while (node && !/^\\(to|rightarrow) $/.test(node.ctrlSeq || '')) node = node[R];
+  return node;
 }
 
-/** Goes from a limit's variable to what it approaches, for an arrow typed
- *  there. Returns false in any other place. */
-function passLimitArrow(cursor: Cursor) {
-  var limit = cursor.parent.parent;
-  if (!(limit instanceof Limit) || cursor.parent !== limit.getEnd(L)) return false;
-  cursor.insAtLeftEnd(limit.getEnd(R));
-  return true;
+/** If the cursor is in a limit's variable and there is an arrow there, makes it
+ *  the limit's: what follows it, with the cursor, goes to the other slot. */
+function mergeLimitArrow(cursor: Cursor) {
+  var variable = cursor.parent;
+  var limit = variable.parent;
+  if (!(limit instanceof Limit) || variable !== limit.getEnd(L)) return;
+  var arrow = firstArrow(variable);
+  if (!arrow) return;
+
+  var target = limit.getEnd(R);
+  var cursorL = cursor[L];
+  if (arrow[R]) {
+    var after = new Fragment(arrow[R], variable.getEnd(R));
+    after.domFrag().prependTo(target.domFrag().oneElement());
+    after.disown().adopt(target, 0, target.getEnd(L));
+  }
+  if (!cursorL || cursorL === arrow) cursor.insAtLeftEnd(target);
+  else cursor.insRightOf(cursorL);
+  arrow.remove();
 }

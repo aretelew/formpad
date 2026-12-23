@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isStillTyping, toComputeEngineLatex } from './inputLatex';
+import { isStillTyping, toComputeEngineLatex, upgradeLatex } from './inputLatex';
 
 describe('isStillTyping', () => {
   it.each([
@@ -15,7 +15,7 @@ describe('isStillTyping', () => {
     ['\\frac{d^{10}}{d^{10}}'],
     ['\\frac{\\partial^{3}}{\\partial^{3}}x^{3}y'],
     ['\\frac{d^{ }}{d^{ }}'],
-    ['lim_{ }'],
+    ['\\lim_{ }'],
     ['\\lim_{\\to}'],
     ['\\lim_{x\\to}x'],
     ['\\lim_{\\to0}x'],
@@ -34,10 +34,21 @@ describe('isStillTyping', () => {
     ['\\frac{d}{dx}x^{2}'],
     ['\\frac{d^{3}}{dx^{3}}x^{5}'],
     ['\\frac{\\partial^{3}}{\\partial x^{3}}x^{3}y'],
-    ['lim_{x\\to0}\\frac{\\sin\\left(x\\right)}{x}'],
+    ['\\lim_{x\\to0}\\frac{\\sin\\left(x\\right)}{x}'],
     ['\\operatorname{nCr}\\left(5,2\\right)'],
   ])('is false for %s', (latex) => {
     expect(isStillTyping(latex)).toBe(false);
+  });
+});
+
+describe('upgradeLatex', () => {
+  it.each([
+    ['lim_{x\\to0}x', '\\lim_{x\\to0}x'],
+    ['2lim_{x\\to0}x+lim_{x\\to1}x', '2\\lim_{x\\to0}x+\\lim_{x\\to1}x'],
+    ['\\lim_{x\\to0}x', '\\lim_{x\\to0}x'],
+    ['x_{lim}', 'x_{lim}'],
+  ])('turns %s into %s', (saved, expected) => {
+    expect(upgradeLatex(saved)).toBe(expected);
   });
 });
 
@@ -45,7 +56,6 @@ describe('toComputeEngineLatex', () => {
   it.each([
     ['5\\%\\operatorname{of}20', '{5}\\%\\cdot 20'],
     ['\\int_{ }^{ }x\\,dx', '\\int x\\,dx'],
-    ['lim_{x\\to0}x', '\\lim_{x\\to0}x'],
     ['\\lim_{x\\to0}x', '\\lim_{x\\to0}x'],
   ])('rewrites %s as %s', (latex, expected) => {
     expect(toComputeEngineLatex(latex)).toBe(expected);

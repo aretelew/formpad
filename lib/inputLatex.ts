@@ -15,9 +15,15 @@ const REWRITES: [RegExp, string][] = [
   [/\\int_\{\s*\}\^\{\s*\}/g, '\\int '],
   // The CE's name for a matrix's trace.
   [/\\operatorname\{trace\}/g, '\\operatorname{tr}'],
-  // Sheets saved before lim was a function name have it as the letters "lim".
-  [/(^|[^\\a-zA-Z])lim_/g, '$1\\lim_'],
 ];
+
+/**
+ * LaTeX from outside the editor, as the editor writes it now. Sheets saved
+ * before lim was a command have it as the letters "lim", as pasted text can.
+ */
+export function upgradeLatex(latex: string): string {
+  return latex.replace(/(^|[^\\a-zA-Z])lim_/g, '$1\\lim_');
+}
 
 /** `latex` in the form the Compute Engine reads. */
 export function toComputeEngineLatex(latex: string): string {

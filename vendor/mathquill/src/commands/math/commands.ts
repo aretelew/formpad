@@ -267,8 +267,12 @@ function isFinishedLogBase(block: MathBlock, end: MQNode): boolean {
     block === supsub.sub &&
     name instanceof Letter &&
     name.endsWord === 'log' &&
-    !(end instanceof Letter && end.endsWord)
+    !endsFunctionName(end)
   );
+}
+
+function endsFunctionName(node: MQNode): boolean {
+  return node instanceof Letter && !!node.endsWord;
 }
 
 /**

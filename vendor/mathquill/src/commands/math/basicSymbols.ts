@@ -1309,7 +1309,8 @@ class To extends BinaryOperator {
   }
   // formpad: a limit has its arrow already (commands/math/limit.ts).
   createLeftOf(cursor: Cursor) {
-    if (!passLimitArrow(cursor)) super.createLeftOf(cursor);
+    super.createLeftOf(cursor);
+    mergeLimitArrow(cursor);
   }
   deleteTowards(dir: Direction, cursor: Cursor) {
     if (dir === L) {
@@ -1401,7 +1402,7 @@ class Greater extends Inequality {
       cursor[L] = l[L];
       l.remove();
       new To().createLeftOf(cursor);
-      // formpad: no node on the left if that went past a limit's arrow
+      // formpad: no node on the left if that was merged into a limit's arrow
       (cursor[L] || cursor.parent).bubble(function (node) {
         node.reflow();
         return undefined;

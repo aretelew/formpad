@@ -14,6 +14,8 @@ describe('documentLatex', () => {
     ['\\[\n\\frac{1}{2}\n\\]\n', l`\frac{1}{2}`],
     [l`\begin{equation}\label{eq:half}\frac{1}{2}\end{equation}`, l`\frac{1}{2}`],
     [l`\begin{equation*}x+1\nonumber\end{equation*}`, 'x+1'],
+    // Letters for a command.
+    [l`$lim_{x\to 0} x$`, l`\lim_{x\to0}x`],
     // Spacing.
     [l`\int_{0}^{1} x^2 \, dx`, l`\int_{0}^{1}x^2dx`],
     [l`\pi\,r`, l`\pi r`],

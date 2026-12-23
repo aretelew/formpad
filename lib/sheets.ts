@@ -17,6 +17,7 @@
 // Signed in, the sheets are also kept in the account: lib/sync/record.ts holds what
 // each one needs for that, beside the Sheet itself.
 
+import { upgradeLatex } from './inputLatex';
 import { makeRow, type Row } from './rows';
 
 export type Sheet = {
@@ -198,9 +199,11 @@ export function serializeSheets(state: SheetsState): string {
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
+/** Reads a row, saved here or on the server: both change with upgradeLatex, so
+ *  that alone never makes a sheet differ from the server's copy. */
 export function parseRow(v: unknown): Row | null {
   if (!isObject(v) || typeof v.id !== 'number' || !Number.isFinite(v.id) || typeof v.latex !== 'string') return null;
-  return { id: v.id, latex: v.latex, committed: v.committed === true };
+  return { id: v.id, latex: upgradeLatex(v.latex), committed: v.committed === true };
 }
 
 export function parseSheet(v: unknown): Sheet | null {

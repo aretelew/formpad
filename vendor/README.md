@@ -88,7 +88,7 @@ upstream updates can be merged deliberately.
   `\lim` is a command with a slot on each side of a fixed arrow, read from and written
   as `\lim_{…\to …}`. Upstream has it as an operator name, with the arrow typed into a
   subscript. An arrow typed after the variable (`To` and `Greater` in
-  `src/commands/math/basicSymbols.ts`) goes past the one there.
+  `src/commands/math/basicSymbols.ts`) becomes the one there.
 - Derivatives (`src/services/derivative.ts`, new, added to the Makefile's source lists):
   dⁿ/dxⁿ keeps its two orders the same, Tab and the arrows go through its stops, and a
   box shows where a missing variable goes. Called from `keystroke.ts` and `mouse.ts`.

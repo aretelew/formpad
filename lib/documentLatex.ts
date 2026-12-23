@@ -5,6 +5,8 @@
 // doesn't know. Here, what says nothing about the math goes, and commands with
 // a plainer equivalent become that.
 
+import { upgradeLatex } from './inputLatex';
+
 /** What marks a text as math, around all of it. */
 const WRAPPERS = [
   /^\$\$([^$]*)\$\$$/,
@@ -66,7 +68,7 @@ function unwrap(latex: string): string {
  * expression.
  */
 export function documentLatex(text: string): string | null {
-  const latex = unwrap(text.trim())
+  const latex = upgradeLatex(unwrap(text.trim()))
     .replace(ASIDES, ' ')
     .replace(STRETCHED, '')
     // Reading a command at a time keeps \\ (a matrix's next row) whole.

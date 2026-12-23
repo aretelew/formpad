@@ -403,20 +403,20 @@ describe('calculus', () => {
   });
 
   it.each([
-    ['lim_{x\\to0}\\frac{\\sin\\left(x\\right)}{x}', '1'],
-    ['lim_{x\\to\\infty}\\frac{1}{x}', '0'],
-    ['lim_{x\\to\\infty}\\left(1+\\frac{1}{x}\\right)^{x}', '2.718281828'],
+    ['\\lim_{x\\to0}\\frac{\\sin\\left(x\\right)}{x}', '1'],
+    ['\\lim_{x\\to\\infty}\\frac{1}{x}', '0'],
+    ['\\lim_{x\\to\\infty}\\left(1+\\frac{1}{x}\\right)^{x}', '2.718281828'],
   ])('takes the limit %s', (latex, expected) => {
     expect(rad(latex)).toBe(expected);
   });
 
   it('takes limits in the current angle unit', () => {
-    expect(deg('lim_{x\\to90}\\sin\\left(x\\right)')).toBe('1');
-    expect(deg('lim_{x\\to0}\\frac{\\sin\\left(x\\right)}{x}')).toBe('0.01745329252');
+    expect(deg('\\lim_{x\\to90}\\sin\\left(x\\right)')).toBe('1');
+    expect(deg('\\lim_{x\\to0}\\frac{\\sin\\left(x\\right)}{x}')).toBe('0.01745329252');
   });
 
   it('is undefined where a limit has different sides', () => {
-    expect(rad('lim_{x\\to0}\\frac{\\left|x\\right|}{x}')).toBe('Undefined');
+    expect(rad('\\lim_{x\\to0}\\frac{\\left|x\\right|}{x}')).toBe('Undefined');
   });
 
   it('sums and multiplies finite series', () => {
