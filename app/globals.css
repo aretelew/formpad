@@ -104,6 +104,9 @@ var[data-kind='defined'] {
   padding: 0;
   font-style: italic;
 }
+var[data-gap] {
+  margin-left: 0.15em;
+}
 [data-lit] {
   border-radius: 3px;
   background: color-mix(in srgb, var(--primary) 32%, transparent);
