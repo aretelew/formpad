@@ -161,19 +161,22 @@ const ROUNDING = 1e-14;
 type NumberForms = { decimal: string; exact: string | null; value: Value; isReal: boolean };
 
 /**
- * Whether `expr` is 0, though rounding leaves something of it: ln 6−ln 2−ln 3
- * is −7×10^−21. That shrinks with every digit it is worked out to, unlike a
- * number that is only small.
+ * `expr` in decimals, worked out to many more digits than are shown, as steps
+ * on the way may lose some: cos(e^100) loses 43. It is 0 where rounding is all
+ * it comes to: ln 6−ln 2−ln 3 is −7×10^−21 at the CE's own 21 digits, and
+ * shrinks with every digit more, unlike a number that is only small. What
+ * grows instead is divided by such a 0, and has no value.
  */
-function isZero(expr: Expression): boolean {
+function preciseDecimal(expr: Expression): Expression {
   const ce = getCE();
   const [rough, fine] = [50, 100].map((digits) => ce.function('N', [expr, digits]).evaluate());
-  if (fine.is(0)) return true;
   const [roughSize, fineSize] = [rough, fine].map(({ re, im }) => Math.hypot(re, im));
-  // Too small for a JavaScript number, as e^−1000 is, but not 0.
-  if (fineSize === 0) return false;
+  // Too big or too small for a JavaScript number, as e^−1000 is: no telling.
+  if (fineSize === 0 || !isFinite(roughSize)) return fine;
   // At 50 digits the rounding may happen to leave nothing.
-  return fineSize < (roughSize || 1e-50) * 1e-20;
+  const growth = fineSize / (roughSize || 1e-50);
+  if (growth < 1e-5) return ce.Zero;
+  return growth > 1e5 && roughSize > 0 ? ce.NaN : fine;
 }
 
 /** The forms of a number, real or complex, from its exact value and its decimal one; null for anything else, or ∞. */
@@ -188,7 +191,7 @@ function numberForms(exact: Expression, decimal: Expression): NumberForms | null
   const unshown = (): Value => {
     const rounded: Value = im === 0 ? re : ['Complex', re, im];
     if (re !== decimal.re || im !== decimal.im || !canKeepExact(exact)) return rounded;
-    return isZero(ce.function('Subtract', [exact, ce.box(rounded)])) ? rounded : exact.json;
+    return preciseDecimal(ce.function('Subtract', [exact, ce.box(rounded)])).is(0) ? rounded : exact.json;
   };
   if (im === 0) {
     const form = exactForm(exact);
@@ -255,7 +258,8 @@ function compute(latex: string, { angle, numbers }: AnswerModes, variables: Vari
   const evaluated = evaluateExactly(ce, expr, limits);
   // What a typed decimal is in comes out rounded: only `expr` still has it all.
   const unrounded = hasDecimal(evaluated.json) ? expr : evaluated;
-  const exact = isQuick(unrounded) && isZero(unrounded) ? ce.Zero : evaluated;
+  const precise = isQuick(unrounded) ? preciseDecimal(unrounded) : null;
+  const exact = precise?.is(0) ? ce.Zero : evaluated;
   // A solve, wherever it sits in the expression, waiting for Giac or failed.
   const solve = solveStatus(exact.errors);
   if (solve === 'pending') return 'Pending';
@@ -278,7 +282,7 @@ function compute(latex: string, { angle, numbers }: AnswerModes, variables: Vari
     }
   }
 
-  const result = expr.unknowns.length ? exact : exact.N();
+  const result = expr.unknowns.length ? exact : precise ?? exact.N();
   // A function may only fail once its arguments are decimals: floor(ln −5).
   if (!result.isValid) return null;
   const number = numberForms(exact, result);

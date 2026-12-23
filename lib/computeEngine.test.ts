@@ -256,12 +256,18 @@ describe('evaluateLatex', () => {
     });
   });
 
+  it('has enough digits for the sine of a large number', () => {
+    expect(rad('\\sin\\left(e^{100}\\right)')).toBe('0.1421981237');
+  });
+
   describe('a result that is 0 but for rounding', () => {
     it.each([
       '\\ln\\left(6\\right)-\\ln\\left(2\\right)-\\ln\\left(3\\right)',
       '10^{20}\\left(\\ln\\left(6\\right)-\\ln\\left(2\\right)-\\ln\\left(3\\right)\\right)',
       '\\sin\\left(20\\right)-2\\sin\\left(10\\right)\\cos\\left(10\\right)',
       '\\sum_{n=1}^{3}\\ln\\left(n\\right)-\\ln\\left(6\\right)',
+      // Rounding under a root shrinks slower.
+      '\\sqrt[3]{\\ln\\left(6\\right)-\\ln\\left(2\\right)-\\ln\\left(3\\right)}',
       // With decimals typed in.
       '\\ln\\left(1.5\\right)+\\ln\\left(2\\right)-\\ln\\left(3\\right)',
       '\\sin\\left(0.5\\right)^{2}+\\cos\\left(0.5\\right)^{2}-1',
@@ -282,6 +288,10 @@ describe('evaluateLatex', () => {
       ['e^{1000}\\ln\\left(2\\right)', 'Undefined'],
     ])('but %s is not: %s', (latex, expected) => {
       expect(rad(latex)).toBe(expected);
+    });
+
+    it('has no reciprocal', () => {
+      expect(rad('\\frac{1}{\\ln\\left(6\\right)-\\ln\\left(2\\right)-\\ln\\left(3\\right)}')).toBe('Undefined');
     });
 
     it('nor is what is too small for a JavaScript number', () => {

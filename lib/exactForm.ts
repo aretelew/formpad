@@ -37,10 +37,13 @@ const FUNCTIONS = new Set([
   'Sinh', 'Cosh', 'Tanh', 'Sech', 'Csch', 'Coth', 'Arsinh', 'Arcosh', 'Artanh', 'Arsech', 'Arcsch', 'Arcoth',
 ]);
 
-// So that a value built on the row above's, row after row, doesn't grow for ever.
-const MAX_LENGTH = 200;
+// How long the MathJSON may be of a value worked out again: with more digits,
+// for a formula as long as anyone types; and by the rows that use it, so that
+// one built on the row above's, row after row, doesn't grow for ever.
+const MAX_LENGTH = 1000;
+const MAX_KEPT_LENGTH = 200;
 
-/** Whether `value` is quick to work out again: by the rows that use it, or with more digits. */
+/** Whether `value` is quick to work out again. */
 export function isQuick(value: Expression): boolean {
   const json = value.json;
   return Array.isArray(json) && isClosedForm(json) && JSON.stringify(json).length <= MAX_LENGTH;
@@ -53,7 +56,8 @@ export function isQuick(value: Expression): boolean {
  * term of a sum it is in, for seconds.
  */
 export function canKeepExact(value: Expression): boolean {
-  return isQuick(value) && value.operator !== 'Rational' && !hasDecimal(value.json);
+  const json = value.json;
+  return isQuick(value) && value.operator !== 'Rational' && !hasDecimal(json) && JSON.stringify(json).length <= MAX_KEPT_LENGTH;
 }
 
 function isClosedForm(json: MathJsonExpression): boolean {
