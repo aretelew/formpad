@@ -29,8 +29,8 @@ export const isNeedsParentheses = (reason: string): reason is NeedsParentheses =
 /** The name of the function that needs them. */
 export const functionIn = (reason: NeedsParentheses) => reason.slice(NEEDS_PARENTHESES.length);
 
-/** Why a row has no result, where it can be told. */
-export type FailureReason = SolveFailure | MatrixFailure | NeedsParentheses;
+/** Why a row has no result, where it can be told. 'derivative-order' is d²/d²x or d²/dx³ (lib/derivativeForm.ts). */
+export type FailureReason = SolveFailure | MatrixFailure | NeedsParentheses | 'derivative-order';
 
 export type RowResult = {
   /** LaTeX shown after "=", or '' for none. */

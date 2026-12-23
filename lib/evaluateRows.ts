@@ -20,10 +20,11 @@ type Waiting = typeof PENDING | typeof UNSETTLED;
 type Scope = Record<string, Value | Waiting>;
 type Outcome = { result: RowResult; value: Value | Waiting | null; defines?: string };
 
-// Failures that can pass while typing: no roots (x=x on the way to x=x^2-2), or
-// a matrix's (A+1 on the way to A+1B). They show only once entered, as other
-// errors; the rest are worth saying at once.
-const PASSING: ReadonlySet<FailureReason> = new Set<FailureReason>(['unsolved', ...MATRIX_FAILURES]);
+// Failures that can pass while typing: no roots (x=x on the way to x=x^2-2), a
+// matrix's (A+1 on the way to A+1B), or a derivative's (d²/dx on the way to
+// d²/dx²). They show only once entered, as other errors; the rest are worth
+// saying at once.
+const PASSING: ReadonlySet<FailureReason> = new Set<FailureReason>(['unsolved', ...MATRIX_FAILURES, 'derivative-order']);
 
 const blank: RowResult = { result: '', source: '' };
 const nothing: Outcome = { result: blank, value: null };

@@ -140,6 +140,18 @@ body {
 .mq-math-mode .mq-denominator.mq-empty {
   --slot-padding: 0.2em;
 }
+/* Where the variable goes in dⁿ/dⁿ, until it is typed (vendor/mathquill,
+   derivative.ts). Like an empty slot, it goes while the cursor is in it. */
+.mq-math-mode .mq-denominator > .mq-variable-missing:not(:has(+ .mq-cursor))::after {
+  content: '';
+  display: inline-block;
+  width: 0.55em;
+  height: 0.8em;
+  margin: 0 1px 0 2px;
+  vertical-align: -0.1em;
+  background: color-mix(in srgb, var(--foreground) 12%, var(--background));
+  border: 1px solid color-mix(in srgb, var(--foreground) 45%, var(--background));
+}
 
 @theme inline {
   --font-heading: var(--font-sans);

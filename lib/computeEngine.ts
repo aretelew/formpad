@@ -7,6 +7,7 @@ import {
   type FunctionInterface,
   type MathJsonExpression,
 } from '@cortex-js/compute-engine';
+import { hasMisformedDerivative } from './derivativeForm';
 import { extendEngine, solveStatus } from './engineFunctions';
 import { canKeepExact, exactForm, hasDecimal, isQuick } from './exactForm';
 import { missingParentheses } from './functionArguments';
@@ -159,7 +160,8 @@ const isTimeout = (error: unknown) => error instanceof CancellationError && erro
  * typing could make readable (`2+*3`, `2)`) or a function that failed.
  * 'Pending' is a solve still waiting for Giac: evaluate again once it answers
  * (subscribeToGiac). `{ failed }` is why a solve found no roots, or a matrix
- * can't be worked out, or which function needs parentheses (ln 2 ln 7).
+ * can't be worked out, or what to write differently: a function that needs
+ * parentheses (ln 2 ln 7), a derivative's order (d²/d²x).
  */
 export function evaluateLatex(latex: string, modes: AnswerModes, variables?: Variables): Answer;
 /**
@@ -306,6 +308,8 @@ function listAnswer(list: Expression & FunctionInterface, numbers: NumberSystem)
 
 function compute(latex: string, { angle, numbers }: AnswerModes, variables: Variables, limits: Limits | null): Answer {
   if (isStillTyping(latex)) return 'Unfinished';
+  // With a value for d, it is a letter like any other.
+  if (!('d' in variables) && hasMisformedDerivative(latex)) return { failed: 'derivative-order' };
   const ce = getCE();
 
   ce.angularUnit = angle === 'DEG' ? 'deg' : 'rad';
