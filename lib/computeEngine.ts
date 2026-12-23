@@ -8,7 +8,7 @@ import {
   type MathJsonExpression,
 } from '@cortex-js/compute-engine';
 import { extendEngine, solveStatus } from './engineFunctions';
-import { exactForm } from './exactForm';
+import { canKeepExact, exactForm, hasDecimal, isQuick } from './exactForm';
 import { matrixFailure, matrixLatex, matrixMisuse, matrixRows } from './matrices';
 import type { AnswerModes, NumberSystem } from './modes';
 import type { FailureReason } from './rows';
@@ -55,7 +55,7 @@ export type Evaluation = {
   value: Value | null;
 };
 
-/** A value `ans` or a variable stands for: exact (1/3, as MathJSON) where it has a simple exact form. */
+/** A value `ans` or a variable stands for: exact (1/3, ln 5, as MathJSON) where it can be, whether or not its row shows it so. */
 export type Value = MathJsonExpression;
 
 /** Values to substitute, keyed by the CE's symbol name (`a`, `x_1`, `ans`). */
@@ -122,7 +122,12 @@ function parseWith(latex: string, variables: Variables): Expression {
   ce.pushScope();
   try {
     for (const [name, value] of Object.entries(values)) ce.declare(name, { type: value.type });
-    return parse(latex).subs(values);
+    const expr = parse(latex);
+    // With other letters left, the result is a formula, and shows its values as
+    // their own rows do: 1.609x for ax, not ln(5)x.
+    const isFormula = expr.unknowns.some((name) => !(name in values));
+    if (!isFormula) return expr.subs(values);
+    return expr.subs(Object.fromEntries(Object.entries(values).map(([name, value]) => [name, asShown(value)])));
   } finally {
     ce.popScope();
   }
@@ -194,19 +199,46 @@ const ROUNDING = 1e-14;
 /** A number as a row can show it: its LaTeX in decimals and in its exact form, if it has one. */
 type NumberForms = { decimal: string; exact: string | null; value: Value; isReal: boolean };
 
+/**
+ * `expr` in decimals, worked out to many more digits than are shown, as steps
+ * on the way may lose some: cos(e^100) loses 43. It is 0 where rounding is all
+ * it comes to: ln 6−ln 2−ln 3 is −7×10^−21 at the CE's own 21 digits, and
+ * shrinks with every digit more, unlike a number that is only small. What
+ * grows instead is divided by such a 0, and has no value.
+ */
+function preciseDecimal(expr: Expression): Expression {
+  const ce = getCE();
+  const [rough, fine] = [50, 100].map((digits) => ce.function('N', [expr, digits]).evaluate());
+  const [roughSize, fineSize] = [rough, fine].map(({ re, im }) => Math.hypot(re, im));
+  // Too big or too small for a JavaScript number, as e^−1000 is: no telling.
+  if (fineSize === 0 || !isFinite(roughSize)) return fine;
+  // At 50 digits the rounding may happen to leave nothing.
+  const growth = fineSize / (roughSize || 1e-50);
+  if (growth < 1e-5) return ce.Zero;
+  return growth > 1e5 && roughSize > 0 ? ce.NaN : fine;
+}
+
 /** The forms of a number, real or complex, from its exact value and its decimal one; null for anything else, or ∞. */
 function numberForms(exact: Expression, decimal: Expression): NumberForms | null {
   if (!isFinite(decimal.re) || !isFinite(decimal.im)) return null;
+  const ce = getCE();
   const least = Math.hypot(decimal.re, decimal.im) * ROUNDING;
   const [re, im] = [decimal.re, decimal.im].map((part) => (Math.abs(part) < least ? 0 : part));
+  // Its value where it has no exact form to show: exact, unless that would
+  // bring back rounding the decimal is free of, in a part that is really 0 or
+  // a number that is that decimal (tan 20° tan 70° is 1).
+  const unshown = (): Value => {
+    const rounded: Value = im === 0 ? re : ['Complex', re, im];
+    if (re !== decimal.re || im !== decimal.im || !canKeepExact(exact)) return rounded;
+    return preciseDecimal(ce.function('Subtract', [exact, ce.box(rounded)])).is(0) ? rounded : exact.json;
+  };
   if (im === 0) {
     const form = exactForm(exact);
-    return { decimal: formatNumber(re), exact: form && toKatexLatex(form), value: form ? exact.json : re, isReal: true };
+    return { decimal: formatNumber(re), exact: form && toKatexLatex(form), value: form ? exact.json : unshown(), isReal: true };
   }
 
   // The imaginary part is the real part of z/i: asked for its Imaginary, the
   // CE leaves √−8 as it is, but divides it by i to 2√2.
-  const ce = getCE();
   const realPart = (z: Expression) => ce.function('Real', [z]).evaluate();
   const exactIm = realPart(ce.function('Divide', [exact, ce.I]).evaluate());
   const reForm = exactForm(realPart(exact));
@@ -216,9 +248,17 @@ function numberForms(exact: Expression, decimal: Expression): NumberForms | null
   return {
     decimal: complexLatex(formatNumber(re), formatNumber(im)),
     exact: isExact ? complexLatex(reForm ?? formatNumber(re), imForm ?? formatNumber(im)) : null,
-    value: isExact ? exact.json : ['Complex', re, im],
+    value: isExact ? exact.json : unshown(),
     isReal: false,
   };
+}
+
+/** `value`, or each entry of a matrix, exact only where it has an exact form to show, else rounded. */
+function asShown(value: Expression): Expression {
+  if (isFunction(value) && value.operator === 'List') return getCE().function('List', value.ops.map(asShown));
+  const decimal = value.N();
+  const isShownExact = numberForms(value, decimal)?.exact !== null;
+  return isShownExact ? value : getCE().box(['Complex', decimal.re, decimal.im]);
 }
 
 /** a+bi, from the LaTeX of a and b: 2i for 0 and 2, 3−i for 3 and −1. */
@@ -271,7 +311,11 @@ function compute(latex: string, { angle, numbers }: AnswerModes, variables: Vari
 
   // The CE evaluates exactly (1/2 + 1/3 is 5/6); a closed result is also
   // approximated. A symbolic one stays exact: N() would show √(2x) as 1.414√x.
-  const exact = evaluateExactly(ce, expr, limits);
+  const evaluated = evaluateExactly(ce, expr, limits);
+  // What a typed decimal is in comes out rounded: only `expr` still has it all.
+  const unrounded = hasDecimal(evaluated.json) ? expr : evaluated;
+  const precise = isQuick(unrounded) ? preciseDecimal(unrounded) : null;
+  const exact = precise?.is(0) ? ce.Zero : evaluated;
   // A solve, wherever it sits in the expression, waiting for Giac or failed.
   const solve = solveStatus(exact.errors);
   if (solve === 'pending') return 'Pending';
@@ -286,7 +330,9 @@ function compute(latex: string, { angle, numbers }: AnswerModes, variables: Vari
     if (answer) return answer;
   }
 
-  const result = expr.unknowns.length ? exact : exact.N();
+  const result = expr.unknowns.length ? exact : precise ?? exact.N();
+  // A function may only fail once its arguments are decimals: floor(ln −5).
+  if (!result.isValid) return null;
   const number = numberForms(exact, result);
   if (number) {
     if (numbers === 'REAL' && !number.isReal) return 'Undefined';

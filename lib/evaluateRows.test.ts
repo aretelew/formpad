@@ -22,6 +22,40 @@ describe('evaluateRows in exact mode', () => {
     expect(exactResults('\\frac{1}{3}', '\\operatorname{ans}+\\frac{1}{6}')).toEqual(['0.3333333333', '\\frac{1}{2}']);
     expect(exactResults('a=\\sqrt{2}', 'a\\cdot a', 'a+1')).toEqual(['1.414213562', '2', '1+\\sqrt{2}']);
   });
+
+  it('keeps ans and variables exact where their rows show decimals', () => {
+    const last = (...latex: string[]) => exactResults(...latex).at(-1);
+    // 8^(1/2^50) is 1.0000000000000018: too few digits to raise to the 2^50th again.
+    expect(exactResults('a=\\left(8^{\\frac{1}{2^{50}}}\\right)', 'a^{2^{50}}')).toEqual(['1', '8']);
+    expect(last('8^{\\frac{1}{2^{50}}}', '\\operatorname{ans}^{2^{50}}')).toBe('8');
+    expect(last('a=\\ln\\left(5\\right)', 'b=\\frac{a}{2^{60}}', 'e^{2^{60}b}')).toBe('5');
+    expect(last('a=\\arctan\\left(3\\right)', '\\tan\\left(a\\right)')).toBe('3');
+  });
+
+  it('keeps the decimal of a value that is that decimal, free of rounding', () => {
+    const DEG: Modes = { ...EXACT, angle: 'DEG' };
+    const inverse = (value: string) => evaluateRows(rows(`a=${value}`, '\\frac{1}{a-1}'), DEG)[1].result;
+    // 1, but 0.999… when worked out again.
+    expect(inverse('\\tan\\left(20\\right)\\tan\\left(70\\right)')).toBe('undefined');
+    // Not 1, however close.
+    expect(inverse('2^{\\frac{1}{2^{100}}}')).toBe('1.82883323\\times10^{30}');
+  });
+
+  it('keeps 0 for a value that is 0 but for rounding', () => {
+    const zero = '\\ln\\left(6\\right)-\\ln\\left(2\\right)-\\ln\\left(3\\right)';
+    expect(exactResults(`a=${zero}`, 'a!', '\\frac{1}{a}')).toEqual(['0', '1', 'undefined']);
+  });
+
+  it('works out a variable the same however many rows it is built up in', () => {
+    const row = '\\ln\\left(\\operatorname{ans}+3\\right)';
+    expect(exactResults('\\ln\\left(5\\right)', ...Array(40).fill(row)).at(-1)).toBe('1.505241496');
+  });
+
+  it('shows a variable in a formula as its own row does', () => {
+    expect(exactResults('a=\\ln\\left(5\\right)', 'ax')[1]).toMatch(/^1\.609.*x$/);
+    expect(exactResults('a=\\sqrt{2}', 'ax')[1]).toBe('\\sqrt{2}x');
+  });
+
   it('says which form a row with two shows, and switches only those rows', () => {
     const shows = (modes: Modes, switched: number[], ...latex: string[]) =>
       evaluateRows(rows(...latex), modes, new Set(switched)).map((r) => [r.result, r.showsExact]);
@@ -50,6 +84,11 @@ describe('evaluateRows with complex numbers', () => {
     expect(complexResults('\\sqrt{-2}', '\\operatorname{ans}^{2}')).toEqual(['1.414213562i', '-2']);
     expect(complexResults('z=1+2i', 'z\\cdot z', '\\left|z\\right|^{2}')).toEqual(['1+2i', '-3+4i', '5']);
     expect(complexResults('z=\\ln\\left(-1\\right)', 'e^{z}')).toEqual(['3.141592654i', '-1']);
+  });
+
+  it('is an error where a function takes no complex number', () => {
+    expect(complexResults('\\operatorname{floor}\\left(\\arcsin\\left(3\\right)\\right)')).toEqual(['error']);
+    expect(complexResults('a=\\arcsin\\left(3\\right)', '\\operatorname{floor}\\left(a\\right)')[1]).toBe('error');
   });
 
   it('shows nothing after a row that is already its value', () => {
