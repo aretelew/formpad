@@ -5,6 +5,9 @@
 //   whichever one was typed in, as part of the same edit.
 // - Tab goes from the top order to the variable (after the d at the bottom),
 //   then to the bottom order, then out of the fraction; Shift-Tab goes back.
+// - Until it has a variable, a box shows where one goes, and that is where the
+//   arrows and a click in the bottom put the cursor. Anywhere else there, the
+//   variable would be typed where it doesn't belong: dⁿx, xdⁿ.
 //
 // Those need an order at the top and the bottom, and one d at the bottom: a
 // mixed partial, whose orders differ, is left alone. Typing / after a
@@ -61,6 +64,12 @@ function derivativeOf(frac: NodeRef): Derivative | undefined {
   return { frac: d.frac, top: d.top, bottom: bottom };
 }
 
+/** The d (or ∂) at the bottom, if the variable that goes after it is missing. */
+function dWithoutVariable(d: Derivative) {
+  var first = d.bottom[L];
+  return first && !first[L] ? first : undefined;
+}
+
 // Each derivative's orders as last seen, to tell which one an edit changed.
 var ordersSeen = new WeakMap<MQNode, { top: string; bottom: string }>();
 
@@ -71,6 +80,7 @@ var ordersSeen = new WeakMap<MQNode, { top: string; bottom: string }>();
  *  time (just written, pasted, or restored by undo) is left as it is. */
 function syncDerivativeOrders(frac: MQNode) {
   var d = derivativeOf(frac);
+  showVariableSlot(frac, d);
   if (!d) {
     ordersSeen.delete(frac);
     return;
@@ -90,6 +100,16 @@ function syncDerivativeOrders(frac: MQNode) {
   dest.finalizeContents(cursor.options, cursor);
   if (!dest.isEmpty()) dest.domFrag().removeClass('mq-empty');
   ordersSeen.set(frac, { top: latex, bottom: latex });
+}
+
+/** Puts a box after the d at the bottom while its variable is missing (the app's
+ *  CSS draws it), and removes it from any other. */
+function showVariableSlot(frac: MQNode, d: Derivative | undefined) {
+  var before = d && dWithoutVariable(d);
+  (frac.getEnd(R) as MQNode).eachChild(function (child) {
+    child.domFrag().toggleClass('mq-variable-missing', child === before);
+    return undefined;
+  });
 }
 
 function controllerOf(node: MQNode) {
@@ -114,6 +134,39 @@ function derivativeTab(cursor: Cursor, dir: Direction) {
   ];
   stops[at.stop + (dir === R ? 1 : -1)]();
   return true;
+}
+
+/** Left or right in a derivative without its variable: from one Tab stop to the
+ *  next. Returns false to leave it to MathQuill, in any other place or within
+ *  an order. */
+function stepWithoutVariable(cursor: Cursor, dir: Direction) {
+  var at = tabStopAround(cursor);
+  if (cursor.selection || !at || !dWithoutVariable(at.d)) return false;
+  if (at.stop !== 2 && cursor[dir]) return false;
+  return derivativeTab(cursor, dir);
+}
+
+/** Up or down in a derivative without its variable: down from the top to where
+ *  the variable goes, up from the bottom to the top order. Returns false to
+ *  leave it to MathQuill. */
+function crossWithoutVariable(cursor: Cursor, dir: 'up' | 'down') {
+  var block = cursor.parent;
+  if (isOrder(block.parent)) block = block.parent.parent;
+  var d = derivativeOf(block.parent);
+  if (cursor.selection || !d || !dWithoutVariable(d)) return false;
+  if (block !== d.frac.getEnd(dir === 'down' ? L : R)) return false;
+  if (dir === 'down') cursor.insLeftOf(d.bottom);
+  else cursor.insAtRightEnd(d.top.sup!);
+  return true;
+}
+
+/** After an arrow or a click put the cursor in the bottom of a derivative
+ *  without its variable: moves it to where the variable goes. */
+function seekMissingVariable(cursor: Cursor) {
+  var d = derivativeOf(cursor.parent.parent);
+  if (d && dWithoutVariable(d) && cursor.parent === d.frac.getEnd(R)) {
+    cursor.insLeftOf(d.bottom);
+  }
 }
 
 /** Which of a derivative's Tab stops the cursor is at: in the top order (1),

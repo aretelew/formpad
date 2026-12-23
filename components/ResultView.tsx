@@ -19,6 +19,7 @@ const FAILURE_REASONS: Record<Exclude<FailureReason, NeedsParentheses>, string> 
   'not-square': 'This needs a square matrix.',
   'no-inverse': 'This matrix has no inverse.',
   'not-for-matrices': 'This can’t be done with a matrix.',
+  'derivative-order': 'Write the same order after d and after the variable, as in d²/dx².',
 };
 
 const explain = (reason: FailureReason) =>

@@ -358,10 +358,14 @@ class Controller_keystroke extends Controller_focusBlur {
       updown = cursor.options.leftRightIntoCmdGoes;
     var cursorDir = cursor[dir];
 
+    // formpad: services/derivative.ts
+    if (stepWithoutVariable(cursor, dir)) return this.notify('move');
+
     if (cursor.selection) {
       cursor.insDirOf(dir, cursor.selection.getEnd(dir));
     } else if (cursorDir) cursorDir.moveTowards(dir, cursor, updown);
     else cursor.parent.moveOutOf(dir, cursor, updown);
+    seekMissingVariable(cursor);
 
     return this.notify('move');
   }
@@ -405,6 +409,9 @@ class Controller_keystroke extends Controller_focusBlur {
     var dirInto: 'upInto' | 'downInto';
     var dirOutOf: 'upOutOf' | 'downOutOf';
 
+    // formpad: services/derivative.ts
+    if (crossWithoutVariable(cursor, dir)) return self;
+
     if (dir === 'up') {
       dirInto = 'upInto';
       dirOutOf = 'upOutOf';
@@ -433,6 +440,7 @@ class Controller_keystroke extends Controller_focusBlur {
         return undefined;
       });
     }
+    seekMissingVariable(cursor);
     return self;
   }
   deleteDir(dir: Direction) {

@@ -157,9 +157,9 @@ class Controller_mouse extends Controller_latex {
 
     cursor.blink = noop;
     ctrlr.isMouseSelecting = true;
-    ctrlr
-      .seek(e.target as HTMLElement | null, e.clientX, e.clientY)
-      .cursor.startSelection();
+    ctrlr.seek(e.target as HTMLElement | null, e.clientX, e.clientY);
+    seekMissingVariable(cursor); // formpad: services/derivative.ts
+    cursor.startSelection();
 
     const originalSelection = ctrlr.exportLatexSelection().selection;
 

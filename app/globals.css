@@ -127,9 +127,11 @@ body {
    fill are drawn as backgrounds, smaller than the slot, so they keep clear of the
    operator's lines without moving the math: 1px at the sides, as limits are
    narrow, and 2px above and below. */
-.mq-math-mode .mq-empty:not(.mq-root-block) {
+.mq-math-mode {
   --slot-fill: color-mix(in srgb, var(--foreground) 12%, var(--background));
   --slot-outline: color-mix(in srgb, var(--foreground) 45%, var(--background));
+}
+.mq-math-mode .mq-empty:not(.mq-root-block) {
   --slot-height: calc(100% - var(--slot-padding, 0px));
   background:
     linear-gradient(var(--slot-fill) 0 0) center top 3px / calc(100% - 4px) calc(var(--slot-height) - 6px) no-repeat,
@@ -139,6 +141,18 @@ body {
    out of the slot's height, so a fraction's two slots match. */
 .mq-math-mode .mq-denominator.mq-empty {
   --slot-padding: 0.2em;
+}
+/* Where the variable goes in dⁿ/dⁿ, until it is typed (vendor/mathquill,
+   derivative.ts). Like an empty slot, it goes while the cursor is in it. */
+.mq-math-mode .mq-denominator > .mq-variable-missing:not(:has(+ .mq-cursor))::after {
+  content: '';
+  display: inline-block;
+  width: 0.55em;
+  height: 0.8em;
+  margin: 0 1px 0 2px;
+  vertical-align: -0.1em;
+  background: var(--slot-fill);
+  border: 1px solid var(--slot-outline);
 }
 
 @theme inline {

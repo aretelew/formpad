@@ -357,8 +357,8 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
           latex={String.raw`\frac{d^n}{dx^n}`}
           onPress={() => {
             write(mf(), '\\frac{d^{}}{d^{}}');
-            // Into the denominator, out of its exponent, up to the numerator's.
-            keystroke(mf(), 'Left Left Up');
+            // To where the variable goes, then to the order at the top.
+            keystroke(mf(), 'Left Left');
           }}
         />
         <Key className="flex-1" variant="fn"
