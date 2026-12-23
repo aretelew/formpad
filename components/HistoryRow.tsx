@@ -84,8 +84,8 @@ export default function HistoryRow({
 
   const handleMount = (field: FieldHandle) => {
     mfHandleRef.current = field;
-    registerField(entry.id, field);
     loadLatex(entry.latex);
+    registerField(entry.id, field);
 
     if (shouldFocusOnMountRef.current) {
       field.focus();

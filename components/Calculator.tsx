@@ -74,8 +74,15 @@ export default function Calculator({ initialRows, onRowsChange, className }: Pro
   // Map from entry id → FieldHandle
   const fieldRefs = useRef<Map<number, FieldHandle>>(new Map());
 
-  // After a state update that adds a new entry, focus it
+  // The row to focus once it is on the page and its field has loaded. At once,
+  // not frames later: by then the user may be typing in another.
   const pendingFocusId = useRef<number | null>(null);
+  const focusPending = useCallback(() => {
+    const field = pendingFocusId.current !== null && fieldRefs.current.get(pendingFocusId.current);
+    if (!field) return;
+    pendingFocusId.current = null;
+    field.focus();
+  }, []);
 
   const setRows = useCallback((next: Row[], focusId?: number) => {
     rowsRef.current = next;
@@ -92,17 +99,7 @@ export default function Calculator({ initialRows, onRowsChange, className }: Pro
     setRows(next, focusId);
   }, [history, setRows]);
 
-  useEffect(() => {
-    if (pendingFocusId.current === null) return;
-    const id = pendingFocusId.current;
-    pendingFocusId.current = null;
-    // rAF ensures MathQuill has finished any internal reinit after the render
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        fieldRefs.current.get(id)?.focus();
-      });
-    });
-  }, [rows]);
+  useEffect(focusPending, [rows, focusPending]);
 
   const handleLiveChange = useCallback((id: number, latex: string) => {
     const cur = rowsRef.current;
@@ -146,7 +143,8 @@ export default function Calculator({ initialRows, onRowsChange, className }: Pro
   const registerField = useCallback((id: number, handle: FieldHandle | null) => {
     if (handle) fieldRefs.current.set(id, handle);
     else fieldRefs.current.delete(id);
-  }, []);
+    focusPending();
+  }, [focusPending]);
 
   const handleFocus = useCallback((id: number) => {
     activeMfRef.current = fieldRefs.current.get(id) ?? null;
