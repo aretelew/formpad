@@ -954,6 +954,18 @@ var Fraction =
       }
     });
 
+// formpad: whether an operator that applies to what's after it ends at `node`:
+// ∑, ∏, ∫, lim or d/dx, along with any limits written as its sub/superscript.
+function endsPrefixOperator(node: NodeRef): boolean {
+  while (node instanceof SupSub) node = node[L];
+  return (
+    node instanceof SummationNotation ||
+    node instanceof IndefiniteIntegral ||
+    (node instanceof Letter && node.endsWord === 'lim') ||
+    isDerivativeOperator(node)
+  );
+}
+
 var LiveFraction =
   (LatexCmds.over =
   CharCmds['/'] =
@@ -975,26 +987,12 @@ var LiveFraction =
                 (leftward instanceof DigitGroupingChar &&
                   leftward._groupingClass === 'mq-ellipsis-end') ||
                 leftward instanceof (LatexCmds.text || noop) ||
-                leftward instanceof SummationNotation ||
+                endsPrefixOperator(leftward) ||
                 leftward.ctrlSeq === '\\ ' ||
                 /^[,;:]$/.test(leftward.ctrlSeq as string)
               ) //lookbehind for operator
             )
               leftward = leftward[L];
-          }
-          if (
-            leftward instanceof SummationNotation &&
-            leftward[R] instanceof SupSub
-          ) {
-            // The previous step scanned too far. `\sum_1^5` looks like [SummationNotation,SupSub],
-            // so scan back right
-            leftward = leftward[R] as MQNode;
-            let leftwardR = leftward[R];
-            if (
-              leftwardR instanceof SupSub &&
-              leftwardR.ctrlSeq != leftward.ctrlSeq
-            )
-              leftward = leftward[R];
           }
 
           // `leftward` is the first node (from-right-to-left) that is broken on, so
@@ -1445,7 +1443,7 @@ class Bracket extends DelimsNode {
         return undefined;
       });
     } else {
-      (brack = this), (side = brack.side);
+      ((brack = this), (side = brack.side));
       if (brack.replacedFragment) brack.side = 0;
       // wrapping seln, don't be one-sided
       else if (cursor[-side as Direction]) {

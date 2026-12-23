@@ -72,6 +72,40 @@ suite('typing with auto-replaces', function () {
       assert.equal(mq_basic.latex(), '\\frac{1}{2}');
     });
 
+    test('formpad: leaves an operator on what follows out of the fraction', function () {
+      [
+        '\\int',
+        '\\int_{0}^{1}',
+        '\\sum_{n=1}^{5}',
+        '\\lim',
+        '\\lim_{x\\to0}',
+        '\\frac{d}{dx}',
+        '\\frac{d^{2}}{dx^{2}}',
+        '\\frac{\\partial^{2}}{\\partial y\\partial x}'
+      ].forEach(function (operator) {
+        mq.latex('2' + operator)
+          .typedText('x^2')
+          .keystroke('Right')
+          .typedText('/x');
+        assertLatex('2' + operator + '\\frac{x^{2}}{x}');
+        mq.latex(operator).typedText('/');
+        assertLatex(operator + '\\frac{ }{ }');
+      });
+    });
+
+    test('formpad: takes in other functions and fractions', function () {
+      [
+        '\\sin x',
+        '\\log_{2}x',
+        '\\frac{d}{2}x',
+        '\\frac{dy}{dx}x',
+        '\\frac{d}{d}x'
+      ].forEach(function (before) {
+        mq.latex(before).typedText('/2');
+        assertLatex('\\frac{' + before + '}{2}');
+      });
+    });
+
     test('digit grouping ellipsis affects LiveFraction', () => {
       mq.config({
         enableDigitGrouping: true,

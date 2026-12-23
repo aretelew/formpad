@@ -6,9 +6,11 @@
 // - Tab goes from the top order to the variable (after the d at the bottom),
 //   then to the bottom order, then out of the fraction; Shift-Tab goes back.
 //
-// A derivative here is a fraction whose top is d (or ∂) and an order, and
-// whose bottom is d (or ∂), the variable (maybe none yet) and an order. A
-// mixed partial, with more than one ∂ at the bottom, is left alone.
+// Typing / after any derivative leaves it out of the new fraction
+// (isDerivativeOperator). For the orders and Tab, a derivative is a fraction
+// whose top is d (or ∂) and an order, and whose bottom is d (or ∂), the
+// variable (maybe none yet) and an order. A mixed partial, with more than one
+// ∂ at the bottom, is left alone.
 
 type Derivative = {
   frac: MQNode;
@@ -27,6 +29,18 @@ function isDifferential(node: NodeRef): node is MQNode {
 /** An order: a superscript with no subscript. */
 function isOrder(node: NodeRef): node is SupSub {
   return node instanceof SupSub && !!node.sup && !node.sub;
+}
+
+/** d/dx, or one of any order or a mixed partial: a fraction whose top is
+ *  exactly d (or ∂), with or without an order, and whose bottom is d (or ∂)
+ *  and what it's taken by. */
+function isDerivativeOperator(node: NodeRef): boolean {
+  if (!(node instanceof Fraction)) return false;
+  var dTop = node.getEnd(L).getEnd(L);
+  var dBottom = node.getEnd(R).getEnd(L);
+  if (!isDifferential(dTop) || !isDifferential(dBottom)) return false;
+  var afterTop = dTop[R];
+  return !!dBottom[R] && (!afterTop || (isOrder(afterTop) && !afterTop[R]));
 }
 
 function derivativeOf(frac: NodeRef): Derivative | undefined {

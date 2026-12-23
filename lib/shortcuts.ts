@@ -19,4 +19,4 @@ export const TYPED_FUNCTIONS = [
 ];
 
 /** Words that become a function name, for MathQuill's autoOperatorNames. */
-export const AUTO_OPERATOR_NAMES = [...TYPED_FUNCTIONS, 'ans', functionOperatorNames].join(' ');
+export const AUTO_OPERATOR_NAMES = [...TYPED_FUNCTIONS, 'lim', 'ans', functionOperatorNames].join(' ');

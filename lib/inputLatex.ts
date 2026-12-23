@@ -13,7 +13,7 @@ const REWRITES: [RegExp, string][] = [
   [/(?<![\d.])(\d+(?:\.\d*)?|\.\d+)\\%/g, '{$1}\\%'],
   // A ∫ whose bounds were left empty is indefinite.
   [/\\int_\{\s*\}\^\{\s*\}/g, '\\int '],
-  // The keypad writes lim as the letters "lim".
+  // Sheets saved before lim was a function name have it as the letters "lim".
   [/(^|[^\\a-zA-Z])lim_/g, '$1\\lim_'],
 ];
 
