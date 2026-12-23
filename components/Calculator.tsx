@@ -6,6 +6,7 @@ import HistoryArea from './HistoryArea';
 import Keypad from './Keypad';
 import { background, NO_RESULTS, type Results } from '@/lib/evaluation/background';
 import { makeRow, type Row, type RowResult, type Switched } from '@/lib/rows';
+import { definitionsIn } from '@/lib/names';
 import { MAX_ROWS } from '@/lib/sheets';
 import type { Modes } from '@/lib/modes';
 import { UndoHistory, type Change } from '@/lib/undoHistory';
@@ -48,6 +49,11 @@ export default function Calculator({ initialRows, onRowsChange, className }: Pro
   const results = useSyncExternalStore(background.subscribe, background.getResults, () => NO_RESULTS);
   useEffect(() => background.evaluate({ rows, modes, switched }), [rows, modes, switched]);
   const entries = useMemo<Entry[]>(() => rows.map((row) => ({ ...row, ...resultOf(row, results) })), [rows, results]);
+
+  const definitions = useMemo(() => definitionsIn(rows, results.rows), [rows, results]);
+  // Every row marks its names again for a new set, so it is the same one until a name comes or goes.
+  const names = [...definitions.keys()].join(' ');
+  const defined = useMemo<ReadonlySet<string>>(() => new Set(names.split(' ')), [names]);
 
   const handleModesChange = useCallback((next: Modes) => {
     if (next.numberFormat !== modes.numberFormat) setSwitched(new Set());
@@ -201,6 +207,8 @@ export default function Calculator({ initialRows, onRowsChange, className }: Pro
     <div className={cn('flex flex-col overflow-hidden bg-background', className)}>
       <HistoryArea
         entries={entries}
+        definitions={definitions}
+        defined={defined}
         onCommit={handleCommit}
         onLiveChange={handleLiveChange}
         onDelete={handleDelete}

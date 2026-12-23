@@ -1,6 +1,7 @@
 import { evaluateLatex, symbolName, unknownsOf, type Evaluate, type Value, type Variables } from './computeEngine';
 import { isMatrixResult, MATRIX_FAILURES } from './matrices';
 import type { Modes } from './modes';
+import { NAME } from './names';
 import type { FailureReason, Row, RowResult, Switched } from './rows';
 
 const NONE_SWITCHED: Switched = new Set();
@@ -8,7 +9,7 @@ const NONE_SWITCHED: Switched = new Set();
 const ANS_LATEX = '\\operatorname{ans}';
 
 // `a=3` or `x_{1}=2`: a name, then a value.
-const DEFINITION = /^\s*([a-zA-Z](?:_\{[a-zA-Z0-9]+\}|_[a-zA-Z0-9])?)\s*=([^=]+)$/;
+const DEFINITION = new RegExp(String.raw`^\s*(${NAME})\s*=([^=]+)$`);
 
 // What stands for the value of a row that has none yet:
 // it is still being worked out, so the rows that use it are pending too;
@@ -18,7 +19,7 @@ const UNSETTLED = Symbol('unsettled');
 
 type Waiting = typeof PENDING | typeof UNSETTLED;
 type Scope = Record<string, Value | Waiting>;
-type Outcome = { result: RowResult; value: Value | Waiting | null; defines?: string };
+type Outcome = { result: RowResult; value: Value | Waiting | null };
 
 // Failures that can pass while typing: no roots (x=x on the way to x=x^2-2), a
 // matrix's (A+1 on the way to A+1B), or a derivative's (d²/dx on the way to
@@ -87,7 +88,10 @@ function evaluateRow(row: Row, modes: Modes, switched: boolean, scope: Scope, ev
   const definition = definitionIn(latex);
   const defines = definition?.name;
   const expression = definition?.value ?? latex;
-  const waiting = (value: Waiting): Outcome => ({ result: { result: '', source: 'pending' }, value, defines });
+  const waiting = (value: Waiting): Outcome => ({
+    result: { result: '', source: 'pending', ...(defines && { defines }) },
+    value,
+  });
 
   // The values it uses. A definition can't use its own name (a=a+1).
   const names = unknownsOf(expression).filter((name) => name in scope && name !== defines);
@@ -117,9 +121,9 @@ function evaluateRow(row: Row, modes: Modes, switched: boolean, scope: Scope, ev
       result: exactFirst && exact !== null ? exact : decimal,
       source: 'ce',
       ...(switchable && { showsExact: exactFirst }),
+      ...(defines && evaluation.value !== null && { defines }),
     },
     value: evaluation.value,
-    defines,
   };
 }
 
@@ -132,7 +136,7 @@ function definitionIn(latex: string): { name: string; value: string } | null {
 
 function definedBy(outcomes: Outcome[]): Scope {
   const scope: Scope = {};
-  for (const { defines, value } of outcomes) {
+  for (const { result: { defines }, value } of outcomes) {
     if (defines && value !== null) scope[defines] = value;
   }
   return scope;

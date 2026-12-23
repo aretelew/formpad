@@ -45,6 +45,8 @@ export type RowResult = {
    * exact form.
    */
   showsExact?: boolean;
+  /** The name the row gives a value to (`a=3`), as the Compute Engine writes it: `a`, `x_1`. */
+  defines?: string;
 };
 
 /** Ids of the rows switched to the form the number format doesn't pick. */

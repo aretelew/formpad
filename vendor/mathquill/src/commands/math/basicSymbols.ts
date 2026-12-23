@@ -1050,8 +1050,8 @@ LatexCmds['ϱ'] =
 //Greek constants, look best in non-italicized Times New Roman
 LatexCmds.pi = LatexCmds['π'] = () =>
   new NonSymbolaSymbol('\\pi ', h.entityText('&pi;'), 'pi');
-LatexCmds['λ'] = LatexCmds.lambda = () =>
-  new NonSymbolaSymbol('\\lambda ', h.entityText('&lambda;'), 'lambda');
+// formpad: italic, as the other variables; upstream draws it upright, as π.
+LatexCmds['λ'] = LatexCmds.lambda = bindLowercaseGreek('lambda');
 
 //uppercase greek letters
 

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import MathField from './MathField';
 import { useSignatureHelp } from './SignatureHelp';
+import { useNameMarks } from './VariableMarks';
 import type { MathQuillHandlers } from '@/lib/loadMathQuill';
 import ResultView from './ResultView';
 import { AUTO_COMMANDS, AUTO_OPERATOR_NAMES } from '@/lib/shortcuts';
@@ -33,6 +34,8 @@ export const ROW_BOX = 'flex items-center gap-2 px-4 py-2.5 border-t border-bord
 
 interface Props {
   entry: Entry;
+  /** The names with a value on the sheet. */
+  defined: ReadonlySet<string>;
   deletable: boolean;
   onCommit: (id: number, latex: string) => void;
   onLiveChange: (id: number, latex: string) => void;
@@ -45,6 +48,7 @@ interface Props {
 
 export default function HistoryRow({
   entry,
+  defined,
   deletable,
   onCommit,
   onLiveChange,
@@ -54,9 +58,11 @@ export default function HistoryRow({
   onSwitchForm,
   registerField,
 }: Props) {
+  const rowRef = useRef<HTMLDivElement>(null);
   const mfHandleRef = useRef<FieldHandle | null>(null);
   const fieldContainerRef = useRef<HTMLDivElement>(null);
   const signatureHelp = useSignatureHelp(fieldContainerRef, mfHandleRef);
+  useNameMarks(rowRef, entry.latex, defined);
 
   // True only for brand-new empty entries that should grab focus on mount
   const shouldFocusOnMountRef = useRef(!entry.result && !entry.latex);
@@ -102,6 +108,8 @@ export default function HistoryRow({
 
   return (
     <div
+      ref={rowRef}
+      data-row
       className={ROW_BOX}
       onClick={(e) => {
         // Clicks on the result, or that end a text selection (double-click,
