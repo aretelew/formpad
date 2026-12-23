@@ -268,6 +268,12 @@ function complexLatex(a: string, b: string): string {
   return toKatexLatex(a === '0' ? imaginary : `${a}${sign}${imaginary}`);
 }
 
+/** The forms of an entry of a list or a matrix; null if it isn't a number. */
+function entryForms(entry: Expression): NumberForms | null {
+  const decimal = isQuick(entry) ? preciseDecimal(entry) : entry.N();
+  return numberForms(decimal.is(0) ? getCE().Zero : entry, decimal);
+}
+
 /**
  * The answer for a list, such as solve's roots, [2, −2], or for a matrix, a list
  * of its rows; null for a list that isn't all numbers. Each entry is approximated
@@ -278,7 +284,7 @@ function listAnswer(list: Expression & FunctionInterface, numbers: NumberSystem)
   const rows = matrix ?? [list.ops];
   const layOut = matrix ? matrixLatex : ([items]: string[][]) => `\\left[${items.join(',\\ ')}\\right]`;
 
-  const forms = rows.map((row) => row.map((entry) => numberForms(entry, entry.N())));
+  const forms = rows.map((row) => row.map(entryForms));
   if (forms.every((row) => row.every((entry) => entry !== null))) {
     if (numbers === 'REAL' && !forms.flat().every((entry) => entry.isReal)) return 'Undefined';
     return {

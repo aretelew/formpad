@@ -97,6 +97,18 @@ describe('matrices', () => {
     expect(result(latex, COMPLEX)).toBe(m('0,2i;2i,0'));
   });
 
+  it('has 0 for an entry that is 0 but for rounding', () => {
+    expect(result(m('\\ln6-\\ln2-\\ln3,1;0,1'))).toBe(m('0,1;0,1'));
+    expect(result(m('\\frac{1}{\\ln6-\\ln2-\\ln3},1;0,1'))).toBe('undefined');
+  });
+
+  it('shows a matrix’s values in a formula as its own row does', () => {
+    const rows = [`L=${m('\\ln5,\\frac{1}{3}')}`, 'xL'].map((latex, id) => ({ id, latex, committed: true }));
+    const shown = evaluateRows(rows, DECIMAL)[1].result;
+    expect(shown).toContain('1.609');
+    expect(shown).not.toContain('ln');
+  });
+
   it('is undefined with an undefined entry', () => {
     expect(result(m('1,2;3,\\frac{1}{0}'))).toBe('undefined');
   });
