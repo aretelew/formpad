@@ -1,10 +1,11 @@
 // What the calculator adds to the Compute Engine.
 
-import { isExpression, isFunction, isString, isSymbol, type ComputeEngine, type Expression, type MathJsonExpression } from '@cortex-js/compute-engine';
+import { isExpression, isFunction, isSymbol, type ComputeEngine, type Expression, type MathJsonExpression } from '@cortex-js/compute-engine';
 import { DESMOS_FUNCTIONS, LIST_PARAMS } from './desmosFunctions';
 import { askGiac } from './giac/client';
+import { errorCodes } from './engineErrors';
 import { hasDecimal } from './exactForm';
-import { FUNCTION_ENTRIES } from './functionProducts';
+import { FUNCTION_ENTRIES } from './functionArguments';
 import { isMatrix } from './matrices';
 import type { NumberSystem } from './modes';
 import { byValue, readSolution, rootExpression, solveCommands, SOLVE_FAILURES, type Complex, type SolveFailure, type Solution } from './giac/solve';
@@ -17,11 +18,11 @@ const FAILED = 'formpad-solve-failed:';
 const failedSolve = (ce: ComputeEngine, reason: SolveFailure) => ce.error(`${FAILED}${reason}`);
 
 /**
- * Whether a solve in a result's `errors` is still waiting for Giac
+ * Whether a solve in a `result` is still waiting for Giac
  * ('pending'), and if not, why the first that failed did; null for neither.
  */
-export function solveStatus(errors: readonly Expression[]): 'pending' | SolveFailure | null {
-  const messages = errors.flatMap((error) => (isFunction(error) && isString(error.op1) ? [error.op1.string] : []));
+export function solveStatus(result: Expression): 'pending' | SolveFailure | null {
+  const messages = errorCodes(result);
   if (messages.includes(PENDING)) return 'pending';
   for (const message of messages) {
     const reason = SOLVE_FAILURES.find((failure) => message === `${FAILED}${failure}`);

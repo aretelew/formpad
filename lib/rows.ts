@@ -21,8 +21,16 @@ export function makeRow(): Row {
   return { id: Date.now() + Math.floor(Math.random() * 1e6), latex: '', committed: false };
 }
 
+const NEEDS_PARENTHESES = 'needs-parentheses:';
+/** The argument of a function needs parentheses (lib/functionArguments.ts), and which function's. */
+export type NeedsParentheses = `${typeof NEEDS_PARENTHESES}${string}`;
+export const needsParentheses = (name: string): NeedsParentheses => `${NEEDS_PARENTHESES}${name}`;
+export const isNeedsParentheses = (reason: string): reason is NeedsParentheses => reason.startsWith(NEEDS_PARENTHESES);
+/** The name of the function that needs them. */
+export const functionIn = (reason: NeedsParentheses) => reason.slice(NEEDS_PARENTHESES.length);
+
 /** Why a row has no result, where it can be told. */
-export type FailureReason = SolveFailure | MatrixFailure;
+export type FailureReason = SolveFailure | MatrixFailure | NeedsParentheses;
 
 export type RowResult = {
   /** LaTeX shown after "=", or '' for none. */

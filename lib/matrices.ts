@@ -3,7 +3,8 @@
 // operations on lists entry by entry (1/A, A+1, sin A), which for a matrix
 // would be a wrong answer: matrixMisuse turns those down, as Desmos does.
 
-import { isFunction, isString, type Expression } from '@cortex-js/compute-engine';
+import { isFunction, type Expression } from '@cortex-js/compute-engine';
+import { errorCodes } from './engineErrors';
 
 /**
  * Why a row with a matrix has no result:
@@ -43,8 +44,8 @@ function hasMisuse(expr: Expression): boolean {
 }
 
 // The CE finds that sizes don't fit as it reads an expression, or as it evaluates it.
-function sizeFailure({ errors }: Expression): MatrixFailure | null {
-  const codes = errors.map((error) => (isFunction(error) && isString(error.op1) ? error.op1.string : ''));
+function sizeFailure(expr: Expression): MatrixFailure | null {
+  const codes = errorCodes(expr);
   if (codes.includes('incompatible-dimensions')) return 'sizes';
   return codes.includes('expected-square-matrix') ? 'not-square' : null;
 }

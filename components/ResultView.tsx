@@ -7,10 +7,10 @@ import StaticMath from './StaticMath';
 import { pressHandlers } from './press';
 import { FADE_OUT, useCutOff } from './useCutOff';
 import { cn } from '@/lib/utils';
-import type { FailureReason, RowResult } from '@/lib/rows';
+import { functionIn, isNeedsParentheses, type FailureReason, type NeedsParentheses, type RowResult } from '@/lib/rows';
 
 // Why a row has no result, as its error's tooltip says it.
-const FAILURE_REASONS: Record<FailureReason, string> = {
+const FAILURE_REASONS: Record<Exclude<FailureReason, NeedsParentheses>, string> = {
   'too-large': 'The numbers are too large to solve.',
   'timed-out': 'This took too long to work out.',
   unavailable: 'The calculator couldn’t load. Check your connection.',
@@ -20,6 +20,11 @@ const FAILURE_REASONS: Record<FailureReason, string> = {
   'no-inverse': 'This matrix has no inverse.',
   'not-for-matrices': 'This can’t be done with a matrix.',
 };
+
+const explain = (reason: FailureReason) =>
+  isNeedsParentheses(reason)
+    ? `Use parentheses around the argument of ‘${functionIn(reason)}’.`
+    : FAILURE_REASONS[reason];
 
 /**
  * A row's result, after "=". While it is worked out, the row keeps showing its
@@ -57,7 +62,7 @@ export default function ResultView({
     <span data-result className="relative flex max-w-[70%] shrink-0 items-center whitespace-nowrap">
       <span className={`flex min-w-0 items-center gap-1.5 ${pending ? 'result-stale' : ''}`}>
         {shown.source === 'error' && shown.reason ? (
-          <ExplainedError text={shown.result} reason={FAILURE_REASONS[shown.reason]} hidden={pending} style={style} />
+          <ExplainedError text={shown.result} reason={explain(shown.reason)} hidden={pending} style={style} />
         ) : shown.source === 'error' || shown.source === 'undefined' ? (
           <span className={`math-font ${shown.source === 'error' ? 'text-destructive' : 'text-foreground'}`} style={style}>
             = {shown.result}

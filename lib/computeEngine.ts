@@ -9,6 +9,7 @@ import {
 } from '@cortex-js/compute-engine';
 import { extendEngine, solveStatus } from './engineFunctions';
 import { canKeepExact, exactForm, hasDecimal, isQuick } from './exactForm';
+import { missingParentheses } from './functionArguments';
 import { matrixFailure, matrixLatex, matrixMisuse, matrixRows } from './matrices';
 import type { AnswerModes, NumberSystem } from './modes';
 import type { FailureReason } from './rows';
@@ -126,8 +127,8 @@ function parseWith(latex: string, variables: Variables): Expression {
     // With other letters left, the result is a formula, and shows its values as
     // their own rows do: 1.609x for ax, not ln(5)x.
     const isFormula = expr.unknowns.some((name) => !(name in values));
-    if (!isFormula) return expr.subs(values);
-    return expr.subs(Object.fromEntries(Object.entries(values).map(([name, value]) => [name, asShown(value)])));
+    if (isFormula) for (const name in values) values[name] = asShown(values[name]);
+    return expr.subs(values);
   } finally {
     ce.popScope();
   }
@@ -158,7 +159,7 @@ const isTimeout = (error: unknown) => error instanceof CancellationError && erro
  * typing could make readable (`2+*3`, `2)`) or a function that failed.
  * 'Pending' is a solve still waiting for Giac: evaluate again once it answers
  * (subscribeToGiac). `{ failed }` is why a solve found no roots, or a matrix
- * can't be worked out.
+ * can't be worked out, or which function needs parentheses (ln 2 ln 7).
  */
 export function evaluateLatex(latex: string, modes: AnswerModes, variables?: Variables): Answer;
 /**
@@ -311,7 +312,7 @@ function compute(latex: string, { angle, numbers }: AnswerModes, variables: Vari
   numberSystem = numbers;
 
   const expr = parseWith(latex, variables);
-  const misused = matrixMisuse(expr);
+  const misused = missingParentheses(expr) ?? matrixMisuse(expr);
   if (misused) return { failed: misused };
   if (!expr.isValid) return readableOnceFinished(latex, variables) ? 'Unfinished' : null;
 
@@ -323,7 +324,7 @@ function compute(latex: string, { angle, numbers }: AnswerModes, variables: Vari
   const precise = isQuick(unrounded) ? preciseDecimal(unrounded) : null;
   const exact = precise?.is(0) ? ce.Zero : evaluated;
   // A solve, wherever it sits in the expression, waiting for Giac or failed.
-  const solve = solveStatus(exact.errors);
+  const solve = solveStatus(exact);
   if (solve === 'pending') return 'Pending';
   if (solve) return { failed: solve };
   const failed = matrixFailure(exact);
