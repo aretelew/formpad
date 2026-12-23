@@ -64,6 +64,11 @@ declare namespace MathQuill {
       /** formpad: what surrounds the cursor (services/cursorContext.ts). */
       cursorContext: () => CursorContext;
       /**
+       * formpad: whether all of `latex` can be read. If not, `write` writes
+       * nothing, but still deletes the selection.
+       */
+      canRead: (latex: string) => boolean;
+      /**
        * formpad: the size of the innermost matrix the cursor is in; null
        * outside one (commands/math/matrix.ts).
        */

@@ -455,6 +455,11 @@ function getInterface(v: number): MathQuill.v3.API | MathQuill.v1.API {
       return this;
     }
 
+    // formpad: see services/latex.ts
+    canRead(latex: string) {
+      return readLatex(latex) !== false;
+    }
+
     // formpad: see commands/math/matrix.ts
     matrixSize() {
       const cell = matrixCellAround(this.__controller.cursor);

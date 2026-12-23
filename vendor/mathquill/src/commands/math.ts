@@ -672,13 +672,7 @@ class MathBlock extends MathElement {
   }
 
   writeLatex(cursor: Cursor, latex: string) {
-    var all = Parser.all;
-    var eof = Parser.eof;
-
-    var block = latexMathParser
-      .skip(eof)
-      .or(all.result<false>(false))
-      .parse(latex);
+    var block = readLatex(latex); // formpad: services/latex.ts
 
     if (block && !block.isEmpty() && block.prepareInsertionAt(cursor)) {
       block

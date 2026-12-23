@@ -1,12 +1,10 @@
-// Pasting text with a √ in it, as Desmos does: "√9" becomes a square root of 9,
-// and a √ with nothing after it leaves the cursor inside an empty root.
+// Pasted text with a √ in it, read as Desmos does: "√9" is a square root of 9.
 //
 // MathQuill writes pasted text as LaTeX, and reads √ as an empty `\sqrt{}` with
 // the cursor after it, so "√9" came out as √ then 9 (a known issue noted at
 // `LatexCmds['√']` in vendor/mathquill). ∞ already pastes as `\infty`.
 
 import { scanParens } from './brackets';
-import type { MathQuillField } from './loadMathQuill';
 
 /** A single character that can be a root's operand: a letter (π, θ…) or ∞. */
 const SYMBOL = /[A-Za-zα-ωΑ-Ω∞]/;
@@ -58,21 +56,4 @@ export function rootsToLatex(text: string): string {
   const root = (end: number) => `\\sqrt{${operand(end)}}`;
 
   return convert(0, text.length);
-}
-
-/**
- * For MathQuill's `overridePaste`: writes pasted plain text that has a √ in it
- * and returns true, so MathQuill skips its own paste. False for any other
- * paste, including LaTeX, which MathQuill pastes well on its own.
- */
-export function pasteRoots(field: Pick<MathQuillField, 'write' | 'cmd'>, event?: ClipboardEvent): boolean {
-  const text = event?.clipboardData?.getData('text/plain') ?? '';
-  if (!event || !text.includes('√') || /[\\{}]/.test(text)) return false;
-  event.preventDefault();
-  // Roots the text ends with are left empty with the cursor inside, as after
-  // typing √: \sqrt as a command puts it there, nesting each in the last.
-  const body = text.replace(/√+$/, '');
-  if (body) field.write(rootsToLatex(body));
-  for (let n = body.length; n < text.length; n++) field.cmd('\\sqrt');
-  return true;
 }
