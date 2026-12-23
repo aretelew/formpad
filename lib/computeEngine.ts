@@ -61,14 +61,18 @@ export const symbolName = remembered((latex: string): string | null => {
   return expr.unknowns.includes(expr.symbol) || ENGINE_LETTERS.includes(expr.symbol) ? expr.symbol : null;
 });
 
-/** The CE's names for the variables `latex` uses, `ans` included; none if it can't be read (yet). */
+/**
+ * The CE's names for what `latex` may use the value of: its variables, `ans`
+ * included, and its functions, as a(b+c) may be a times b+c. None if it can't
+ * be read (yet).
+ */
 export const unknownsOf = remembered((latex: string): readonly string[] => {
   try {
     // Read raw, as whether det(AB) is valid depends on what A and B are.
     if (isStillTyping(latex) || !parse(latex, { form: 'raw' }).isValid) return [];
     const expr = parse(latex);
     const engineLetters = ENGINE_LETTERS.filter((letter) => expr.symbols.includes(letter));
-    return [...new Set([...expr.unknowns, ...engineLetters, ...calledLetters(expr)])];
+    return [...new Set([...expr.unknowns, ...engineLetters, ...functionsIn(expr)])];
   } catch {
     return [];
   }
@@ -76,10 +80,8 @@ export const unknownsOf = remembered((latex: string): readonly string[] => {
 
 // The CE reads a letter before a parenthesis as a function, a(b+c) as a of b+c,
 // until it knows the letter has a value (parseWith).
-function calledLetters(expr: Expression): string[] {
-  if (!isFunction(expr)) return [];
-  const letter = /^[a-zA-Z](?:_|$)/.test(expr.operator) ? [expr.operator] : [];
-  return [...letter, ...expr.ops.flatMap(calledLetters)];
+function functionsIn(expr: Expression): string[] {
+  return isFunction(expr) ? [expr.operator, ...expr.ops.flatMap(functionsIn)] : [];
 }
 
 // Compute Engine serializes some constants with its own commands, which KaTeX

@@ -104,6 +104,16 @@ describe('evaluateRows with complex numbers', () => {
 });
 
 describe('evaluateRows', () => {
+  it('gives Greek letters a value, as other letters', () => {
+    expect(results('\\theta=30', '\\alpha=\\theta+1', '2\\theta x', '\\alpha\\left(\\theta+1\\right)')).toEqual(['30', '31', '60x', '961']);
+    expect(results('\\theta_{1}=2', '\\theta_{1}\\left(3\\right)', '\\theta_{1}+\\theta')).toEqual(['2', '6', '\\theta+2']);
+  });
+
+  it("doesn't let a row change a Greek constant or function", () => {
+    expect(results('\\gamma=3', '\\varphi=3', '\\zeta=3', '\\Gamma=3', '\\sin=3')).toEqual(['', '', '', '', '']);
+    expect(results('\\gamma=3', '\\gamma')[1]).toBe('0.5772156649');
+  });
+
   it('reads ans as the row directly above', () => {
     expect(results('2', '\\operatorname{ans}+1', '\\operatorname{ans}\\cdot10')).toEqual(['', '3', '30']);
   });

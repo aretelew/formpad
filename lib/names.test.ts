@@ -22,6 +22,13 @@ describe('definitionsIn', () => {
     expect([...definitionsOf('r=4', 'r=5').values()]).toEqual(['r=5']);
   });
 
+  test('gives Greek letters their value, by the letter drawn', () => {
+    expect([...definitionsOf(String.raw`\theta=30`, String.raw`\lambda_{1}=\theta+1`)]).toEqual([
+      ['θ', String.raw`\theta=30`],
+      ['λ_1', String.raw`\lambda_{1}=31`],
+    ]);
+  });
+
   test('has only names with a value', () => {
     expect(definitionsOf('e=2', 'y=x+1', 'a=b', 'b=a', 'c=').size).toBe(0);
   });
@@ -41,6 +48,14 @@ describe('kindsIn', () => {
     expect(kinds(String.raw`\sum_{i=1}^{5}i`, 'i')).toEqual([null]);
     expect(kinds(String.raw`\lim_{x\to0}x`, 'x')).toEqual([null]);
     expect(kinds(String.raw`\int_{0}^{1}x_{1}dx_{1}`, 'x_1', 'd')).toEqual([null, null]);
+  });
+
+  test('tells Greek letters apart in the same way', () => {
+    const greek = (latex: string, ...names: string[]) => names.map(kindsIn(latex, new Set(['θ', 'α', 'δ'])));
+    expect(greek(String.raw`\theta+\beta+\gamma+\tau`, 'θ', 'β', 'γ', 'τ')).toEqual(['defined', null, 'constant', 'constant']);
+    expect(greek(String.raw`\int_{0}^{1}\theta\alpha d\theta`, 'θ', 'α')).toEqual([null, 'defined']);
+    expect(greek(String.raw`\sum_{\alpha=1}^{3}\alpha\theta`, 'α', 'θ')).toEqual([null, 'defined']);
+    expect(greek(String.raw`\int_{0}^{1}\delta edx`, 'δ', 'e')).toEqual(['defined', 'constant']);
   });
 
   // These use the value: with x=3, d/dx x² is 6.

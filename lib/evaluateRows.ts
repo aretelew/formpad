@@ -8,7 +8,7 @@ const NONE_SWITCHED: Switched = new Set();
 
 const ANS_LATEX = '\\operatorname{ans}';
 
-// `a=3` or `x_{1}=2`: a name, then a value.
+// `a=3`, `x_{1}=2` or `\theta=30`: a name, then a value.
 const DEFINITION = new RegExp(String.raw`^\s*(${NAME})\s*=([^=]+)$`);
 
 // What stands for the value of a row that has none yet:
