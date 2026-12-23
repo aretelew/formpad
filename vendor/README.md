@@ -79,8 +79,8 @@ upstream updates can be merged deliberately.
   `margin-top: 0.36em`, as its ink touched the operator's.
 - Matrices (`src/commands/math/matrix.ts`, new, added to the Makefile's source lists;
   `.mq-matrix` in `src/css/math.less`): an editable grid in brackets, read from and
-  written as `\begin{bmatrix}…\end{bmatrix}`, and `resizeMatrix()` on an editable field
-  (`src/publicapi.ts`, `src/mathquill.d.ts`). Upstream has none.
+  written as `\begin{bmatrix}…\end{bmatrix}`, and `matrixSize()` and `setMatrixSize()`
+  on an editable field (`src/publicapi.ts`, `src/mathquill.d.ts`). Upstream has none.
 - What surrounds the cursor, for formpad's signature help (`src/services/cursorContext.ts`,
   new, added to the Makefile's source lists; exposed by `src/publicapi.ts` and
   declared in `src/mathquill.d.ts`):

@@ -456,9 +456,14 @@ function getInterface(v: number): MathQuill.v3.API | MathQuill.v1.API {
     }
 
     // formpad: see commands/math/matrix.ts
-    resizeMatrix(dimension: MatrixDimension, by: 1 | -1) {
-      const ctrlr = this.__controller.notify('move');
-      resizeMatrix(ctrlr.cursor, dimension, by);
+    matrixSize() {
+      const cell = matrixCellAround(this.__controller.cursor);
+      if (!cell) return null;
+      return { rows: cell.parent.rows(), columns: cell.parent.columns };
+    }
+    setMatrixSize(rows: number, columns: number) {
+      const ctrlr = this.__controller.notify(undefined);
+      setMatrixSize(ctrlr.cursor, rows, columns);
       ctrlr.scrollHoriz();
       if (ctrlr.blurred) ctrlr.cursor.hide().parent.blur(ctrlr.cursor);
       return this;

@@ -64,10 +64,15 @@ declare namespace MathQuill {
       /** formpad: what surrounds the cursor (services/cursorContext.ts). */
       cursorContext: () => CursorContext;
       /**
-       * formpad: adds (by 1) a row or column after the cursor's, or removes
-       * (by -1) the cursor's; nothing outside a matrix (commands/math/matrix.ts).
+       * formpad: the size of the innermost matrix the cursor is in; null
+       * outside one (commands/math/matrix.ts).
        */
-      resizeMatrix: (dimension: 'row' | 'column', by: 1 | -1) => EditableMathQuill;
+      matrixSize: () => { rows: number; columns: number } | null;
+      /**
+       * formpad: changes the size of that matrix, or outside one, puts in an
+       * empty matrix that size.
+       */
+      setMatrixSize: (rows: number, columns: number) => EditableMathQuill;
     }
 
     // formpad: what surrounds the cursor, from MathQuill's tree.

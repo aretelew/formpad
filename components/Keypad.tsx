@@ -8,6 +8,7 @@ import { insertFunctionCall, operatorName } from '@/lib/functionHints';
 import type { Modes } from '@/lib/modes';
 import RootLabel from './RootLabel';
 import StaticMath from './StaticMath';
+import MatrixSizePicker from './MatrixSizePicker';
 import ModeSettings from './ModeSettings';
 import { EdgeButton, EdgeChoice, EdgeDivider } from './EdgeBar';
 import { pressHandlers } from './press';
@@ -57,12 +58,16 @@ function typedText(mf: FieldHandle | null | undefined, text: string) {
   mf?.focus();
 }
 
-function resizeMatrix(mf: FieldHandle | null | undefined, dimension: 'row' | 'column', by: 1 | -1) {
-  mf?.resizeMatrix(dimension, by);
-  mf?.focus();
-}
-
 // ── Key button ───────────────────────────────────────────────────────────────
+
+const KEY =
+  'flex items-center justify-center rounded font-math text-base select-none cursor-pointer h-11 active:brightness-75';
+const KEY_VARIANTS: Record<Variant, string> = {
+  fn:   'bg-secondary text-foreground hover:bg-secondary/70',
+  op:   'bg-secondary text-foreground hover:bg-secondary/70',
+  dark: 'bg-muted-foreground/15 text-foreground hover:bg-muted-foreground/25',
+  blue: 'bg-primary text-primary-foreground hover:bg-primary/85 font-semibold',
+};
 
 /** A key's face: plain text or JSX, or `latex` drawn by MathQuill like the
  *  input (e.g. the ∑). A drawn one needs `ariaLabel`, as it isn't read out
@@ -81,22 +86,11 @@ function Key({
   variant?: Variant;
   className?: string;
 }) {
-  const styles: Record<Variant, string> = {
-    fn:   'bg-secondary text-foreground hover:bg-secondary/70',
-    op:   'bg-secondary text-foreground hover:bg-secondary/70',
-    dark: 'bg-muted-foreground/15 text-foreground hover:bg-muted-foreground/25',
-    blue: 'bg-primary text-primary-foreground hover:bg-primary/85 font-semibold',
-  };
   return (
     <button
       aria-label={face.ariaLabel}
       {...pressHandlers(onPress)}
-      className={cn(
-        'flex items-center justify-center rounded font-math text-base select-none cursor-pointer',
-        'h-11 active:brightness-75',
-        styles[variant],
-        className,
-      )}
+      className={cn(KEY, KEY_VARIANTS[variant], className)}
     >
       {face.latex !== undefined ? <MathLabel latex={face.latex} /> : face.label}
     </button>
@@ -141,6 +135,10 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
   );
 
   // Keys on more than one tab.
+  const squareKey = (
+    <Key className="flex-1" variant="fn" label={<>a<Sup>2</Sup></>}
+      onPress={() => { cmd(mf(), '^'); typedText(mf(), '2'); keystroke(mf(), 'Right'); }} />
+  );
   const powerKey = (
     <Key className="flex-1" variant="fn" label={<>a<Sup>b</Sup></>}
       onPress={() => cmd(mf(), '^')} />
@@ -189,8 +187,7 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
     <div className="flex flex-col gap-1 p-1.5">
       {/* Row 1 — powers & roots */}
       <div className="flex gap-1">
-        <Key className="flex-1" variant="fn" label={<>a<Sup>2</Sup></>}
-          onPress={() => { cmd(mf(), '^'); typedText(mf(), '2'); keystroke(mf(), 'Right'); }} />
+        {squareKey}
         {powerKey}
         <Key className="flex-1" variant="fn" ariaLabel="square root"
           label={<RootLabel />}
@@ -419,23 +416,20 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
     <div className="flex flex-col gap-1 p-1.5">
       {/* Row 1 — a matrix, and names to give it (A = …) */}
       <div className="flex gap-1">
-        <Key className="flex-1" variant="fn" ariaLabel="new matrix" label={<Grid2x2Plus size={18} />}
-          onPress={() => cmd(mf(), '\\matrix')} />
+        <MatrixSizePicker label="matrix" className={cn(KEY, KEY_VARIANTS.fn, 'flex-1')}
+          currentSize={() => mf()?.matrixSize() ?? null}
+          onPick={(size) => { mf()?.setMatrixSize(size); mf()?.focus(); }}>
+          <Grid2x2Plus size={18} />
+        </MatrixSizePicker>
         {['A', 'B', 'C'].map(matrixName)}
         {digitKeys('789')}
         {typedKey('/', 'op', '÷')}
       </div>
 
-      {/* Row 2 — the size of the matrix the cursor is in */}
+      {/* Row 2 — more names, squares */}
       <div className="flex gap-1">
-        <Key className="flex-1" variant="fn" ariaLabel="add a row" label="+row"
-          onPress={() => resizeMatrix(mf(), 'row', 1)} />
-        <Key className="flex-1" variant="fn" ariaLabel="remove the row" label="−row"
-          onPress={() => resizeMatrix(mf(), 'row', -1)} />
-        <Key className="flex-1" variant="fn" ariaLabel="add a column" label="+col"
-          onPress={() => resizeMatrix(mf(), 'column', 1)} />
-        <Key className="flex-1" variant="fn" ariaLabel="remove the column" label="−col"
-          onPress={() => resizeMatrix(mf(), 'column', -1)} />
+        {['D', 'E', 'F'].map(matrixName)}
+        {squareKey}
         {digitKeys('456')}
         {typedKey('*', 'op', '×')}
       </div>
