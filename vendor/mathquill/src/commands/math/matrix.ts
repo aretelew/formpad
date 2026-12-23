@@ -206,10 +206,9 @@ class Matrix extends DelimsNode {
       (cell) => this.lineOf(cell, dimension) === index
     );
   }
-  // After adding or removing lines, call resized(), once: each call is an edit,
-  // and so an undo step.
-  /** Adds an empty row or column at the end. */
-  addLine(dimension: MatrixDimension, cursor: Cursor) {
+  // What changes the size, below, does it with these two, then calls resized()
+  // once: each call is an edit, and so an undo step.
+  private addLine(dimension: MatrixDimension, cursor: Cursor) {
     var row = dimension === 'row';
     var count = row ? this.columns : this.rows();
     // Where the first new cell goes, and how far on each next one is, with
@@ -230,11 +229,25 @@ class Matrix extends DelimsNode {
     if (!row) this.columns += 1;
   }
   /** Removes a row or column, which the cursor must not be in. */
-  removeLine(dimension: MatrixDimension, index: number) {
+  private removeLine(dimension: MatrixDimension, index: number) {
     var removed = this.line(dimension, index);
     this.blocks = this.blocks.filter((cell) => removed.indexOf(cell) < 0);
     removed.forEach((cell) => cell.remove());
     if (dimension === 'column') this.columns -= 1;
+  }
+  /** Adds an empty row or column at the end. */
+  grow(dimension: MatrixDimension, cursor: Cursor) {
+    this.addLine(dimension, cursor);
+    this.resized();
+  }
+  /** Removes the row or column `cell` is in, the cursor going to the one before it, or else after. */
+  removeLineOf(cell: MatrixCell, dimension: MatrixDimension, cursor: Cursor) {
+    var index = this.lineOf(cell, dimension);
+    var across = this.line(dimension, index).indexOf(cell);
+    var beside = this.line(dimension, index > 0 ? index - 1 : 1);
+    cursor.insAtRightEnd(beside[across]);
+    this.removeLine(dimension, index);
+    this.resized();
   }
   /** Adds or removes rows and columns at the end; the cursor, in `cell`, stays
    *  there, or goes to the nearest cell left. */
@@ -259,7 +272,7 @@ class Matrix extends DelimsNode {
       this.removeLine(dimension, this.lineCount(dimension) - 1);
     }
   }
-  resized() {
+  private resized() {
     this.linkColumns();
     this.layOut();
     this.bubble(function (node) {
@@ -286,25 +299,12 @@ class MatrixCell extends MathBlock {
   private goToNext(dimension: MatrixDimension, cursor: Cursor) {
     var matrix = this.parent;
     var next = matrix.lineOf(this, dimension) + 1;
-    cursor.clearSelection();
+    cursor.clearSelection().show();
     if (next === matrix.lineCount(dimension)) {
-      matrix.addLine(dimension, cursor);
-      matrix.resized();
+      matrix.grow(dimension, cursor);
     }
     var acrossTo = dimension === 'row' ? 0 : matrix.lineOf(this, 'row');
     cursor.insAtRightEnd(matrix.line(dimension, next)[acrossTo]);
-  }
-
-  /** Removes the row or column this cell is in, the cursor going to the one before it, or else after. */
-  removeLine(dimension: MatrixDimension, cursor: Cursor) {
-    var matrix = this.parent;
-    var index = matrix.lineOf(this, dimension);
-    var across = matrix.line(dimension, index).indexOf(this);
-    cursor.insAtRightEnd(
-      matrix.line(dimension, index > 0 ? index - 1 : 1)[across]
-    );
-    matrix.removeLine(dimension, index);
-    matrix.resized();
   }
 
   deleteOutOf(dir: Direction, cursor: Cursor) {
@@ -325,7 +325,7 @@ class MatrixCell extends MathBlock {
           matrix.lineCount(dimensions[i]) > 1 &&
           line.every((cell) => cell.isEmpty())
         ) {
-          return this.removeLine(dimensions[i], cursor);
+          return matrix.removeLineOf(this, dimensions[i], cursor);
         }
       }
     }
@@ -345,7 +345,7 @@ function matrixCellAround(cursor: Cursor): MatrixCell | undefined {
 function setMatrixSize(cursor: Cursor, rows: number, columns: number) {
   var cell = matrixCellAround(cursor);
   if (cell) {
-    cursor.clearSelection();
+    cursor.clearSelection().show();
     cell.parent.resize(rows, columns, cell, cursor);
   } else if (!cursor.isTooDeep()) {
     var matrix = new Matrix(rows, columns);

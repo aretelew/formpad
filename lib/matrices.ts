@@ -61,19 +61,9 @@ export function matrixFailure(result: Expression): MatrixFailure | null {
 
 const operands = (expr: Expression) => (isFunction(expr) ? expr.ops : []);
 
-/** How many columns a value that is a matrix, a list of its rows, has; null for any other value. */
-export function matrixColumns(value: Expression): number | null {
-  return isMatrix(value) ? operands(operands(value)[0]).length : null;
-}
-
-/** The entries of a matrix's value, row after row. */
-export function matrixEntries(value: Expression): Expression[] {
-  return operands(value).flatMap(operands);
-}
-
-/** A matrix's entries, given one row after another, as its rows. */
-export function inRows<T>(entries: readonly T[], columns: number): T[][] {
-  return Array.from({ length: entries.length / columns }, (_, i) => entries.slice(i * columns, (i + 1) * columns));
+/** The rows of a value that is a matrix; null for any other value. */
+export function matrixRows(value: Expression): (readonly Expression[])[] | null {
+  return isMatrix(value) ? operands(value).map(operands) : null;
 }
 
 const BEGIN = '\\begin{bmatrix}';

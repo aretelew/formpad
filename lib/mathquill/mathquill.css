@@ -349,6 +349,10 @@
 .mq-math-mode .mq-matrix {
   vertical-align: middle;
 }
+.mq-math-mode .mq-matrix + .mq-supsub.mq-sup-only,
+.mq-math-mode .mq-matrix + .mq-cursor + .mq-supsub.mq-sup-only {
+  vertical-align: top;
+}
 .mq-math-mode .mq-matrix-cells {
   display: inline-grid;
   vertical-align: middle;

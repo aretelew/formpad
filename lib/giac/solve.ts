@@ -15,7 +15,8 @@ export type Complex = { re: number; im: number };
 export type Root = Complex & { latex: string | null };
 
 /**
- * Why a solve gave no roots, to tell the user. Any other row can also be too large, take too long, or have nothing to evaluate it:
+ * Why a solve gave no roots, to tell the user. Any other row can also be too
+ * large, take too long, or have nothing to evaluate it:
  * - 'too-large': Giac crashed on it, which in practice is its numbers being
  *   past what Giac can write out (an integer of ~25,000 digits); or a root
  *   is past the largest double (10^308).

@@ -4,11 +4,12 @@ import {
   isFunction,
   isSymbol,
   type Expression,
+  type FunctionInterface,
   type MathJsonExpression,
 } from '@cortex-js/compute-engine';
 import { extendEngine, solveStatus } from './engineFunctions';
 import { exactForm } from './exactForm';
-import { inRows, matrixColumns, matrixEntries, matrixFailure, matrixLatex, matrixMisuse } from './matrices';
+import { matrixFailure, matrixLatex, matrixMisuse, matrixRows } from './matrices';
 import type { AnswerModes, NumberSystem } from './modes';
 import type { FailureReason } from './rows';
 import { isStillTyping, toComputeEngineLatex } from './inputLatex';
@@ -149,10 +150,10 @@ const isTimeout = (error: unknown) => error instanceof CancellationError && erro
  * value (1/0), or none in the number system it is evaluated in (√−1);
  * 'Unfinished' for one still being typed (`2+`, `x^{ }`, `\operatorname{nCr}`
  * without its arguments: see isStillTyping); and null for one no further
- * typing could make readable (`2+*3`, `2)`) or a
- * function that failed. 'Pending' is a solve still waiting for Giac: evaluate
- * again once it answers (subscribeToGiac). `{ failed }` is why a solve found no
- * roots, or a matrix can't be worked out.
+ * typing could make readable (`2+*3`, `2)`) or a function that failed.
+ * 'Pending' is a solve still waiting for Giac: evaluate again once it answers
+ * (subscribeToGiac). `{ failed }` is why a solve found no roots, or a matrix
+ * can't be worked out.
  */
 export function evaluateLatex(latex: string, modes: AnswerModes, variables?: Variables): Answer;
 /**
@@ -228,42 +229,32 @@ function complexLatex(a: string, b: string): string {
 }
 
 /**
- * The answer for several numbers, laid out by `layOut`; null if they aren't all
- * numbers. Each is approximated on its own, as a solve's variable counts as an
- * unknown of the row.
+ * The answer for a list, such as solve's roots, [2, −2], or for a matrix, a list
+ * of its rows; null for a list that isn't all numbers. Each entry is approximated
+ * on its own, as a solve's variable counts as an unknown of the row.
  */
-function entriesAnswer(
-  entries: readonly Expression[],
-  numbers: NumberSystem,
-  layOut: (forms: string[]) => string,
-  valueOf: (values: Value[]) => Value | null,
-): Answer {
-  const items = entries.map((entry) => numberForms(entry, entry.N())).filter((item) => item !== null);
-  if (items.length < entries.length) return null;
-  if (numbers === 'REAL' && !items.every((item) => item.isReal)) return 'Undefined';
-  return {
-    display: layOut(items.map((item) => item.decimal)),
-    exact: items.some((item) => item.exact) ? layOut(items.map((item) => item.exact ?? item.decimal)) : null,
-    value: valueOf(items.map((item) => item.value)),
-  };
-}
+function listAnswer(list: Expression & FunctionInterface, numbers: NumberSystem): Answer {
+  const matrix = matrixRows(list);
+  const rows = matrix ?? [list.ops];
+  const layOut = matrix ? matrixLatex : ([items]: string[][]) => `\\left[${items.join(',\\ ')}\\right]`;
 
-/** A list, such as solve's roots: [2, −2]. No other row can use it. */
-function listAnswer(items: readonly Expression[], numbers: NumberSystem): Answer {
-  return entriesAnswer(items, numbers, (forms) => `\\left[${forms.join(',\\ ')}\\right]`, () => null);
-}
+  const forms = rows.map((row) => row.map((entry) => numberForms(entry, entry.N())));
+  if (forms.every((row) => row.every((entry) => entry !== null))) {
+    if (numbers === 'REAL' && !forms.flat().every((entry) => entry.isReal)) return 'Undefined';
+    return {
+      display: layOut(forms.map((row) => row.map((entry) => entry.decimal))),
+      exact: forms.flat().some((entry) => entry.exact)
+        ? layOut(forms.map((row) => row.map((entry) => entry.exact ?? entry.decimal)))
+        : null,
+      // No other row can use a list.
+      value: matrix && ['List', ...forms.map((row): Value => ['List', ...row.map((entry) => entry.value)])],
+    };
+  }
 
-function matrixAnswer(matrix: Expression, columns: number, numbers: NumberSystem): Answer {
-  const entries = matrixEntries(matrix);
-  const layOut = (forms: string[]) => matrixLatex(inRows(forms, columns));
-  const answer = entriesAnswer(entries, numbers, layOut, (values) => [
-    'List',
-    ...inRows(values, columns).map((row): Value => ['List', ...row]),
-  ]);
-  if (answer) return answer;
+  if (!matrix) return null;
   // An entry in letters (2x) shows as it is; one with no value (1/0) leaves none to the matrix.
-  if (!matrix.unknowns.length) return 'Undefined';
-  return { display: layOut(entries.map((entry) => toKatexLatex(entry.latex))), exact: null, value: null };
+  if (!list.unknowns.length) return 'Undefined';
+  return { display: layOut(matrix.map((row) => row.map((entry) => toKatexLatex(entry.latex)))), exact: null, value: null };
 }
 
 function compute(latex: string, { angle, numbers }: AnswerModes, variables: Variables, limits: Limits | null): Answer {
@@ -291,8 +282,7 @@ function compute(latex: string, { angle, numbers }: AnswerModes, variables: Vari
   if (!exact.isValid) return null;
 
   if (isFunction(exact) && exact.operator === 'List') {
-    const columns = matrixColumns(exact);
-    const answer = columns ? matrixAnswer(exact, columns, numbers) : listAnswer(exact.ops, numbers);
+    const answer = listAnswer(exact, numbers);
     if (answer) return answer;
   }
 

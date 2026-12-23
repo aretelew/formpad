@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateRows } from './evaluateRows';
-import { inRows, matrixLatex } from './matrices';
+import { matrixLatex } from './matrices';
 import type { Modes } from './modes';
 
 const DECIMAL: Modes = { angle: 'RAD', numberFormat: 'DEC', numbers: 'REAL' };
@@ -154,11 +154,5 @@ describe('a letter the engine has a function for', () => {
 describe('a letter before a parenthesis', () => {
   it('multiplies when it has a value', () => {
     expect(result('k\\left(2+3\\right)')).toBe('15');
-  });
-});
-
-describe('matrix LaTeX', () => {
-  it('splits entries into rows', () => {
-    expect(inRows([1, 2, 3, 4, 5, 6], 3)).toEqual([[1, 2, 3], [4, 5, 6]]);
   });
 });
