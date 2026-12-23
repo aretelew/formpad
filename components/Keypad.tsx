@@ -368,7 +368,8 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
         />
         <Key className="flex-1" variant="fn"
           label="lim"
-          onPress={() => { write(mf(), '\\lim_{}'); keystroke(mf(), 'Left'); }}
+          // Into the variable's slot; Tab then goes past the arrow, then to the body.
+          onPress={() => cmd(mf(), '\\lim')}
         />
       </div>
 
@@ -391,7 +392,7 @@ export default function Keypad({ mathfieldRef, commitRef, modes, onModesChange, 
 
       {/* Row 3 — limit arrow, infinity, remainder, divisors & extremes */}
       <div className="flex gap-1">
-        <Key className="flex-1" variant="fn" label="→"  onPress={() => write(mf(), '\\to')} />
+        <Key className="flex-1" variant="fn" label="→"  onPress={() => cmd(mf(), '\\to')} />
         <Key className="flex-1" variant="fn" label="∞"  onPress={() => write(mf(), '\\infty')} />
         {['mod', 'gcd', 'lcm', 'min', 'max'].map(namedCallKey)}
       </div>

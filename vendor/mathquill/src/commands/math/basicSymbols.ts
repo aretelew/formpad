@@ -1307,6 +1307,10 @@ class To extends BinaryOperator {
   constructor() {
     super('\\to ', h.entityText('&rarr;'), 'to');
   }
+  // formpad: a limit has its arrow already (commands/math/limit.ts).
+  createLeftOf(cursor: Cursor) {
+    if (!passLimitArrow(cursor)) super.createLeftOf(cursor);
+  }
   deleteTowards(dir: Direction, cursor: Cursor) {
     if (dir === L) {
       var l = cursor[L] as MQNode;
@@ -1397,7 +1401,8 @@ class Greater extends Inequality {
       cursor[L] = l[L];
       l.remove();
       new To().createLeftOf(cursor);
-      (cursor[L] as MQNode).bubble(function (node) {
+      // formpad: no node on the left if that went past a limit's arrow
+      (cursor[L] || cursor.parent).bubble(function (node) {
         node.reflow();
         return undefined;
       });

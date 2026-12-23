@@ -84,6 +84,18 @@ upstream updates can be merged deliberately.
   `.mq-matrix` in `src/css/math.less`): an editable grid in brackets, read from and
   written as `\begin{bmatrix}…\end{bmatrix}`, and `matrixSize()` and `setMatrixSize()`
   on an editable field (`src/publicapi.ts`, `src/mathquill.d.ts`). Upstream has none.
+- Limits (`src/commands/math/limit.ts`, new, added to the Makefile's source lists):
+  `\lim` is a command with a slot on each side of a fixed arrow, read from and written
+  as `\lim_{…\to …}`. Upstream has it as an operator name, with the arrow typed into a
+  subscript. An arrow typed after the variable (`To` and `Greater` in
+  `src/commands/math/basicSymbols.ts`) goes past the one there.
+- Derivatives (`src/services/derivative.ts`, new, added to the Makefile's source lists):
+  dⁿ/dxⁿ keeps its two orders the same, Tab and the arrows go through its stops, and a
+  box shows where a missing variable goes. Called from `keystroke.ts` and `mouse.ts`.
+- `canRead(latex)` on an editable field (`src/publicapi.ts`, `src/mathquill.d.ts`):
+  whether all of some LaTeX can be read, as writing it otherwise deletes the selection
+  and writes nothing. `readLatex` in `src/services/latex.ts` holds the parse that
+  upstream repeats.
 - What surrounds the cursor, for formpad's signature help (`src/services/cursorContext.ts`,
   new, added to the Makefile's source lists; exposed by `src/publicapi.ts` and
   declared in `src/mathquill.d.ts`):

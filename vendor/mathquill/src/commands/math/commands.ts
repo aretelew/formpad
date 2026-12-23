@@ -976,7 +976,7 @@ function endsPrefixOperator(node: NodeRef): boolean {
   return (
     node instanceof SummationNotation ||
     node instanceof IndefiniteIntegral ||
-    (node instanceof Letter && node.endsWord === 'lim') ||
+    node instanceof Limit ||
     isDerivativeOperator(node)
   );
 }

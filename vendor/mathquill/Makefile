@@ -57,6 +57,7 @@ SOURCES_FULL = \
   $(SRC_DIR)/commands/math/stretchySymbols.ts \
   $(SRC_DIR)/commands/math/commands.ts \
   $(SRC_DIR)/commands/math/matrix.ts \
+  $(SRC_DIR)/commands/math/limit.ts \
   $(SRC_DIR)/commands/math/LatexCommandInput.ts \
   $(SRC_DIR)/services/cursorContext.ts \
   $(SRC_DIR)/services/derivative.ts
@@ -70,6 +71,7 @@ SOURCES_BASIC = \
   $(SRC_DIR)/commands/math/stretchySymbols.ts \
   $(SRC_DIR)/commands/math/commands.ts \
   $(SRC_DIR)/commands/math/matrix.ts \
+  $(SRC_DIR)/commands/math/limit.ts \
   $(SRC_DIR)/services/cursorContext.ts \
   $(SRC_DIR)/services/derivative.ts
 
