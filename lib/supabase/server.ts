@@ -23,8 +23,8 @@ export async function createClient() {
         try {
           for (const { name, value, options } of cookiesToSet) cookieStore.set(name, value, options);
         } catch {
-          // Server Components can't set cookies. That's fine: proxy.ts
-          // refreshes the session and writes the cookies on every request.
+          // Server Components can't set cookies. One that reads the session needs
+          // its page in proxy.ts's matcher, which refreshes it and can.
         }
       },
     },

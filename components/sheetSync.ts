@@ -94,8 +94,18 @@ export function startSync() {
   store.subscribe(refresh);
 
   // Auth events arrive while supabase-js holds its own lock: act after it lets go.
-  supabase.auth.onAuthStateChange((_event, session) => {
+  let signedInAs: string | null = null;
+  supabase.auth.onAuthStateChange((event, session) => {
     const userId = session?.user.id ?? null;
+    const rewritten = userId !== signedInAs || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED';
+    signedInAs = userId;
+    if (userId && rewritten) {
+      // Safari ends cookies a script wrote, as these may be, after 7 days: the server writes them again.
+      void fetch('/auth/keep-session', { method: 'POST' })
+        // Signed out meanwhile: that brought the session's cookies back.
+        .then(() => { if (!signedInAs) return supabase.auth.signOut({ scope: 'local' }); })
+        .catch(() => {});
+    }
     setTimeout(() => { owner.setUser(userId); refresh(); }, 0);
   });
 

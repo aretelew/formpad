@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Row } from '../rows';
 import { BackgroundEvaluator, IDLE_MS, LATE_MS, QUICK_STUCK_MS, RETRY_MS, SLOW_STUCK_MS } from './background';
 import { LOADING_MS, type Ready, type WorkerLike } from './lane';
-import type { FromQuick, FromSlow, ToQuick, ToSlow, Work } from './messages';
+import type { AnsweredRow, FromQuick, FromSlow, RowsRequest, ToQuick, ToSlow, Work } from './messages';
 
 // A worker the test speaks for.
 class FakeWorker<In, Out> implements WorkerLike<In, Out> {
@@ -19,6 +19,8 @@ class FakeWorker<In, Out> implements WorkerLike<In, Out> {
 let quicks: FakeWorker<ToQuick, FromQuick>[];
 let slows: FakeWorker<ToSlow, FromSlow>[];
 let evaluator: BackgroundEvaluator;
+/** What the last visit saved, and what this one does. */
+let saved: { request: RowsRequest; rows: AnsweredRow[] } | null;
 const quick = () => quicks[quicks.length - 1];
 const slow = () => slows[slows.length - 1];
 
@@ -26,9 +28,13 @@ beforeEach(() => {
   vi.useFakeTimers();
   quicks = [];
   slows = [];
+  saved = null;
   evaluator = new BackgroundEvaluator({
     quick: () => (quicks.push(new FakeWorker()), quick()),
     slow: () => (slows.push(new FakeWorker()), slow()),
+  }, {
+    read: () => saved?.rows ?? null,
+    write: (request, rows) => { saved = { request, rows }; },
   });
 });
 afterEach(() => vi.useRealTimers());
@@ -239,5 +245,44 @@ describe('BackgroundEvaluator', () => {
     vi.advanceTimersByTime(LOADING_MS);
     expect(quicks[0].ended).toBe(true);
     expect(resultOf(0)?.reason).toBe('unavailable');
+  });
+
+  describe('with the results of the last visit', () => {
+    const row = (id: number, latex: string, result: string): AnsweredRow =>
+      ({ id, latex, result: result ? { result, source: 'ce' } : { result: '', source: 'pending' } });
+    const answered = (id: number, slowKeys: string[], ...rows: AnsweredRow[]): FromQuick =>
+      ({ type: 'results', id, rows, slow: slowKeys.map(work) });
+
+    it('shows them until the engine has its own, however long it takes to load', () => {
+      saved = { request: request('1+1'), rows: [row(0, '1+1', '2')] };
+      evaluator.evaluate(request('1+1'));
+      vi.advanceTimersByTime(LATE_MS * 4);
+      expect(evaluator.getResults()).toMatchObject({ late: false });
+      expect(resultOf(0)?.result).toBe('2');
+      quick().say({ type: 'ready' });
+      quick().say(answered(1, [], row(0, '1+1', '2.0')));
+      expect(resultOf(0)?.result).toBe('2.0');
+    });
+
+    it('keeps a slow row’s while it is worked out again, but not once the rows change', () => {
+      saved = { request: request('a'), rows: [row(0, 'a', '7')] };
+      started('a');
+      quick().say(answered(1, ['a'], row(0, 'a', '')));
+      expect(resultOf(0)?.result).toBe('7');
+      evaluator.evaluate(request('a', 'b'));
+      quick().say(answered(2, ['a'], row(0, 'a', ''), row(1, 'b', '1')));
+      expect(resultOf(0)?.source).toBe('pending');
+    });
+
+    it('saves the latest, once complete', () => {
+      started('a');
+      quick().say(answered(1, ['a'], row(0, 'a', '')));
+      expect(saved).toBeNull();
+      evaluator.evaluate(request('b'));
+      quick().say(answered(1, [], row(0, 'a', '7')));
+      expect(saved).toBeNull();
+      quick().say(answered(2, [], row(0, 'b', '8')));
+      expect(saved).toEqual({ request: request('b'), rows: [row(0, 'b', '8')] });
+    });
   });
 });

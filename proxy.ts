@@ -1,17 +1,17 @@
 // Next 16's request hook (the file Next 15 called middleware.ts).
-// It refreshes the Supabase session (lib/supabase/proxy.ts), and keeps people who
-// can't use the pages about signing in out of them, so that those can be static.
-// Signing in is optional in formpad, so it never redirects a signed-out user.
+// It keeps people who can't use the pages about signing in (app/(auth)) out of
+// them, so that those can be static.
+//
+// It runs on those pages alone: it may have to ask Supabase who someone is, and
+// the page would wait for that. The app is static and reads nothing of the session
+// on the server; in the browser, Supabase's client refreshes it (components/sheetSync.ts).
 
 import { NextResponse, type NextRequest } from 'next/server';
 import { updateSession } from './lib/supabase/proxy';
 
-/** The pages about signing in (app/(auth)). */
-const AUTH_PAGES = ['/sign-in', '/sign-up', '/reset-password'];
-
 export async function proxy(request: NextRequest) {
   const { session, response } = await updateSession(request);
-  if (session === 'signed-out' || !AUTH_PAGES.includes(request.nextUrl.pathname)) return response;
+  if (session === 'signed-out') return response;
 
   const toApp = NextResponse.redirect(new URL('/', request.url));
   for (const cookie of response.cookies.getAll()) toApp.cookies.set(cookie);
@@ -19,10 +19,4 @@ export async function proxy(request: NextRequest) {
   return toApp;
 }
 
-export const config = {
-  matcher: [
-    // Every page and route, but not Next's build files, the Giac engine, or
-    // static files such as images, scripts and WebAssembly.
-    '/((?!_next/static|_next/image|giac/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|js|wasm|woff2?)$).*)',
-  ],
-};
+export const config = { matcher: ['/sign-in', '/sign-up', '/reset-password'] };

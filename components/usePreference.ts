@@ -5,11 +5,7 @@
 // storage is blocked) it is `fallback`.
 
 import { useCallback, useSyncExternalStore } from 'react';
-
-/** localStorage, or null where the browser blocks it (privacy settings). */
-export function browserStorage(): Storage | null {
-  try { return window.localStorage; } catch { return null; }
-}
+import { browserStorage } from '@/lib/browserStorage';
 
 const values = new Map<string, unknown>();
 const listeners = new Map<string, Set<() => void>>();

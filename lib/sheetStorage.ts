@@ -24,6 +24,8 @@ export const SHEET_PREFIX = 'formpad.sheet.';
 export const META_KEY = 'formpad.sync';
 /** The sheet this device last showed, to open on it again. */
 export const CURRENT_KEY = 'formpad.current';
+/** The results last shown (lib/evaluation/savedResults.ts), which have the sheet's rows in them. */
+export const RESULTS_KEY = 'formpad.results';
 /** An owner's sheets while another owner has the device: STASH_PREFIX + the user id, or 'guest'. */
 export const STASH_PREFIX = 'formpad.stash.';
 
@@ -139,6 +141,7 @@ export function createSheetStorage(storage: KeyValueStorage | null, onError: (me
       writeMeta({ owner: from, cursor: 0 });
       for (const id of sheetIds()) remove(SHEET_PREFIX + id);
       remove(CURRENT_KEY);
+      remove(RESULTS_KEY);
       remove(SHEETS_KEY);
       writeMeta({ owner: to, cursor: 0 });
       return true;

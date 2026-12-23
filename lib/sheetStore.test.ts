@@ -4,7 +4,7 @@ import {
   setSheetRows, sheetPreview, type Sheet,
 } from './sheets';
 import { createSheetStore } from './sheetStore';
-import { CURRENT_KEY, META_KEY, SHEET_PREFIX, SHEETS_KEY, STASH_PREFIX, UNREADABLE_KEY } from './sheetStorage';
+import { CURRENT_KEY, META_KEY, SHEET_PREFIX, RESULTS_KEY, SHEETS_KEY, STASH_PREFIX, UNREADABLE_KEY } from './sheetStorage';
 import { createMemoryStorage, createTabs } from './sync/fakeServer';
 import { isDirty, needsPush } from './sync/record';
 import { reconcilePull, type ServerSheet } from './sync/protocol';
@@ -139,8 +139,10 @@ describe('sheets saved before sync', () => {
 
     const setAside = createMemoryStorage();
     setAside.setItem(SHEETS_KEY, blob);
+    setAside.setItem(RESULTS_KEY, 'the results of a');
     expect(make(setAside).switchOwner('user-1', true)).toBe(true);
     expect(setAside.getItem(SHEETS_KEY)).toBeNull();
+    expect(setAside.getItem(RESULTS_KEY)).toBeNull();
   });
 
   it('are not read again once migrated', () => {

@@ -14,6 +14,7 @@ import { RecentMap } from '../remembered';
 import type { RowResult } from '../rows';
 import { Lane, LOADING_MS, type WorkerLike } from './lane';
 import type { AnsweredRow, FromQuick, FromSlow, RowsRequest, ToQuick, ToSlow, Work } from './messages';
+import { savedResults, type SavedResults } from './savedResults';
 
 // How long a worker may go without a word before it is taken for stuck: past
 // its limits (quick.ts, slow.ts), which some of the engine's steps don't heed.
@@ -49,6 +50,8 @@ export class BackgroundEvaluator {
 
   private request: { id: number; request: RowsRequest } | null = null;
   private lateTimer: ReturnType<typeof setTimeout> | undefined;
+  // The first request's results from the last visit, until there is another request.
+  private restored: Results['rows'] | null = null;
 
   private readonly quick: Lane<ToQuick, FromQuick>;
   // What the quick worker is evaluating, by key.
@@ -65,7 +68,7 @@ export class BackgroundEvaluator {
   // Set while the slow worker is left alone, after it couldn't be reached.
   private pause: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(workers: Workers) {
+  constructor(workers: Workers, private readonly saved: SavedResults) {
     this.quick = new Lane(workers.quick, {
       ready: () => this.briefQuick(),
       message: (message) => this.hearQuick(message),
@@ -92,10 +95,13 @@ export class BackgroundEvaluator {
 
   /** Evaluates these rows, in place of any before them. */
   evaluate(request: RowsRequest) {
+    const saved = this.request === null ? this.saved.read(request) : null;
     this.request = { id: (this.request?.id ?? 0) + 1, request };
+    this.restored = saved && byId(saved);
     if (this.unavailable) return this.publishUnavailable();
     this.quick.post({ type: 'rows', ...this.request });
     this.quick.start();
+    if (this.restored) return this.publish({ rows: this.restored, late: false });
     this.lateTimer ??= setTimeout(() => this.publish({ ...this.results, late: true }), LATE_MS);
   }
 
@@ -122,8 +128,17 @@ export class BackgroundEvaluator {
     this.working = null;
     const current = message.id === this.request?.id;
     if (current) this.onTime();
-    this.publish({ rows: byId(message.rows), late: this.results.late && !current });
+    // A row still being worked out keeps the result it had.
+    const rows = message.rows.map((row) => (row.result.source === 'pending' && this.restored?.get(row.id)) || row);
+    this.publish({ rows: byId(rows), late: this.results.late && !current });
+    if (current) this.save(message.rows);
     this.want(message.slow);
+  }
+
+  /** Saves the latest request's results, once they are all there. */
+  private save(rows: AnsweredRow[]) {
+    if (rows.some(({ result }) => result.source === 'pending' || result.reason === 'unavailable')) return;
+    this.saved.write(this.request!.request, rows);
   }
 
   private onTime() {
@@ -214,4 +229,4 @@ const byId = (rows: AnsweredRow[]) => new Map(rows.map((row) => [row.id, row]));
 export const background = new BackgroundEvaluator({
   quick: () => new Worker(new URL('./quick.worker.ts', import.meta.url), { type: 'module' }),
   slow: () => new Worker(new URL('./slow.worker.ts', import.meta.url), { type: 'module' }),
-});
+}, savedResults);

@@ -5,10 +5,10 @@
 // with other tabs. components/sheetSync.ts connects it to the account.
 
 import { useSyncExternalStore } from 'react';
+import { browserStorage } from '@/lib/browserStorage';
 import { createSheetStore, type SheetStore } from '@/lib/sheetStore';
 import { addSheet, deleteSheet, renameSheet, selectSheet, setSheetRows, type SheetsState } from '@/lib/sheets';
 import type { Row } from '@/lib/rows';
-import { browserStorage } from './usePreference';
 
 let store: SheetStore | null = null;
 

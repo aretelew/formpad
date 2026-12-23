@@ -11,6 +11,7 @@ import type { Failed } from './giac/solve';
 import { exactForm } from './exactForm';
 import type { AngleMode } from './modes';
 import { isStillTyping, toComputeEngineLatex } from './inputLatex';
+import { compiledSum } from './longSums';
 import { remembered } from './remembered';
 
 let _ce: ComputeEngine | null = null;
@@ -147,7 +148,7 @@ function evaluateExactly(ce: ComputeEngine, expr: Expression, limits: Limits | n
     return ce.withTimeLimit(limits.exact + (symbolic ? limits.decimal : 0), () => expr.evaluate());
   } catch (error) {
     if (symbolic || !isTimeout(error)) throw error;
-    return ce.withTimeLimit(limits.decimal, () => expr.N());
+    return ce.withTimeLimit(limits.decimal, () => compiledSum(ce, expr) ?? expr.N());
   }
 }
 
