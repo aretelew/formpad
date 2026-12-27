@@ -204,7 +204,7 @@ export default function Calculator({ initialRows, onRowsChange, className }: Pro
   }, []);
 
   return (
-    <div className={cn('flex flex-col overflow-hidden bg-background', className)}>
+    <div data-calculator className={cn('flex flex-col overflow-hidden bg-background', className)}>
       <HistoryArea
         entries={entries}
         definitions={definitions}

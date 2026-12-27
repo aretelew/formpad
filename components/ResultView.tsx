@@ -143,7 +143,7 @@ function ExplainedError({
         = {text}
       </Tooltip.Trigger>
       <Tooltip.Portal>
-        <Tooltip.Positioner side="top" sideOffset={8}>
+        <Tooltip.Positioner side="top" sideOffset={8} className="z-40">
           <Tooltip.Popup className="rounded-md border bg-popover px-2.5 py-1.5 text-sm text-popover-foreground shadow-md">
             {reason}
           </Tooltip.Popup>

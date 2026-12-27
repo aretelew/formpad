@@ -152,7 +152,9 @@ export function VariablePeek({ containerRef, definitions }: { containerRef: RefO
   return (
     <Tooltip.Root open>
       <Tooltip.Portal>
-        <Tooltip.Positioner anchor={letter} side="bottom" sideOffset={8} className="pointer-events-none">
+        {/* Within the calculator, so it keeps off the sidebar beside it. */}
+        <Tooltip.Positioner anchor={letter} side="bottom" sideOffset={8} collisionBoundary={letter.closest('[data-calculator]') ?? undefined}
+          className="pointer-events-none">
           <Tooltip.Popup className="rounded-md border bg-popover px-2.5 py-1.5 text-sm text-popover-foreground shadow-md">
             <StaticMath latex={definition} groupDigits className="math-font" />
           </Tooltip.Popup>
