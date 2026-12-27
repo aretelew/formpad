@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { Geist } from "next/font/google";
 import localFont from "next/font/local";
+import { Analytics } from "@vercel/analytics/next";
 import { cn } from "@/lib/utils";
 import { MARK_PINNED_SCRIPT } from "@/lib/pinnedSidebar";
 import { MARK_THEME_SCRIPT } from "@/lib/theme";
@@ -43,6 +44,7 @@ export default function RootLayout({
       <body>
         {children}
         <ThemeKeeper />
+        <Analytics />
       </body>
     </html>
   );
