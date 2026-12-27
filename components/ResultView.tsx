@@ -2,6 +2,7 @@
 
 import { useState, type CSSProperties } from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
+import { TOOLTIP_POPUP } from './menuStyles';
 import Spinner from './Spinner';
 import StaticMath from './StaticMath';
 import { pressHandlers } from './press';
@@ -144,7 +145,7 @@ function ExplainedError({
       </Tooltip.Trigger>
       <Tooltip.Portal>
         <Tooltip.Positioner side="top" sideOffset={8} className="z-40">
-          <Tooltip.Popup className="rounded-md border bg-popover px-2.5 py-1.5 text-sm text-popover-foreground shadow-md">
+          <Tooltip.Popup className={TOOLTIP_POPUP}>
             {reason}
           </Tooltip.Popup>
         </Tooltip.Positioner>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type RefObject } from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
+import { TOOLTIP_POPUP } from './menuStyles';
 import StaticMath from './StaticMath';
 import { kindsIn, wordsIn, type Definitions } from '@/lib/names';
 import { findWords } from '@/lib/words';
@@ -158,7 +159,7 @@ export function VariablePeek({ containerRef, definitions }: { containerRef: RefO
         {/* Within the row's width, so it keeps off the sidebar, but always below: the row is too short to hold it. */}
         <Tooltip.Positioner anchor={letter} side="bottom" sideOffset={8} collisionBoundary={row} collisionAvoidance={{ side: 'none' }}
           className="pointer-events-none">
-          <Tooltip.Popup className="rounded-md border bg-popover px-2.5 py-1.5 text-sm text-popover-foreground shadow-md">
+          <Tooltip.Popup className={TOOLTIP_POPUP}>
             <StaticMath latex={definition} groupDigits className="math-font" />
           </Tooltip.Popup>
         </Tooltip.Positioner>
