@@ -116,6 +116,8 @@ function variableNear(row: Element, x: number, y: number): HTMLElement | null {
 
 /** The value of the variable in `containerRef` the mouse is at, with all its uses lit. */
 export function VariablePeek({ containerRef, definitions }: { containerRef: RefObject<HTMLElement | null>; definitions: Definitions }) {
+  // The row the mouse was last over, and the variable it is at there.
+  const [row, setRow] = useState<Element | null>(null);
   const [letter, setLetter] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -124,6 +126,7 @@ export function VariablePeek({ containerRef, definitions }: { containerRef: RefO
       // Not a tap, which is there to place the cursor, nor a drag, which selects.
       if (event.pointerType !== 'mouse' || event.buttons) return;
       const row = (event.target as HTMLElement).closest('[data-row]');
+      setRow(row);
       setLetter(row && variableNear(row, event.clientX, event.clientY));
     };
     const close = () => setLetter(null);
@@ -148,12 +151,12 @@ export function VariablePeek({ containerRef, definitions }: { containerRef: RefO
   }, [containerRef, name]);
 
   const definition = name && definitions.get(name);
-  if (!definition) return null;
+  if (!row || !definition) return null;
   return (
     <Tooltip.Root open>
       <Tooltip.Portal>
-        {/* Within the calculator, so it keeps off the sidebar beside it. */}
-        <Tooltip.Positioner anchor={letter} side="bottom" sideOffset={8} collisionBoundary={letter.closest('[data-calculator]') ?? undefined}
+        {/* Within the row's width, so it keeps off the sidebar, but always below: the row is too short to hold it. */}
+        <Tooltip.Positioner anchor={letter} side="bottom" sideOffset={8} collisionBoundary={row} collisionAvoidance={{ side: 'none' }}
           className="pointer-events-none">
           <Tooltip.Popup className="rounded-md border bg-popover px-2.5 py-1.5 text-sm text-popover-foreground shadow-md">
             <StaticMath latex={definition} groupDigits className="math-font" />
