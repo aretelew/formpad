@@ -139,16 +139,6 @@ const sections: LegalSection[] = [
     ),
   },
   {
-    id: 'governing-law',
-    title: 'Governing law',
-    content: (
-      <p>
-        The laws of the State of Illinois, in the United States, govern these Terms, without regard to its rules on conflicts
-        of law. If you live somewhere whose consumer protection laws apply to you regardless, you keep those protections.
-      </p>
-    ),
-  },
-  {
     id: 'terms-changes-and-contact',
     title: 'Changes to these Terms and contact',
     content: (
