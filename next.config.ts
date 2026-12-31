@@ -7,6 +7,18 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: __dirname,
   },
+  // Where Supabase sends a Google sign-in it can't tie to an attempt, such as one
+  // left open too long: the home page, which would say nothing of it.
+  async redirects() {
+    return [
+      {
+        source: '/',
+        has: [{ type: 'query', key: 'error_code' }],
+        destination: '/sign-in?auth_error=failed',
+        permanent: false,
+      },
+    ];
+  },
   // Each build of Giac has its own folder (scripts/build-giac.sh), so its files never change.
   async headers() {
     return [
