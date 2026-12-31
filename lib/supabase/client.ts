@@ -7,5 +7,9 @@ import { requireSupabaseEnv } from './env';
 
 export function createClient() {
   const { url, publishableKey } = requireSupabaseEnv();
-  return createBrowserClient<Database>(url, publishableKey);
+  return createBrowserClient<Database>(url, publishableKey, {
+    // Has Google's sign-in come back with the attempt's id (app/auth/callback/route.ts).
+    // Without it, one begun in a second tab breaks the first.
+    auth: { experimental: { appendPkceFlowIdToRedirects: true } },
+  });
 }

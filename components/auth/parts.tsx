@@ -104,14 +104,10 @@ export function Submit({ busy, busyLabel, children }: { busy: boolean; busyLabel
   );
 }
 
-/** Off until Google is set up in the hosted Supabase project (Authentication,
- *  Providers). Without that, its button only leads to an error. */
-const GOOGLE_IS_SET_UP: boolean = false;
-
 /** "or", and the way in through Google. `onProblem` hears what went wrong, or
  *  null as it starts. */
 export function OrGoogle({ onProblem }: { onProblem: (problem: string | null) => void }) {
-  if (!GOOGLE_IS_SET_UP) return null;
+  const hydrated = useHydrated();
 
   async function go() {
     onProblem(null);
@@ -121,7 +117,8 @@ export function OrGoogle({ onProblem }: { onProblem: (problem: string | null) =>
   return (
     <>
       <div className="flex items-center gap-2 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-input after:h-px after:flex-1 after:bg-input">or</div>
-      <Button type="button" variant="outline" onClick={() => void go()} className="h-10 w-full cursor-pointer gap-2">
+      <Button type="button" variant="outline" disabled={!hydrated} onClick={() => void go()}
+        className={cn('h-10 w-full cursor-pointer gap-2', !hydrated && 'disabled:opacity-100')}>
         <svg aria-hidden viewBox="0 0 18 18">
           <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62Z" />
           <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.33-1.58-5.04-3.72H.94v2.34A9 9 0 0 0 9 18Z" />

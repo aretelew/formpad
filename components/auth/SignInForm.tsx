@@ -21,7 +21,10 @@ export default function SignInForm() {
   // Back from a Google sign-in that failed (app/auth/callback/route.ts). Read
   // here, not by the page, which is static.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has('auth_error')) setError('That didn’t sign you in. Try again.');
+    if (!new URLSearchParams(window.location.search).has('auth_error')) return;
+    setError('That didn’t sign you in. Try again.');
+    // Said once: not again on a reload.
+    window.history.replaceState(null, '', window.location.pathname);
   }, []);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
