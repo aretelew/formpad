@@ -16,12 +16,17 @@ const sections: LegalSection[] = [
     id: 'acceptance',
     title: 'Acceptance of these Terms',
     content: (
-      <p>
-        These Terms of Service (the “Terms”) are an agreement between you and formpad (“formpad,” “we,” “us,” or “our”)
-        about your use of the scientific calculator at formpad.io (the “Service”). By using the Service, you agree to
-        these Terms. Our <Link href="/privacy">Privacy Policy</Link> explains how we handle your information. If you do
-        not agree to these Terms, do not use the Service.
-      </p>
+      <>
+        <p>
+          These Terms of Service (the “Terms”) are an agreement between you and formpad (“formpad,” “we,” “us,” or “our”)
+          about your use of the scientific calculator at formpad.io (the “Service”). By using the Service, you agree to
+          these Terms. Our <Link href="/privacy">Privacy Policy</Link> explains how we handle your information. If you do
+          not agree to these Terms, do not use the Service.
+        </p>
+        <p>
+          formpad is an independent project run by an individual, not a company. You can reach us at <ContactLink />.
+        </p>
+      </>
     ),
   },
   {
@@ -130,6 +135,16 @@ const sections: LegalSection[] = [
         consequential, or punitive damages, or for lost data, profits, or opportunities, arising from your use of the
         Service. Some places do not allow these limits, so they may not all apply to you. Nothing in these Terms limits
         liability that cannot be limited by law.
+      </p>
+    ),
+  },
+  {
+    id: 'governing-law',
+    title: 'Governing law',
+    content: (
+      <p>
+        The laws of the State of Illinois, in the United States, govern these Terms, without regard to its rules on conflicts
+        of law. If you live somewhere whose consumer protection laws apply to you regardless, you keep those protections.
       </p>
     ),
   },

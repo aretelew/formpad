@@ -20,7 +20,8 @@ const sections: LegalSection[] = [
       <>
         <p>
           This Privacy Policy explains how formpad (“formpad,” “we,” “us,” or “our”) handles personal information when
-          you use the scientific calculator at formpad.io (the “Service”).
+          you use the scientific calculator at formpad.io (the “Service”). formpad is an independent project run by an
+          individual, not a company.
         </p>
         <p>
           You can use the calculator without an account. If you do, your sheets stay in your browser and are not sent to
