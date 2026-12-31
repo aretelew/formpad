@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import ConsentNotice from '@/components/auth/ConsentNotice';
 import EmailCodeForm from '@/components/auth/EmailCodeForm';
 
 export const metadata: Metadata = {
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function SignUpPage() {
-  return <EmailCodeForm purpose="sign-up" />;
+  return <><EmailCodeForm purpose="sign-up" /><ConsentNotice /></>;
 }

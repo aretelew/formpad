@@ -1,6 +1,6 @@
 'use client';
 
-// The theme, at the right end of the top bar: a sun or a moon, for the theme
+// The theme, at the right end of the top bar and in the legal pages' footer: a sun or a moon, for the theme
 // that shows, and a menu to choose light, dark or the device's own.
 
 import { Menu } from '@base-ui/react/menu';

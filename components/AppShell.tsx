@@ -12,6 +12,7 @@ import AccountPill from './AccountPill';
 import Calculator from './Calculator';
 import CalculatorPlaceholder from './CalculatorPlaceholder';
 import ImportSheetsDialog from './ImportSheetsDialog';
+import LegalLinks from './legal/LegalLinks';
 import SheetTitleField from './SheetTitleField';
 import SheetsSidebar from './SheetsSidebar';
 import { SidebarPanel } from './Sidebar';
@@ -74,6 +75,9 @@ export default function AppShell() {
             onRename={sheetActions.rename} onDelete={remove} />
         )}
         <AccountPill />
+        <nav aria-label="Legal" className="flex shrink-0 gap-4 px-5 pb-3 text-xs text-muted-foreground">
+          <LegalLinks linkClassName="rounded-sm underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring" />
+        </nav>
       </SidebarPanel>
 
       {/* The stage's padding jumps; the calculator glides (useSidebar). In
