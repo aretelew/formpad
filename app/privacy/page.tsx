@@ -152,8 +152,9 @@ const sections: LegalSection[] = [
         <ul>
           <li>
             <strong>Service providers.</strong> Supabase provides our database and sign-in, Vercel hosts the site and
-            counts visits, Resend delivers the email we send, and Cloudflare handles email sent to us. They process
-            information to provide those services to us.
+            counts visits, and Resend delivers the email we send. Cloudflare receives email sent to us and forwards it to
+            Gmail, Google’s email service, where we read and keep it. They process information to provide those services
+            to us.
           </li>
           <li>
             <strong>Legal and safety reasons.</strong> We may disclose information if reasonably necessary to comply with
