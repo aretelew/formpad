@@ -5,6 +5,7 @@ import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/next";
 import { cn } from "@/lib/utils";
 import { MARK_PINNED_SCRIPT } from "@/lib/pinnedSidebar";
+import { MARK_RETURNING_SCRIPT } from "@/lib/firstVisit";
 import { MARK_THEME_SCRIPT } from "@/lib/theme";
 import ThemeKeeper from "@/components/ThemeKeeper";
 
@@ -39,7 +40,7 @@ export default function RootLayout({
     // The scripts below mark <html> before React sees it.
     <html lang="en" suppressHydrationWarning className={cn("font-sans antialiased", geist.variable, jetbrainsMono.variable)}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: MARK_THEME_SCRIPT + MARK_PINNED_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: MARK_THEME_SCRIPT + MARK_PINNED_SCRIPT + MARK_RETURNING_SCRIPT }} />
       </head>
       <body>
         {children}

@@ -156,5 +156,5 @@ const sections: LegalSection[] = [
 ];
 
 export default function TermsPage() {
-  return <LegalPage title="Terms of Service" effective="2026-12-31" sections={sections} />;
+  return <LegalPage title="Terms of Service" effective="2027-01-01" sections={sections} />;
 }
