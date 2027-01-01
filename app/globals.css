@@ -474,3 +474,22 @@ var[data-lit] + var[data-lit] {
     padding-inline: var(--pane-left) 0;
   }
 }
+
+/* What the app is (components/About.tsx), on a first visit: between the top
+   bar's 64px and the empty sheet's row and keypad, which take 354px. Clicks go
+   through it to the sheet, but for its link. Without room, it's left out. */
+.about {
+  position: absolute;
+  inset: 64px 0 354px;
+  container-type: size;
+  pointer-events: none;
+}
+.about > p {
+  margin: 20px 16px;
+}
+[data-returning] .about {
+  display: none;
+}
+@container (max-height: 175px) {
+  .about > p { display: none; }
+}

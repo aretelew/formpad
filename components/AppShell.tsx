@@ -8,19 +8,22 @@
 // deleting say to the user: toasts and the question asked on first sign-in.
 
 import { useCallback, useEffect } from 'react';
+import About from './About';
 import AccountPill from './AccountPill';
 import Calculator from './Calculator';
 import CalculatorPlaceholder from './CalculatorPlaceholder';
 import ImportSheetsDialog from './ImportSheetsDialog';
+import LegalLinks from './legal/LegalLinks';
 import SheetTitleField from './SheetTitleField';
 import SheetsSidebar from './SheetsSidebar';
 import { SidebarPanel } from './Sidebar';
 import { toast, Toaster } from './Toast';
 import TopBar from './TopBar';
+import { useAccount } from './useAccount';
 import { useSidebar, type ToggleSource } from './useSidebar';
 import { getStore, sheetActions, useSheetEpoch, useSheets } from './useSheets';
 import { startSync, useSyncState } from './sheetSync';
-import { currentSheet } from '@/lib/sheets';
+import { currentSheet, isUntouched } from '@/lib/sheets';
 import type { Row } from '@/lib/rows';
 
 /** The calculator's place under the title, edged by lines where its column has them. */
@@ -58,6 +61,9 @@ export default function AppShell() {
   }, [add]);
 
   const sheet = sheets && currentSheet(sheets);
+  const signedIn = useAccount().status === 'signed-in';
+  // Until the sheets load, too: it's in the page the server sends, and CSS leaves it out for those who've been here.
+  const firstVisit = !signedIn && (!sheets || (sheets.sheets.length === 1 && isUntouched(currentSheet(sheets))));
   const sheetId = sheet?.id;
   // The rows it shows came from somewhere else (a sync, another tab): it starts again from them.
   const epoch = useSheetEpoch(sheetId);
@@ -74,6 +80,9 @@ export default function AppShell() {
             onRename={sheetActions.rename} onDelete={remove} />
         )}
         <AccountPill />
+        <nav aria-label="Legal" className="flex shrink-0 gap-4 px-5 pb-3 text-xs text-muted-foreground">
+          <LegalLinks linkClassName="rounded-sm underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring" />
+        </nav>
       </SidebarPanel>
 
       {/* The stage's padding jumps; the calculator glides (useSidebar). In
@@ -81,7 +90,7 @@ export default function AppShell() {
           runs to the window's edge. The top bar's middle, the sheet's title,
           is part of it, so the title stays centered over the calculator. */}
       <main className="calculator-column h-full">
-        <div ref={sidebar.calcRef} className="flex h-full flex-col">
+        <div ref={sidebar.calcRef} className="relative flex h-full flex-col">
           <div className="flex h-16 shrink-0 items-center justify-center">
             {sheet && <SheetTitleField key={sheet.id} sheet={sheet} onRename={sheetActions.rename} />}
           </div>
@@ -95,6 +104,7 @@ export default function AppShell() {
           ) : (
             <CalculatorPlaceholder className={CALCULATOR_BOX} />
           )}
+          {firstVisit && <About />}
         </div>
       </main>
       <ImportSheetsDialog count={sync.importCount} />

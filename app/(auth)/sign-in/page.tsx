@@ -3,6 +3,7 @@
 // that failed (app/auth/callback/route.ts).
 
 import type { Metadata } from 'next';
+import ConsentNotice from '@/components/auth/ConsentNotice';
 import SignInForm from '@/components/auth/SignInForm';
 
 export const metadata: Metadata = {
@@ -11,5 +12,5 @@ export const metadata: Metadata = {
 };
 
 export default function SignInPage() {
-  return <SignInForm />;
+  return <><SignInForm /><ConsentNotice /></>;
 }
