@@ -3,7 +3,8 @@
 // The top bar: 64px across the window, drawn as a line under it, with the
 // sidebar's corner (the wordmark and the toggle) at its left, fixed to the
 // window. The sheet's title, in its middle, belongs to the calculator's column
-// instead (AppShell), so it moves with the sheet. At its right, a menu: the theme and the legal pages.
+// instead (AppShell), so it moves with the sheet. At its right, a menu: the
+// theme and the legal pages.
 
 import { cn } from '@/lib/utils';
 import MoreMenu from './MoreMenu';

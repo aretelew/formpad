@@ -27,7 +27,7 @@ export default function LegalPage({ title, effective, sections }: {
         </Link>
       </header>
 
-      <main className="mx-auto grid w-full max-w-6xl gap-12 px-5 pt-4 pb-12 sm:px-8 sm:pt-8 sm:pb-16 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-16 lg:pt-16 lg:pb-20">
+      <main className="mx-auto grid w-full max-w-6xl gap-12 px-5 pt-4 pb-12 sm:px-8 sm:pt-8 sm:pb-16 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-16 lg:pt-16 lg:pb-48">
         <aside className="sticky top-[calc(var(--legal-header)+2rem)] hidden max-h-[calc(100svh-var(--legal-header)-4rem)] self-start overflow-y-auto pl-px lg:block">
           <SectionNav title={title} sections={sections.map((section) => ({ id: section.id, title: section.title }))} />
         </aside>

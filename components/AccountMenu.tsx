@@ -31,7 +31,7 @@ export default function AccountMenu({ status, plan, leaving, onSignOut }: {
       </div>
       <Menu.Item disabled={leaving} onClick={onSignOut}
         className="flex h-8 cursor-pointer items-center gap-2 rounded px-2 outline-none data-[highlighted]:bg-foreground/[0.07]">
-        <LogOut size={14} className="text-muted-foreground" /> Sign out
+        <LogOut size={14} className="text-muted-foreground" /><span>Sign out</span>
       </Menu.Item>
     </>
   );

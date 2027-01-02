@@ -7,7 +7,6 @@ import Link from 'next/link';
 import { Menu } from '@base-ui/react/menu';
 import { Check, Ellipsis, FileText, Monitor, Moon, Shield, Sun, type LucideIcon } from 'lucide-react';
 import { DEFAULT_THEME, parseTheme, THEME_KEY, THEMES, type Theme } from '@/lib/theme';
-import { cn } from '@/lib/utils';
 import { MENU_ITEM, MENU_POPUP } from './menuStyles';
 import { usePreference } from './usePreference';
 
@@ -21,8 +20,6 @@ const PAGES = [
   { href: '/terms', label: 'Terms', Icon: FileText },
   { href: '/privacy', label: 'Privacy', Icon: Shield },
 ];
-
-const ITEM = cn(MENU_ITEM, 'data-[highlighted]:bg-secondary');
 
 export default function MoreMenu({ className }: { className?: string }) {
   const [theme, setTheme] = usePreference(THEME_KEY, parseTheme, DEFAULT_THEME);
@@ -40,7 +37,7 @@ export default function MoreMenu({ className }: { className?: string }) {
                 {THEMES.map((value) => {
                   const { label, Icon } = CHOICES[value];
                   return (
-                    <Menu.RadioItem key={value} value={value} closeOnClick className={ITEM}>
+                    <Menu.RadioItem key={value} value={value} closeOnClick className={MENU_ITEM}>
                       <Icon size={14} aria-hidden className="text-muted-foreground" />
                       <span className="flex-1">{label}</span>
                       <Menu.RadioItemIndicator><Check size={14} aria-hidden /></Menu.RadioItemIndicator>
@@ -51,8 +48,9 @@ export default function MoreMenu({ className }: { className?: string }) {
             </Menu.Group>
             <Menu.Separator className="-mx-1 my-1.5 h-px bg-foreground/20" />
             {PAGES.map(({ href, label, Icon }) => (
-              <Menu.Item key={href} render={<Link href={href} />} className={ITEM}>
-                <Icon size={14} aria-hidden className="text-muted-foreground" /> {label}
+              <Menu.Item key={href} render={<Link href={href} />} className={MENU_ITEM}>
+                <Icon size={14} aria-hidden className="text-muted-foreground" />
+                <span>{label}</span>
               </Menu.Item>
             ))}
           </Menu.Popup>

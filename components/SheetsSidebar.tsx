@@ -102,12 +102,12 @@ const SheetRow = memo(function SheetRow({ sheet, current, notSaved, onSelect, on
           <Menu.Positioner side="bottom" align="start" sideOffset={4} className="z-40">
             <Menu.Popup className={MENU_POPUP}>
               <Menu.Item onClick={() => onRename(sheet.id)}
-                className={cn(MENU_ITEM, 'data-[highlighted]:bg-secondary')}>
-                <Pencil size={14} className="text-muted-foreground" /> Rename
+                className={MENU_ITEM}>
+                <Pencil size={14} className="text-muted-foreground" /><span>Rename</span>
               </Menu.Item>
               <Menu.Item onClick={() => onDelete(sheet.id)}
                 className={cn(MENU_ITEM, 'text-destructive data-[highlighted]:bg-destructive/15')}>
-                <Trash2 size={14} /> Delete
+                <Trash2 size={14} /><span>Delete</span>
               </Menu.Item>
             </Menu.Popup>
           </Menu.Positioner>
