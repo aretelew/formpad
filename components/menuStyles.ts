@@ -1,4 +1,4 @@
-// How a small menu looks: a sheet's (SheetsSidebar.tsx) and the theme's (ThemeMenu.tsx);
+// How a small menu looks: a sheet's (SheetsSidebar.tsx) and the top bar's (MoreMenu.tsx);
 // and a tooltip: an error's reason (ResultView.tsx) and a variable's value (VariableMarks.tsx).
 
 export const MENU_POPUP = 'min-w-36 rounded-md border border-border bg-popover p-1 text-sm shadow-xl outline-none';

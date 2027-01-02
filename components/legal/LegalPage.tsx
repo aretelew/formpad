@@ -2,7 +2,6 @@
 // beside the text on a wide window, and the text.
 
 import Link from 'next/link';
-import SiteFooter from '@/components/SiteFooter';
 import Wordmark from '@/components/Wordmark';
 import SectionNav from './SectionNav';
 
@@ -54,8 +53,6 @@ export default function LegalPage({ title, effective, sections }: {
           </div>
         </article>
       </main>
-
-      <SiteFooter />
     </div>
   );
 }
